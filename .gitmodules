@@ -1,0 +1,3 @@
+[submodule "honmaru"]
+	path = honmaru
+	url = https://github.com/AngeloGalav/honmaru.git

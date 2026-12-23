@@ -1,0 +1,21 @@
+# The data
+
+`honmaru-pack <disc image> <folder>/tekken4.pak` writes what the game reads from the disc, at the sectors it had there: the game's core
+keeps reading "the disc", and `PackSource` answers from the pack.
+
+- **Kept:** the file system, `SYSTEM.CNF`, the program, every record of `DATA.BIN` but those below.
+- **Left out:** the padding between the files; the I/O processor's modules (the sound is the port's own); record 0, 38.9 MB of noise
+  (7.9998 bits a byte; inferred to be filling: no read of it was seen, and one would be named in the log); the films, which get files of their own.
+- 64 KB chunks, each packed by zstd (level 19) and kept once: 96.5 MB of the records are there twice or more.
+
+| | |
+| --- | --- |
+| On the disc | 2,696 MB of `DATA.BIN`, 2,105 of them films |
+| Kept, unpacked | 553.8 MB |
+| The pack | **276.9 MB**, without any loss |
+
+## Checks
+
+- `honmaru-pack --check <disc image> <pack>` reads every kept sector through `PackSource`, whole and in pieces, and compares it with the disc's.
+- `tools/play` runs the game without a picture and prints sums of its RAM, of everything it asks to draw and of its sound. From the pack they
+  are the disc's (1,500 frames: the menus, the select, the start of a Story fight), and so are the 32-bit ARM build's, made with the Vita's compiler options and run under qemu.
