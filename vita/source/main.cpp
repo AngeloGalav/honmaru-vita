@@ -40,3 +40,7 @@ int main() {
     sceKernelExitProcess(0);
     return 0;
 }
+
+#ifdef HONMARU_PAD
+extern "C" __attribute__((used)) const char honmaru_pad[8192] = {1}; // vita/CMakeLists.txt
+#endif

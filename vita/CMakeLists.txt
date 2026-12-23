@@ -8,9 +8,16 @@ set(VITAGL ${CMAKE_SOURCE_DIR}/build/deps/vitagl) # made by vita/build.sh
 
 add_executable(honmaru
   source/main.cpp source/console.cpp source/film.cpp source/log.cpp source/last_words.cpp source/card.cpp source/pad.cpp source/sound_out.cpp
-  source/render/recorder.cpp source/render/screen.cpp)
+  source/render/recorder.cpp source/render/texels.cpp source/render/screen.cpp)
 target_include_directories(honmaru PRIVATE source ${HONMARU}/ports ${VITAGL}/source)
 target_compile_definitions(honmaru PRIVATE HONMARU_VERSION="${VITA_VERSION}")
+# vita-elf-create puts tables of some 4 KB between the code and the data, where the linker leaves 0 to 64 KB: when that is too little,
+# 8 KB more of code move it on (build.sh does it).
+option(HONMARU_PAD "8 KB of nothing after the code" OFF)
+if(HONMARU_PAD)
+  target_compile_definitions(honmaru PRIVATE HONMARU_PAD)
+  target_link_options(honmaru PRIVATE -Wl,-u,honmaru_pad)
+endif()
 target_link_libraries(honmaru PRIVATE pack t4r_game
   ${VITAGL}/libvitaGL.a vitashark SceShaccCgExt SceShaccCg_stub taihen_stub mathneon
   SceGxm_stub SceDisplay_stub SceCtrl_stub SceTouch_stub SceAudio_stub ScePower_stub SceRtc_stub SceAppMgr_stub SceAppUtil_stub
@@ -24,6 +31,7 @@ vita_create_self(eboot.bin honmaru UNSAFE)
 set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -d ATTRIBUTE2=12") # all the memory there is
 set(ART ${CMAKE_CURRENT_SOURCE_DIR}/sce_sys)
 set(FILES FILE ${ART}/livearea/contents/template.xml sce_sys/livearea/contents/template.xml)
+list(APPEND FILES FILE ${CMAKE_CURRENT_SOURCE_DIR}/programs.txt programs.txt) # the ways of drawing met in a PC's runs: made before the first picture
 foreach(picture icon0.png pic0.png livearea/contents/bg.png livearea/contents/startup.png)
   if(EXISTS ${ART}/${picture}) # the player's own art: not in the repository until its owner puts it there
     list(APPEND FILES FILE ${ART}/${picture} sce_sys/${picture})

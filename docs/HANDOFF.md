@@ -1,5 +1,25 @@
 # Handoff
 
+## 2026-12-23, night: three cores, less to work out on the console; none of it has been on one
+
+**The target (Angelo, 2026-12-23): a stable 60 pictures a second, always.** That is 16.7 ms for each core and for the chip.
+
+| What | Before, on the console | Now |
+| --- | --- | --- |
+| The GS and VU1 (geometry) | 80 to 95 ms on the game's core, after 40 to 48 of the game's own | a thread on core 2, while the game is at its next frame |
+| The chip | began when the picture was given to it and was waited for: 15 + 123 ms | draws one picture while the next is given to it |
+| The water's million steps | 3.3 s of core 2 at every start | `waves.bin`, 40 bytes made by `pack.sh` on the PC |
+| New ways of drawing | compiled in the middle of a fight | 52 of them made before the first picture (`vita/programs.txt`); the first start after a change is longer |
+| Matrices | one number at a time | four at a time in NEON, bit for bit the same |
+
+- **Verified on a PC**: the game's RAM, picture and sound sums are the same in 141 checkpoints with the picture a frame late and with it on
+  a thread of its own; the same with `waves.bin`; `texels_test`, 400 textures, no difference from the plain way.
+- **Unknown**: every time on the console. By the PC's count of instructions the game's core is **not** within 16.7 ms yet.
+- Still made on the console: the models' meshes (some 0.2 s a fight, estimated) and the textures' order and smaller sizes. Next: both by the packer.
+- Ideas read in `kh1-vita` (MIT) and `PS2RC-Vita` (its licence asks the same of what uses it: nothing taken). From the first's measurements on
+  a console: vitaGL sleeps up to four seconds when the video memory is full, some 7 us a draw go in vitaGL, a glFinish a frame costs a lot.
+- `vita/build.sh` tries again with 8 KB more when `vita-elf-create` finds no room between the segments: it depends on the program's size.
+
 ## 2026-12-23, evening: why fights are slow, from the console's logs; the fixes are not on it yet
 
 **Nothing is installed or started on Angelo's Vita without a written yes, each time.** The fixes below are built and looked at on a PC only.

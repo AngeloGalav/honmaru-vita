@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <thread>
 
 #if __has_include(<valgrind/callgrind.h>)
 #include <valgrind/callgrind.h>
@@ -20,7 +21,9 @@
 #include "common/threads.h"
 #include "game/game.h"
 #include "gs/draw.h"
+#include "gs/later.h"
 #include "pack/pack.h"
+#include "pack/waves.h"
 #include "tools/script.h"
 
 using namespace honmaru;
@@ -98,13 +101,18 @@ private:
 };
 
 class NoPainter final : public gs::Painter {
+public:
+    bool meshes = false; // as the Vita's painter: strips and meshes are its own work
+private:
     void paint(const gs::DrawState&, std::span<const gs::Prim>) override {}
+    bool strip(const gs::DrawState&, const Strip&) override { return meshes; }
+    bool takes(const std::shared_ptr<const gs::Mesh>&) override { return meshes; }
 };
 
 class Head final : public Platform {
 public:
     Head(const std::string& saves, bool paint) : saves_(saves), paint_(paint) {}
-    gs::Painter* painter() override { return paint_ ? static_cast<gs::Painter*>(&sums) : &none_; }
+    gs::Painter* painter() override { return late ? static_cast<gs::Painter*>(&queue[0]) : paint_ ? static_cast<gs::Painter*>(&sums) : &none_; }
     Workers& workers() override { return alone_; }
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override { return {}; }
@@ -112,11 +120,13 @@ public:
     void film_sound_stop() override {}
     float shape() const override { return 16.0f / 9; }
     SumPainter sums;
+    NoPainter none_;
+    bool late = false; // each picture is painted when the game is done with the next one: as late as it can get on another thread
+    gs::Later queue[2]{gs::Later(sums), gs::Later(sums)};
 
 private:
     FolderSaves saves_;
     NoWorkers alone_;
-    NoPainter none_;
     bool paint_;
 };
 
@@ -132,7 +142,7 @@ __attribute__((noinline)) void measured_frame(Game& game, u32 pad) {
 int main(int argc, char** argv) {
     std::string from, pad, saves = "/tmp/play-saves";
     int frames = 600, every = 60, mode = 2, measure = -1, dump = -1;
-    bool paint = true, quiet = false;
+    bool paint = true, quiet = false, meshes = false, late = false, beside = false;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         const auto next = [&] { return i + 1 < argc ? argv[++i] : ""; };
@@ -144,6 +154,18 @@ int main(int argc, char** argv) {
         else if (a == "--measure") measure = std::atoi(next());
         else if (a == "--dump") dump = std::atoi(next()); // each draw of that frame
         else if (a == "--no-paint") paint = false;
+        else if (a == "--late") late = true;
+        else if (a == "--waves") { // the packer's, as the console has them
+            Bytes places;
+            if (std::FILE* w = std::fopen(next(), "rb")) {
+                places.resize(1 << 16), places.resize(std::fread(places.data(), 1, places.size(), w));
+                std::fclose(w);
+            }
+            if (!read_waves(places))
+                return std::fprintf(stderr, "no places of the water\n"), 1;
+        }
+        else if (a == "--beside") beside = true; // the pictures on a thread of their own, for the thread sanitizer
+        else if (a == "--meshes") paint = false, meshes = true;
         else if (a == "--quiet") quiet = true;
         else from = a;
     }
@@ -155,6 +177,8 @@ int main(int argc, char** argv) {
     if (!source || !disc.open(source, err))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
     Head head(saves, paint);
+    head.none_.meshes = meshes, head.late = late || beside;
+    std::string line; // of --late, until its picture is painted
     Game game(head, disc);
     if (!game.start(err, u32(mode)))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
@@ -163,6 +187,9 @@ int main(int argc, char** argv) {
     std::vector<s16> pcm(2 * 801);
     for (int f = 0; f < frames; f++) {
         const auto t0 = clock::now();
+        std::thread other;
+        if (beside)
+            other = std::thread([&] { head.queue[1].play(); });
         head.sums.dump = f == dump;
         if (f == measure)
             CALLGRIND_START_INSTRUMENTATION;
@@ -170,16 +197,31 @@ int main(int argc, char** argv) {
             measured_frame(game, scripted(pad, f));
         else
             game.frame(scripted(pad, f));
+        if (beside)
+            other.join(), head.queue[1].swap(head.queue[0]);
         const double ms = std::chrono::duration<double, std::milli>(clock::now() - t0).count();
         spent += ms, most = std::max(most, ms);
         game.sound().end_field();
         while (game.sound().serve_disc()) {
         }
         game.sound().render(pcm.data(), f % 5 < 4 ? 801 : 800);
+        const auto tell = [&] {
+            if (!line.empty())
+                std::printf(line.c_str(), head.sums.sum, (unsigned long long)head.sums.prims);
+            line.clear();
+        };
+        if (late) {
+            head.queue[1].play(), head.queue[1].swap(head.queue[0]);
+            tell();
+        }
         if ((f + 1) % every == 0) {
-            if (!quiet)
-                std::printf("%6d mode %u ram %08X picture %08X sound %08X prims %llu\n", f + 1, game.mode(), mix(0, game.ram().data(), game.ram().size()), head.sums.sum,
-                            mix(0, pcm.data(), pcm.size() * 2), (unsigned long long)head.sums.prims);
+            if (!quiet) {
+                char text[200];
+                std::snprintf(text, sizeof text, "%6d mode %u ram %08X picture %%08X sound %08X prims %%llu\n", f + 1, game.mode(), mix(0, game.ram().data(), game.ram().size()), mix(0, pcm.data(), pcm.size() * 2));
+                line = text;
+                if (!late || f + 1 == frames)
+                    head.queue[1].play(), tell();
+            }
             std::fprintf(stderr, "%6d %.3f ms a frame, at most %.3f\n", f + 1, spent / every, most);
             spent = most = 0;
         }

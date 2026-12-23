@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "render/recorder.h"
+#include "render/texels.h"
 
 namespace t4r {
 
@@ -49,7 +50,7 @@ private:
         bool mips = false;
     };
     bool indexed(Texture& t, const NewTexture& n);
-    std::vector<u8> level_, ordered_;
+    Shaper shaper_;
     const Program& program(const Draw& d);
     unsigned link(const std::string& vertex, const std::string& fragment, const char* const* names, std::string& err);
     unsigned compile(bool fragment, const std::string& text, std::string& err);
@@ -62,7 +63,10 @@ private:
     void show(unsigned tex, float shape, bool cut, const float* fade);
 
     std::string programs_;
+    void beforehand();
+    void remember();
     std::unordered_map<u32, Program> made_;
+    size_t written_ = 0; // of `made_`, in the list for the next start
     std::vector<Target> targets_;
     Target copy_;
     std::vector<Texture> textures_;

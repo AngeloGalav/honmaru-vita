@@ -85,6 +85,14 @@ unsigned gl_factor(Draw::Factor f) {
 u32 program_key(const Draw& d) {
     return u32(d.kind) | u32(d.tfx) << 2 | u32(d.own_alpha) << 4 | u32(d.fog) << 5 | u32(d.test) << 6 | u32(d.half) << 9 | u32(d.fixed_alpha) << 10 | u32(d.lift) << 11 | u32(d.blend) << 12 | u32(d.gs_alpha) << 13 | u32(d.mesh) << 14 | u32(d.mesh && d.backdrop) << 15 | u32(d.skin) << 16 | u32(d.skin && d.mirror) << 17 | u32(d.skin ? d.shine : 0) << 18;
 }
+Draw drawn_by(u32 key) { // a draw that has it
+    Draw d;
+    const auto bits = [&](u32 at, u32 n) { return u8(key >> at & ((1u << n) - 1)); };
+    d.kind = Draw::Kind(bits(0, 2)), d.tfx = bits(2, 2), d.own_alpha = bits(4, 1), d.fog = bits(5, 1), d.test = bits(6, 3), d.half = bits(9, 1), d.fixed_alpha = bits(10, 1), d.lift = bits(11, 1);
+    d.blend = bits(12, 1), d.gs_alpha = bits(13, 1), d.mesh = bits(14, 1), d.backdrop = bits(15, 1), d.skin = bits(16, 1), d.mirror = bits(17, 1), d.shine = bits(18, 2);
+    return d;
+}
+constexpr u32 kProgramList = 0x32475250; // "PRG2": another when a key's bits mean something else
 } // namespace
 
 unsigned Screen::compile(bool fragment, const std::string& text, std::string& err) {
@@ -313,7 +321,39 @@ bool Screen::open(const std::string& programs, std::string& err) {
     glGenBuffers(1, &corners_), glGenBuffers(4, mesh_), glGenBuffers(1, &order_), glGenBuffers(1, &quad_), glGenTextures(1, &plain_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glDisable(GL_CULL_FACE);
+    if (!programs_.empty())
+        beforehand();
     return true;
+}
+
+// The programs met before, made before the first picture: a new one in a fight stops it for a third of a second the first time, and for
+// some milliseconds later. The list grows by itself; the package has one from a PC's runs (tools/view --programs).
+void Screen::beforehand() {
+    u32 made = 0;
+    for (const std::string& path : {programs_ + "/list.txt", std::string("app0:/programs.txt")}) {
+        std::FILE* const f = std::fopen(path.c_str(), "r");
+        if (!f)
+            continue;
+        unsigned key = 0; // one a line
+        if (std::fscanf(f, "%x", &key) == 1 && key == kProgramList)
+            while (std::fscanf(f, "%x", &key) == 1)
+                if (const Draw d = drawn_by(key); program_key(d) == key && !made_.contains(key))
+                    program(d), made++;
+        std::fclose(f);
+    }
+    written_ = made ? made_.size() : 0;
+    say("picture: %u programs made beforehand", made);
+}
+void Screen::remember() {
+    if (programs_.empty() || made_.size() == written_)
+        return;
+    if (std::FILE* f = std::fopen((programs_ + "/list.txt").c_str(), "w")) {
+        std::fprintf(f, "%X\n", unsigned(kProgramList));
+        for (const auto& [key, p] : made_)
+            std::fprintf(f, "%X\n", unsigned(key));
+        std::fclose(f);
+    }
+    written_ = made_.size();
 }
 
 bool Screen::room(Frame* frames, int n, u32 corners) {
@@ -401,83 +441,25 @@ void Screen::targets(const Frame& f) {
 }
 
 #ifdef __vita__
-// The game's textures as they are, of 16 or 256 colours: in the order the chip keeps near what is near (y in the lower bit), and with
-// smaller ones after it for what is far, each texel the one of its four nearest to their mean. False: not of the sizes there are for that.
+// The game's textures as they are, of 16 or 256 colours (texels.h). False: not of the sizes there are for that.
 bool Screen::indexed(Texture& t, const NewTexture& n) {
     const gs::Texture& from = *n.tex;
-    int w = from.w, h = from.h;
-    if (from.idx.empty() || !n.pal || w < 8 || h < 8 || w > 1024 || h > 1024 || (w & (w - 1)) || (h & (h - 1)))
+    if (from.idx.empty() || !n.pal || !shaper_.begin(from.idx.data(), from.w, from.h, n.pal->data(), n.half, !n.smooth))
         return false;
-    u8 most = 0;
-    for (const u8 i : from.idx)
-        most = std::max(most, i);
-    const bool four = most < 16;
-    const u32* const pal = n.pal->data();
-    level_ = from.idx;
-    const auto smaller = [&] {
-        const int hw = w / 2, hh = h / 2;
-        for (int y = 0; y < hh; y++)
-            for (int x = 0; x < hw; x++) {
-                const u8* const p = &level_[size_t(y * 2) * size_t(w) + size_t(x * 2)];
-                const u8 is[4] = {p[0], p[1], p[w], p[w + 1]};
-                u8 best = is[0];
-                if (is[1] != best || is[2] != best || is[3] != best) {
-                    int sum[4] = {}, least = 1 << 30;
-                    for (const u8 i : is)
-                        for (int k = 0; k < 4; k++)
-                            sum[k] += pal[i] >> (8 * k) & 255;
-                    for (const u8 i : is) {
-                        int off = 0;
-                        for (int k = 0; k < 4; k++)
-                            off += std::abs(int(pal[i] >> (8 * k) & 255) * 4 - sum[k]);
-                        if (off < least)
-                            least = off, best = i;
-                    }
-                }
-                level_[size_t(y) * size_t(hw) + size_t(x)] = best;
-            }
-        w = hw, h = hh;
-    };
-    if (n.half && w >= 16 && h >= 16)
-        smaller();
-    int levels = 1;
-    while (!n.smooth && std::min(w, h) >> levels >= 8)
-        levels++;
+    const bool four = shaper_.four;
     glGenTextures(1, &t.id);
     glBindTexture(GL_TEXTURE_2D, t.id);
-    glCompressedTexImage2D(GL_TEXTURE_2D, 1 - levels, four ? GL_PALETTE4_RGBA8_OES : GL_PALETTE8_RGBA8_OES, w, h, 0, 0, nullptr);
+    glCompressedTexImage2D(GL_TEXTURE_2D, 1 - shaper_.levels, four ? GL_PALETTE4_RGBA8_OES : GL_PALETTE8_RGBA8_OES, shaper_.w, shaper_.h, 0, 0, nullptr);
     u8* to = static_cast<u8*>(vglGetTexDataPointer(GL_TEXTURE_2D));
     void* const colours = vglGetTexPaletteDataPointer(GL_TEXTURE_2D);
     if (!to || !colours)
         return false;
-    std::memcpy(colours, pal, four ? 64 : 1024);
-    sceGxmTextureInitSwizzled(vglGetGxmTexture(GL_TEXTURE_2D), to, four ? SCE_GXM_TEXTURE_FORMAT_P4_ABGR : SCE_GXM_TEXTURE_FORMAT_P8_ABGR, u32(w), u32(h), u32(levels));
+    std::memcpy(colours, n.pal->data(), four ? 64 : 1024);
+    sceGxmTextureInitSwizzled(vglGetGxmTexture(GL_TEXTURE_2D), to, four ? SCE_GXM_TEXTURE_FORMAT_P4_ABGR : SCE_GXM_TEXTURE_FORMAT_P8_ABGR, u32(shaper_.w), u32(shaper_.h), u32(shaper_.levels));
     sceGxmTextureSetPalette(vglGetGxmTexture(GL_TEXTURE_2D), colours);
-    for (int l = 0;;) {
-        // Squares of the shorter side, one after the other.
-        const u32 side = u32(std::min(w, h)), all = u32(w) * u32(h);
-        ordered_.resize(all);
-        u32 up[1024], across[1024];
-        for (u32 k = 0; k < side; k++) {
-            u32 b = 0;
-            for (u32 i = 0; i < 10; i++)
-                b |= (k >> i & 1) << (2 * i);
-            up[k] = b, across[k] = b << 1;
-        }
-        for (u32 y = 0; y < u32(h); y++)
-            for (u32 x = 0; x < u32(w); x++)
-                ordered_[(w > h ? x / side : y / side) * side * side + (up[y & (side - 1)] | across[x & (side - 1)])] = level_[y * u32(w) + x];
-        if (four)
-            for (u32 k = 0; k < all / 2; k++)
-                ordered_[k] = u8(ordered_[2 * k] | ordered_[2 * k + 1] << 4);
-        const u32 bytes = four ? all / 2 : all;
-        std::memcpy(to, ordered_.data(), bytes);
-        to += bytes;
-        if (++l == levels)
-            break;
-        smaller();
-    }
-    t.mips = levels > 1;
+    t.mips = shaper_.levels > 1;
+    const std::vector<u8>& all = shaper_.make();
+    std::memcpy(to, all.data(), all.size());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, t.mips ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     return true;
@@ -576,6 +558,8 @@ void Screen::show(unsigned tex, float shape, bool cut, const float* fade) {
 }
 
 void Screen::draw(const Frame& f) {
+    if (f.number % 600 == 0)
+        remember();
     stats = {};
     targets(f);
     textures(f);

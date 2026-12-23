@@ -17,10 +17,13 @@
 #include "film.h"
 #include "log.h"
 #include "pack/pack.h"
+#include "pack/waves.h"
 #include "pad.h"
 #include "tools/script.h"
 
-extern "C" void init_gxm(void); // vitaGL's own
+// vitaGL's own: its beginning, and what the chip counts up at each scene's end.
+extern "C" void init_gxm(void);
+extern "C" SceGxmNotification query_fence;
 
 namespace t4r {
 
@@ -61,11 +64,13 @@ bool Settings::save(const std::string& path) const {
     return write_file(path, ByteSpan(reinterpret_cast<const u8*>(text.data()), text.size()));
 }
 
-Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun") {}
+Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), slots_("jobs free", 2), work_("jobs ready") {}
 
 Console::~Console() {
     sound_.close();
     quit_ = true;
+    work_.raise(), free_.raise();
+    writer_.join();
     ready_.raise();
     pictures_.join();
 }
@@ -99,7 +104,7 @@ void Console::set_endless_select(bool on) {
 float Console::shape() const { return film_up_ ? (settings_.films == 0 ? 4.0f / 3 : kWide) : settings_.shape == 0 ? kWide : 4.0f / 3; }
 
 void Console::apply_look() {
-    recorder_.look = {shape(), kHeights[std::clamp(settings_.height, 0, 2)], settings_.textures == 1, Recorder::Look::Filter(settings_.filter)};
+    look_ = {shape(), kHeights[std::clamp(settings_.height, 0, 2)], settings_.textures == 1, Recorder::Look::Filter(settings_.filter)};
 }
 
 std::unique_ptr<FilmDecoder> Console::film() { return std::make_unique<CardFilm>(kData + "/films"); }
@@ -119,6 +124,8 @@ bool Console::open(std::string& err) {
     std::shared_ptr<ByteSource> data = CardFile::open(kData + "/tekken4.pak");
     if (!data)
         return err = "no ux0:data/honmaru/tekken4.pak: make it with honmaru-pack from your disc", false;
+    if (!writer_.start("honmaru gs", 97, 2, 512 << 10, [this] { write_pictures(); }))
+        return err = "no thread for the GS", false;
     data = honmaru::PackSource::open(data, err);
     if (!data || !disc_.open(data, err))
         return false;
@@ -128,8 +135,12 @@ bool Console::open(std::string& err) {
     if (!game_->start(err))
         return false;
     say("game: begun");
-    // The stages' water starts already rolling, a million steps on: worked out now, not when the fight is waited for.
-    waves_.start("honmaru waves", 180, 2, 64 << 10, [work = fight::waves_beforehand(game_->ram())] {
+    // The stages' water starts already rolling, a million steps on: the packer has worked out where; without its file, now, not when the
+    // fight is waited for.
+    if (Bytes places; read_file(kData + "/waves.bin", places) && honmaru::read_waves(places))
+        say("waves: from the PC");
+    else
+        waves_.start("honmaru waves", 180, 2, 64 << 10, [work = fight::waves_beforehand(game_->ram())] {
         const u32 t0 = now_us();
         work();
         say("waves: ready after %u ms", unsigned(now_us() - t0) / 1000);
@@ -171,13 +182,37 @@ bool Console::start_graphics(std::string& err) {
     return true;
 }
 
+void Console::write_pictures() {
+    for (int turn = 0, frame = 0;; turn ^= 1, frame = (frame + 1) % kFrames) {
+        work_.wait();
+        free_.wait();
+        if (quit_)
+            return;
+        const u32 t0 = now_us();
+        Job& job = jobs_[turn];
+        Frame& f = frames_[frame];
+        recorder_.look = job.look;
+        recorder_.begin(f);
+        job.drawn.play();
+        recorder_.end(job.shown.fade, job.shown.painted ? job.shown.fade_amount : 1.0f, job.shown.again);
+        used_ = f.used, prims_ = f.stats.prims, meshes_ = f.stats.meshes, strips_ = f.stats.strips, lost_ = f.stats.lost, texture_kb_ = u32(recorder_.texture_bytes() / 1024);
+        const u32 spent = now_us() - t0;
+        writing_us_ += spent;
+        if (spent > writing_most_)
+            writing_most_ = spent;
+        ready_.raise();
+        slots_.raise();
+    }
+}
+
 void Console::draw_pictures() {
     if (std::string err; !start_graphics(err))
         failed_ = err.empty() ? "no graphics" : err;
     begun_.raise();
     if (!failed_.empty())
         return;
-    u32 was = 0;
+    u32 was = 0, before = 0; // the count at the end of the picture before
+    bool any = false;
     for (int turn = 0;; turn = (turn + 1) % kFrames) {
         ready_.wait();
         if (quit_)
@@ -197,15 +232,18 @@ void Console::draw_pictures() {
         }
         const u32 spent = now_us() - t0;
         vglSwapBuffers(GL_FALSE);
-        // The chip reads the corners after the swap: the frame is free once the next one is on its way (two of them, and
-        // vitaGL waits for the display before a third).
-        const u32 t1 = now_us();
-        glFinish();
+        // The chip draws this one while the next is given to it. The one before must be done: its corners are written over next.
+        const u32 t1 = now_us(), mine = query_fence.value;
+        while (any && s32(*query_fence.address - before) < 0)
+            sceKernelDelayThread(150);
+        before = mine;
         chip_us_ += now_us() - t1, picture_us_ += spent, shown_++;
         if (spent > picture_most_)
             picture_most_ = spent;
         draws_ = screen_.stats.draws, scenes_ = screen_.stats.scenes;
-        free_.raise();
+        if (any)
+            free_.raise();
+        any = true;
     }
 }
 
@@ -213,7 +251,7 @@ void Console::run() {
     // The console's 59.94 fields a second. A late field starts the next one at once, without catching up on more than a few.
     constexpr u64 kField = 1001000000ull / 60; // in ns
     u64 next = u64(sceKernelGetProcessTimeWide()) * 1000 + kField;
-    int turn = 0;
+    int turn = 0; // of jobs_
     std::string script; // for the tests: buttons by the field (tools/script.h) from pad.txt, on top of the pad's
     if (Bytes text; read_file(kData + "/pad.txt", text))
         for (const u8 c : text)
@@ -226,23 +264,23 @@ void Console::run() {
         if (const bool film = game_->film() != nullptr; film != film_up_)
             film_up_ = film, apply_look();
         const u32 t0 = now_us();
-        free_.wait();
+        slots_.wait();
         const u32 t1 = now_us();
-        Frame& frame = frames_[turn];
-        recorder_.begin(frame);
-        const Game::Shown shown = game_->frame(pad_word() | (script.empty() ? 0 : honmaru::scripted(script, int(fields))));
-        recorder_.end(shown.fade, shown.painted ? shown.fade_amount : 1.0f, shown.again);
+        Job& job = jobs_[turn];
+        job.look = look_;
+        job.shown = game_->frame(pad_word() | (script.empty() ? 0 : honmaru::scripted(script, int(fields))));
+        job.drawn.swap(now_);
         game_->sound().end_field();
         const u32 t2 = now_us();
-        turn = (turn + 1) % kFrames;
-        ready_.raise();
+        turn ^= 1;
+        work_.raise();
         game_us += t2 - t1, waited_us += t1 - t0, game_most = std::max(game_most, t2 - t1);
         ++fields, ++told;
         if (const u32 all = now_us() - since; all >= 5000000) {
             const u32 n = std::max<u32>(1, shown_.exchange(0));
-            say("mode %u: %u.%u fields a second; the game %u us, at most %u; the picture %u us, at most %u; then the chip %u us; waiting %u us; %u draws in %u scenes, %u corners, of %u triangles %u meshes' and %u by the strip, %u KB of textures, %u lost; sound late %u; heap %u KB", game_->mode(),
-                unsigned(told * 1000000ull / all), unsigned(told * 10000000ull / all % 10), game_us / told, game_most, picture_us_.exchange(0) / n, picture_most_.exchange(0), chip_us_.exchange(0) / n, waited_us / told, draws_.load(), scenes_.load(), frame.used, frame.stats.prims, frame.stats.meshes, frame.stats.strips,
-                unsigned(recorder_.texture_bytes() / 1024), frame.stats.lost, sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024);
+            say("mode %u: %u.%u fields a second; the game %u us, at most %u; the GS %u us, at most %u; the picture %u us, at most %u; then the chip %u us; waiting %u us; %u draws in %u scenes, %u corners, of %u triangles %u meshes' and %u by the strip, %u KB of textures, %u lost; sound late %u; heap %u KB", game_->mode(),
+                unsigned(told * 1000000ull / all), unsigned(told * 10000000ull / all % 10), game_us / told, game_most, writing_us_.exchange(0) / told, writing_most_.exchange(0), picture_us_.exchange(0) / n, picture_most_.exchange(0), chip_us_.exchange(0) / n, waited_us / told, draws_.load(), scenes_.load(), used_.load(), prims_.load(), meshes_.load(), strips_.load(),
+                texture_kb_.load(), lost_.load(), sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024);
             const Game::Spent s = game_->spent();
             say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u)", s.step / told, s.draw / told, s.lists / told, s.geometry / told);
 #ifdef T4R_PROBES

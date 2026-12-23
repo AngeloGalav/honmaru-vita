@@ -1,7 +1,8 @@
 #pragma once
 
-// The game on the console: its settings, and the two threads that make a picture. The game's writes down what it draws (Recorder); the
-// picture's gives it to the graphics chip (Screen), one behind, and waits for the display.
+// The game on the console: its settings, and the three threads that make a picture, each on a core of its own. The game's keeps what it
+// draws for later (gs::Later); the second is its GS and VU1, which write it down for the chip (Recorder), while the game is at its next
+// frame; the third gives it to the graphics chip (Screen), and waits for the display.
 
 #include <atomic>
 #include <memory>
@@ -9,6 +10,7 @@
 #include "card.h"
 #include "common/threads.h"
 #include "game/game.h"
+#include "gs/later.h"
 #include "render/screen.h"
 #include "sound_out.h"
 #include "thread.h"
@@ -43,7 +45,7 @@ public:
     bool wide_stories() const override { return settings_.stories == 1; }
     bool endless_select() const override { return settings_.endless == 1; }
     void set_endless_select(bool on) override;
-    gs::Painter* painter() override { return &recorder_; }
+    gs::Painter* painter() override { return &now_; }
     Workers& workers() override { return alone_; }
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override;
@@ -51,8 +53,9 @@ public:
     void film_sound_stop() override { sound_.film_stop(); }
 
 private:
-    static constexpr int kFrames = 2;
+    static constexpr int kFrames = 3; // one written, one drawn, one that the chip is at
     void apply_look();
+    void write_pictures(); // the GS's thread
     void draw_pictures(); // the picture's thread
     bool start_graphics(std::string& err);
 
@@ -60,6 +63,16 @@ private:
     CardSaves saves_;
     NoWorkers alone_;
     Recorder recorder_;
+    // A frame of the game's on its way to the second thread. That one is at most one behind: what a display list refers to in the
+    // game's RAM lasts as long (tools/play --late shows it).
+    struct Job {
+        explicit Job(Recorder& r) : drawn(r) {}
+        gs::Later drawn;
+        Recorder::Look look;
+        Game::Shown shown;
+    } jobs_[2]{Job(recorder_), Job(recorder_)};
+    gs::Later now_{recorder_};
+    Recorder::Look look_;
     Screen screen_;
     SoundOut sound_;
     Disc disc_;
@@ -67,11 +80,12 @@ private:
     bool film_up_ = false, profile_ = false;
 
     Frame frames_[kFrames];
-    Thread pictures_, waves_;
-    Signal free_, ready_, begun_;
+    Thread pictures_, writer_, waves_;
+    Signal free_, ready_, begun_, slots_, work_;
     std::string failed_;
     std::atomic<bool> quit_{false};
-    std::atomic<u32> picture_us_{0}, picture_most_{0}, chip_us_{0}, shown_{0}, draws_{0}, scenes_{0};
+    std::atomic<u32> picture_us_{0}, picture_most_{0}, chip_us_{0}, shown_{0}, draws_{0}, scenes_{0}, writing_us_{0}, writing_most_{0};
+    std::atomic<u32> used_{0}, prims_{0}, meshes_{0}, strips_{0}, texture_kb_{0}, lost_{0}; // of the last picture written
 };
 
 } // namespace t4r

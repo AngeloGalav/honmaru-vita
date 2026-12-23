@@ -8,13 +8,14 @@ cd "$(dirname "$0")"
 export T4R_DISC=$(realpath "$1")
 DISC="/game/$(basename "$T4R_DISC")" OUT=build/card/honmaru WORK=build/films
 mkdir -p $OUT/films
-docker/host.sh sh -c "cmake -S . -B build/pack -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build build/pack --target honmaru-pack honmaru-films" >build/pack.log 2>&1 || { tail -20 build/pack.log; exit 1; }
+docker/host.sh sh -c "cmake -S . -B build/pack -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build build/pack --target honmaru-pack honmaru-films honmaru-waves" >build/pack.log 2>&1 || { tail -20 build/pack.log; exit 1; }
 if [ ! -s $OUT/tekken4.pak ]; then
     echo "the game's data..."
     docker/host.sh build/pack/honmaru-pack "$DISC" $OUT/tekken4.part
     docker/host.sh build/pack/honmaru-pack --check "$DISC" $OUT/tekken4.part
     mv $OUT/tekken4.part $OUT/tekken4.pak
 fi
+[ -s $OUT/waves.bin ] || docker/host.sh build/pack/honmaru-waves "$DISC" $OUT/waves.bin
 echo "the films..."
 [ -s $WORK/films.txt ] || docker/host.sh build/pack/honmaru-films "$DISC" $WORK
 docker/host.sh env JOBS=$(($(nproc) / 4 + 1)) sh packer/films.sh $WORK $OUT/films
