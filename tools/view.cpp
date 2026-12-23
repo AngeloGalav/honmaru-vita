@@ -1,5 +1,5 @@
 // The console's drawing (vita/source/render) on a PC, with OpenGL ES 2 and no window: pictures of a scripted game as PNGs.
-//   view <disc image | data file> --frames N --shots 300,700-760/10 [--pad "560:cross"] [--mode 2] [--out DIR] [--shape 4:3|16:9] [--half] [--height 544]
+//   view <disc image | data file> --frames N --shots 300,700-760/10 [--pad "560:cross"] [--mode 2] [--out DIR] [--shape 4:3|16:9] [--half] [--software] [--height 544]
 // Prints what the drawing costs at each picture saved.
 
 #define EGL_EGLEXT_PROTOTYPES
@@ -34,14 +34,15 @@ namespace {
 class Eyes final : public Platform {
 public:
     explicit Eyes(const std::string& saves) : saves_(saves) {}
-    gs::Painter* painter() override { return &recorder; }
+    gs::Painter* painter() override { return software ? nullptr : &recorder; }
     Workers& workers() override { return alone_; }
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override { return {}; }
     void film_sound(const s16*, size_t, int) override {}
     void film_sound_stop() override {}
-    float shape() const override { return recorder.look.shape; }
+    float shape() const override { return software ? 4.0f / 3 : recorder.look.shape; }
     Recorder recorder;
+    bool software = false; // the core's own picture, 640 by 448, which is exact: to compare with
 
 private:
     FolderSaves saves_;
@@ -64,9 +65,11 @@ bool context(std::string& err) {
 } // namespace
 
 int main(int argc, char** argv) {
+    bool meshes = true, times = false;
     std::string from, pad, saves = "/tmp/view-saves", out = "build/view", shots;
     int frames = 600, mode = 2;
     Recorder::Look look;
+    bool software = false;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         const auto next = [&] { return i + 1 < argc ? argv[++i] : ""; };
@@ -76,6 +79,9 @@ int main(int argc, char** argv) {
         else if (a == "--saves") saves = next();
         else if (a == "--out") out = next();
         else if (a == "--shots") shots = next();
+        else if (a == "--time") times = true;
+        else if (a == "--no-meshes") meshes = false;
+        else if (a == "--software") software = true;
         else if (a == "--half") look.half_textures = true;
         else if (a == "--height") look.height = std::atoi(next());
         else if (a == "--shape") look.shape = std::strcmp(next(), "4:3") == 0 ? 4.0f / 3 : 16.0f / 9;
@@ -101,13 +107,16 @@ int main(int argc, char** argv) {
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
     std::filesystem::create_directories(out);
     Eyes eyes(saves);
-    eyes.recorder.look = look;
+    eyes.recorder.look = look, eyes.software = software;
+    if (meshes && !screen.room(eyes.recorder.meshes, 4, 1000000))
+        return 1;
     Game game(eyes, disc);
     if (!game.start(err, u32(mode)))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
     std::vector<s16> pcm(2 * 801);
     std::vector<u32> px(size_t(Screen::kWidth) * Screen::kHeight), rows(px.size());
     for (int f = 0; f < frames; f++) {
+        game.time_picture = times && f % 50 == 0;
         eyes.recorder.begin(frame);
         const Game::Shown shown = game.frame(scripted(pad, f));
         eyes.recorder.end(shown.fade, shown.fade_amount, shown.again);
@@ -123,6 +132,12 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "%d: GL error %X\n", f, e);
         if (!wanted.count(f))
             continue;
+        if (software) {
+            char name[32];
+            std::snprintf(name, sizeof name, "/s%05d.png", f);
+            write_png(out + name, Game::kWidth, Game::kHeight, shown.pixels);
+            continue;
+        }
         glReadPixels(0, 0, Screen::kWidth, Screen::kHeight, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
         for (int y = 0; y < Screen::kHeight; y++)
             std::memcpy(&rows[size_t(y) * Screen::kWidth], &px[size_t(Screen::kHeight - 1 - y) * Screen::kWidth], size_t(Screen::kWidth) * 4);
@@ -134,7 +149,7 @@ int main(int argc, char** argv) {
         char name[32];
         std::snprintf(name, sizeof name, "/f%05d.png", f);
         write_png(out + name, Screen::kWidth, Screen::kHeight, rows.data());
-        std::printf("%d: prims %u corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u\n", f, frame.stats.prims, screen.stats.corners, screen.stats.draws, screen.stats.tests,
+        std::printf("%d: prims %u (%u of meshes, %u by the strip; %u corners and %u of the order kept) corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u\n", f, frame.stats.prims, frame.stats.meshes, frame.stats.strips, eyes.recorder.meshes.corners_used, eyes.recorder.meshes.order_used, screen.stats.corners, screen.stats.draws, screen.stats.tests,
                     screen.stats.scenes, screen.stats.programs, eyes.recorder.texture_bytes() / 1024, frame.stats.texels, frame.stats.lost);
     }
 }

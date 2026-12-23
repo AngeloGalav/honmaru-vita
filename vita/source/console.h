@@ -64,14 +64,14 @@ private:
     SoundOut sound_;
     Disc disc_;
     std::unique_ptr<Game> game_;
-    bool film_up_ = false, alpha_test_ = false;
+    bool film_up_ = false, profile_ = false;
 
     Frame frames_[kFrames];
-    Thread pictures_;
+    Thread pictures_, waves_;
     Signal free_, ready_, begun_;
     std::string failed_;
     std::atomic<bool> quit_{false};
-    std::atomic<u32> picture_us_{0}, picture_most_{0}, shown_{0}, draws_{0}, scenes_{0};
+    std::atomic<u32> picture_us_{0}, picture_most_{0}, chip_us_{0}, shown_{0}, draws_{0}, scenes_{0};
 };
 
 } // namespace t4r

@@ -2,13 +2,17 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <string_view>
 
 #include "scene/canvas.h"
 
 #ifdef __vita__
 #include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
+#include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/sysmem.h>
 #include <vitaGL.h>
 #include <vitashark.h>
 #else
@@ -79,7 +83,7 @@ unsigned gl_factor(Draw::Factor f) {
     }
 }
 u32 program_key(const Draw& d) {
-    return u32(d.kind) | u32(d.tfx) << 2 | u32(d.own_alpha) << 4 | u32(d.fog) << 5 | u32(d.test) << 6 | u32(d.half) << 9 | u32(d.fixed_alpha) << 10 | u32(d.lift) << 11 | u32(d.blend) << 12;
+    return u32(d.kind) | u32(d.tfx) << 2 | u32(d.own_alpha) << 4 | u32(d.fog) << 5 | u32(d.test) << 6 | u32(d.half) << 9 | u32(d.fixed_alpha) << 10 | u32(d.lift) << 11 | u32(d.blend) << 12 | u32(d.gs_alpha) << 13 | u32(d.mesh) << 14 | u32(d.mesh && d.backdrop) << 15 | u32(d.skin) << 16 | u32(d.skin && d.mirror) << 17 | u32(d.skin ? d.shine : 0) << 18;
 }
 } // namespace
 
@@ -160,18 +164,39 @@ const Screen::Program& Screen::program(const Draw& d) {
     if (!first)
         return p;
     const bool tex = d.kind != Draw::kPlain, sheet = d.kind == Draw::kSheet;
-    std::string v = "  o_place = float4(at.x * size.x - 1.0, at.y * size.y - 1.0, at.z * 2.0 - 1.0, 1.0);\n  colour = rgba * tint;\n";
+    const std::string_view texel = d.mesh ? "  half4 t = flat_tex(picture, uv);\n" : "  half4 t = over_q(picture, uv);\n";
+    // A fighter's place and normal by its bones, then its three lights (docs/specs/character_render.md §3 and 4 of honmaru).
+    std::string held;
+    if (d.skin) {
+        held = "  float4 b = bones * 3.0 + 0.5;\n  float4 r0 = bone[int(b.x)] * weights.x + bone[int(b.y)] * weights.y + bone[int(b.z)] * weights.z + bone[int(b.w)] * weights.w;\n";
+        for (const char* k : {"1", "2"})
+            held += std::string("  float4 r") + k + " = bone[int(b.x) + " + k + "] * weights.x + bone[int(b.y) + " + k + "] * weights.y + bone[int(b.z) + " + k + "] * weights.z + bone[int(b.w) + " + k + "] * weights.w;\n";
+        held += "  float4 a1 = float4(at, 1.0);\n  float3 h = float3(dot(r0, a1), dot(r1, a1), dot(r2, a1));\n"
+                "  float3 n = normalize(float3(dot(r0.xyz, nrm), dot(r1.xyz, nrm), dot(r2.xyz, nrm)));\n"
+                "  float3 side = light[0].xyz * n.x + light[1].xyz * n.y + light[2].xyz * n.z;\n  float3 l = max(side, float3(0.0, 0.0, 0.0));\n"
+                "  float3 c = ambient.xyz + (hue[0].xyz * l.x + hue[1].xyz * l.y + hue[2].xyz * l.z) * rgba.xyz;\n";
+        if (d.shine) {
+            held += "  float m = dot(towards.xyz, float3(0.0, 0.0, 1.0) - 2.0 * n.z * n);\n  float3 s = (side.x >= 0.0 && m > 0.0) ? hue[0].xyz * rgba.xyz * (power.y * pow(m, power.x)) : float3(0.0, 0.0, 0.0);\n";
+            held += d.shine == 2 ? "  c = s;\n" : "  c = min(c, float3(1.0, 1.0, 1.0)) + s;\n";
+        }
+        held += "  colour = float4(min(c, float3(1.0, 1.0, 1.0)), rgba.w) * tint;\n  float4 p = row0 * h.x + row1 * h.y + row2 * h.z + row3;\n  o_place = p;\n";
+    }
+    std::string v = d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = -p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") +
+                                 "  o_place = p;\n  colour = float4(rgba.xyz, rgba.w * lit.z) * tint;\n"
+                           : "  o_place = float4(at.x * size.x - 1.0, at.y * size.y - 1.0, at.z * 2.0 - 1.0, 1.0);\n  colour = rgba * tint;\n";
     if (sheet)
         v += "  uv = st;\n  edge = limit;\n";
     else if (tex)
-        v += "  uv = stq;\n";
+        v += d.mirror ? "  uv = (float2(1.0, 1.0) + n.xy + float2(ambient.w, towards.w)) * 0.5 * map.xy + map.zw;\n" : d.mesh ? "  uv = stq.xy * map.xy + map.zw;\n" : "  uv = stq;\n";
     if (d.fog)
-        v += "  far = misc.x;\n";
+        v += d.mesh ? "  far = clamp(lit.x + lit.y * p.w, 0.0, 1.0);\n" : "  far = misc.x;\n";
     std::string f;
     if (tex) {
-        f += sheet ? "  half4 t = flat_tex(picture, clamp(uv, edge.xy, edge.zw));\n" : "  half4 t = over_q(picture, uv);\n";
+        f += sheet ? "  half4 t = flat_tex(picture, clamp(uv, edge.xy, edge.zw));\n" : std::string(texel);
+        if (d.gs_alpha && d.tfx != 0)
+            f += "  t.a *= 1.9921875;\n";
         if (d.half)
-            f += "  t.a = t.a > 0.5 ? alphas.y : alphas.x;\n";
+            f += "  t.a = t.a > 0.5 ? half(alphas.y) : half(alphas.x);\n";
         if (d.tfx == 0)
             f += d.own_alpha ? "  half4 c = t * colour;\n" : "  half4 c = half4(t.rgb * colour.rgb, colour.a);\n";
         else if (d.tfx == 1)
@@ -186,27 +211,33 @@ const Screen::Program& Screen::program(const Draw& d) {
         f += std::string("  if (") + kFails[d.test & 7] + ") discard;\n";
     }
     if (d.fog)
-        f += "  c.rgb = lerp(half3(fog), half3(clamp(c.rgb, 0.0, 1.0)), half(far));\n";
+        f += "  c.rgb = lerp(half3(fog), half3(clamp(c.rgb, 0.0, 1.0)), far);\n";
     if (d.lift)
-        f += "  c.rgb = half3(1.0, 1.0, 1.0) * max(times.x + times.y * c.a, 0.0);\n";
+        f += "  c.rgb = half3(1.0, 1.0, 1.0) * max(half(times.x) + half(times.y) * c.a, half(0.0));\n";
     else if (d.blend)
-        f += "  c.rgb = clamp(c.rgb, 0.0, 1.0) * (times.x + times.y * c.a);\n";
+        f += "  c.rgb = clamp(c.rgb, 0.0, 1.0) * (half(times.x) + half(times.y) * c.a);\n";
     if (d.fixed_alpha)
         f += "  c.a = more.y;\n";
     f += "  o_colour = c;\n";
 
-    std::vector<Name> in = {{"float3", "at", ""}, {"float4", "rgba", ""}}, across = {{"float4", "colour", "TEXCOORD0"}};
-    const char* names[5] = {"at", "rgba"};
+    std::vector<Name> in = {{"float3", "at", ""}, {"float4", "rgba", ""}}, across = {{"half4", "colour", "TEXCOORD0"}};
+    const char* names[8] = {"at", "rgba"};
     int n = 2;
     if (sheet) {
         in.push_back({"float2", "st", ""}), in.push_back({"float4", "limit", ""});
         names[n++] = "st", names[n++] = "limit";
         across.push_back({"float2", "uv", "TEXCOORD1"}), across.push_back({"float4", "edge", "TEXCOORD2"});
     } else {
+        if (d.skin)
+            in.push_back({"float3", "nrm", ""}), in.push_back({"float4", "bones", ""}), in.push_back({"float4", "weights", ""}), names[n++] = "nrm", names[n++] = "bones", names[n++] = "weights";
+        if (tex || d.mesh)
+            in.push_back({"float3", "stq", ""}), names[n++] = "stq";
         if (tex)
-            in.push_back({"float3", "stq", ""}), names[n++] = "stq", across.push_back({"float3", "uv", "TEXCOORD1"});
+            across.push_back({d.mesh ? "float2" : "float3", "uv", "TEXCOORD1"});
+        if (d.fog && !d.mesh)
+            in.push_back({"float4", "misc", ""}), names[n++] = "misc";
         if (d.fog)
-            in.push_back({"float4", "misc", ""}), names[n++] = "misc", across.push_back({"float", "far", "TEXCOORD2"});
+            across.push_back({"half", "far", "TEXCOORD2"});
     }
     names[n] = nullptr;
     std::vector<Name> fixed;
@@ -227,11 +258,17 @@ const Screen::Program& Screen::program(const Draw& d) {
         case 2: return use({l[0], l[1]});
         case 3: return use({l[0], l[1], l[2]});
         case 4: return use({l[0], l[1], l[2], l[3]});
-        default: return use({l[0], l[1], l[2], l[3], l[4]});
+        case 5: return use({l[0], l[1], l[2], l[3], l[4]});
+        default: return use({l[0], l[1], l[2], l[3], l[4], l[5]});
         }
     };
     using List = std::initializer_list<Name>;
-    const std::string vt = list(in, [&](List i) { return list(across, [&](List a) { return program_text(false, i, a, {{"float2", "size", ""}, {"float4", "tint", ""}}, v); }); });
+    const std::string vt = list(in, [&](List i) { return list(across, [&](List a) {
+        if (d.skin)
+            return program_text(false, i, a, {{"float4", "tint", ""}, {"float4", "row0", ""}, {"float4", "row1", ""}, {"float4", "row2", ""}, {"float4", "row3", ""}, {"float4", "lit", ""}, {"float4", "map", ""},
+                                              {"float4", "bone[60]", ""}, {"float4", "light[3]", ""}, {"float4", "hue[3]", ""}, {"float4", "ambient", ""}, {"float4", "towards", ""}, {"float2", "power", ""}}, v);
+        return d.mesh ? program_text(false, i, a, {{"float4", "tint", ""}, {"float4", "row0", ""}, {"float4", "row1", ""}, {"float4", "row2", ""}, {"float4", "row3", ""}, {"float4", "lit", ""}, {"float4", "map", ""}}, v)
+                      : program_text(false, i, a, {{"float2", "size", ""}, {"float4", "tint", ""}}, v); }); });
     const std::string ft = list(across, [&](List a) { return list(fixed, [&](List x) { return program_text(true, a, {}, x, f); }); });
     std::string err;
     p.id = link(vt, ft, names, err);
@@ -244,11 +281,21 @@ const Screen::Program& Screen::program(const Draw& d) {
     p.times = glGetUniformLocation(p.id, "times"), p.more = glGetUniformLocation(p.id, "more");
     p.fog = glGetUniformLocation(p.id, "fog"), p.alphas = glGetUniformLocation(p.id, "alphas");
     p.picture = glGetUniformLocation(p.id, "picture");
+    if (d.mesh) {
+        static constexpr const char* kRows[4] = {"row0", "row1", "row2", "row3"};
+        for (int k = 0; k < 4; k++)
+            p.row[k] = glGetUniformLocation(p.id, kRows[k]);
+        p.lit = glGetUniformLocation(p.id, "lit"), p.map = glGetUniformLocation(p.id, "map");
+        if (d.skin) {
+            p.bone = glGetUniformLocation(p.id, "bone"), p.light = glGetUniformLocation(p.id, "light"), p.hue = glGetUniformLocation(p.id, "hue");
+            p.ambient = glGetUniformLocation(p.id, "ambient"), p.towards = glGetUniformLocation(p.id, "towards"), p.power = glGetUniformLocation(p.id, "power");
+        }
+    }
     if (p.picture >= 0)
         glUniform1i(p.picture, 0);
     // The colour's scale: times 255 / 128 where it multiplies a texture; its alpha always.
     const float scale = tex && d.tfx != 1 ? 255.0f / 128 : 1;
-    glUniform4f(p.tint, scale, scale, scale, 255.0f / 128);
+    glUniform4f(p.tint, scale, scale, scale, (255.0f / 128) * (d.gs_alpha && d.tfx == 0 ? 255.0f / 128 : 1));
     return p;
 }
 
@@ -263,7 +310,7 @@ bool Screen::open(const std::string& programs, std::string& err) {
     glUseProgram(show_.id);
     show_.fog = glGetUniformLocation(show_.id, "fade"), show_.picture = glGetUniformLocation(show_.id, "picture");
     glUniform1i(show_.picture, 0);
-    glGenBuffers(1, &corners_), glGenBuffers(1, &quad_), glGenTextures(1, &plain_);
+    glGenBuffers(1, &corners_), glGenBuffers(4, mesh_), glGenBuffers(1, &order_), glGenBuffers(1, &quad_), glGenTextures(1, &plain_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glDisable(GL_CULL_FACE);
     return true;
@@ -281,6 +328,22 @@ bool Screen::room(Frame* frames, int n, u32 corners) {
             return false;
         frames[k].room = corners;
     }
+    return true;
+}
+
+bool Screen::room(Meshes& m, u32 parts, u32 order) {
+    const size_t bytes = size_t(parts) * Meshes::kPart * sizeof(gs::MeshCorner);
+#ifdef __vita__
+    m.corners = static_cast<gs::MeshCorner*>(vglAlloc(u32(bytes), VGL_MEM_VRAM));
+    m.order = m.corners ? static_cast<u16*>(vglAlloc(order * 2, VGL_MEM_VRAM)) : nullptr;
+#else
+    m.corners = static_cast<gs::MeshCorner*>(::operator new(bytes));
+    m.order = static_cast<u16*>(::operator new(order * 2));
+#endif
+    if (!m.order)
+        return m.corners = nullptr, false;
+    m.parts = parts, m.order_room = order;
+    meshes_ = &m;
     return true;
 }
 
@@ -315,6 +378,10 @@ void Screen::make(Target& t, const TargetSize& want) {
 #endif
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, t.depth);
     }
+#ifdef __vita__
+    if (SceKernelMemBlockInfo in = {.size = sizeof in}; sceKernelGetMemBlockInfoByAddr(vglGetTexDataPointer(GL_TEXTURE_2D), &in) >= 0)
+        say("picture: target %X, %dx%d, depth %d, in memory of type %X; %u KB of video memory free", t.key, t.w, t.h, want.depth, unsigned(in.type), unsigned(vglMemFree(VGL_MEM_VRAM) / 1024));
+#endif
     if (const unsigned is = glCheckFramebufferStatus(GL_FRAMEBUFFER); is != GL_FRAMEBUFFER_COMPLETE)
         say("picture: target %X of %dx%d is not whole (%X)", t.key, t.w, t.h, is);
     t.fresh = true;
@@ -333,7 +400,92 @@ void Screen::targets(const Frame& f) {
     }
 }
 
-// A texture's colours: its alphas so that the GS's 128 is one.
+#ifdef __vita__
+// The game's textures as they are, of 16 or 256 colours: in the order the chip keeps near what is near (y in the lower bit), and with
+// smaller ones after it for what is far, each texel the one of its four nearest to their mean. False: not of the sizes there are for that.
+bool Screen::indexed(Texture& t, const NewTexture& n) {
+    const gs::Texture& from = *n.tex;
+    int w = from.w, h = from.h;
+    if (from.idx.empty() || !n.pal || w < 8 || h < 8 || w > 1024 || h > 1024 || (w & (w - 1)) || (h & (h - 1)))
+        return false;
+    u8 most = 0;
+    for (const u8 i : from.idx)
+        most = std::max(most, i);
+    const bool four = most < 16;
+    const u32* const pal = n.pal->data();
+    level_ = from.idx;
+    const auto smaller = [&] {
+        const int hw = w / 2, hh = h / 2;
+        for (int y = 0; y < hh; y++)
+            for (int x = 0; x < hw; x++) {
+                const u8* const p = &level_[size_t(y * 2) * size_t(w) + size_t(x * 2)];
+                const u8 is[4] = {p[0], p[1], p[w], p[w + 1]};
+                u8 best = is[0];
+                if (is[1] != best || is[2] != best || is[3] != best) {
+                    int sum[4] = {}, least = 1 << 30;
+                    for (const u8 i : is)
+                        for (int k = 0; k < 4; k++)
+                            sum[k] += pal[i] >> (8 * k) & 255;
+                    for (const u8 i : is) {
+                        int off = 0;
+                        for (int k = 0; k < 4; k++)
+                            off += std::abs(int(pal[i] >> (8 * k) & 255) * 4 - sum[k]);
+                        if (off < least)
+                            least = off, best = i;
+                    }
+                }
+                level_[size_t(y) * size_t(hw) + size_t(x)] = best;
+            }
+        w = hw, h = hh;
+    };
+    if (n.half && w >= 16 && h >= 16)
+        smaller();
+    int levels = 1;
+    while (!n.smooth && std::min(w, h) >> levels >= 8)
+        levels++;
+    glGenTextures(1, &t.id);
+    glBindTexture(GL_TEXTURE_2D, t.id);
+    glCompressedTexImage2D(GL_TEXTURE_2D, 1 - levels, four ? GL_PALETTE4_RGBA8_OES : GL_PALETTE8_RGBA8_OES, w, h, 0, 0, nullptr);
+    u8* to = static_cast<u8*>(vglGetTexDataPointer(GL_TEXTURE_2D));
+    void* const colours = vglGetTexPaletteDataPointer(GL_TEXTURE_2D);
+    if (!to || !colours)
+        return false;
+    std::memcpy(colours, pal, four ? 64 : 1024);
+    sceGxmTextureInitSwizzled(vglGetGxmTexture(GL_TEXTURE_2D), to, four ? SCE_GXM_TEXTURE_FORMAT_P4_ABGR : SCE_GXM_TEXTURE_FORMAT_P8_ABGR, u32(w), u32(h), u32(levels));
+    sceGxmTextureSetPalette(vglGetGxmTexture(GL_TEXTURE_2D), colours);
+    for (int l = 0;;) {
+        // Squares of the shorter side, one after the other.
+        const u32 side = u32(std::min(w, h)), all = u32(w) * u32(h);
+        ordered_.resize(all);
+        u32 up[1024], across[1024];
+        for (u32 k = 0; k < side; k++) {
+            u32 b = 0;
+            for (u32 i = 0; i < 10; i++)
+                b |= (k >> i & 1) << (2 * i);
+            up[k] = b, across[k] = b << 1;
+        }
+        for (u32 y = 0; y < u32(h); y++)
+            for (u32 x = 0; x < u32(w); x++)
+                ordered_[(w > h ? x / side : y / side) * side * side + (up[y & (side - 1)] | across[x & (side - 1)])] = level_[y * u32(w) + x];
+        if (four)
+            for (u32 k = 0; k < all / 2; k++)
+                ordered_[k] = u8(ordered_[2 * k] | ordered_[2 * k + 1] << 4);
+        const u32 bytes = four ? all / 2 : all;
+        std::memcpy(to, ordered_.data(), bytes);
+        to += bytes;
+        if (++l == levels)
+            break;
+        smaller();
+    }
+    t.mips = levels > 1;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, t.mips ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    return true;
+}
+#endif
+
+// A texture's colours, with its alphas as they are, up to 255: the GS's 128 is one, and what is over it counts (the select's panels are
+// 255 times 64). The programs scale them.
 void Screen::textures(const Frame& f) {
     for (const u16 s : f.dropped)
         if (s < textures_.size() && textures_[s].id)
@@ -342,16 +494,16 @@ void Screen::textures(const Frame& f) {
         if (n.slot >= textures_.size())
             textures_.resize(size_t(n.slot) + 64);
         Texture& t = textures_[n.slot];
-        t = {0, true, 3};
+        t = {0, true, 3, false};
         const gs::Texture& from = *n.tex;
-        const auto kept = [](u32 c) {
-            const u32 a = c >> 24;
-            return (c & 0xFFFFFF) | (a >= 128 ? 255u : (a * 255 + 64) >> 7) << 24;
-        };
+#ifdef __vita__
+        if (indexed(t, n))
+            continue;
+#endif
         u32 pal[256];
         if (n.pal)
             for (u32 i = 0; i < 256; i++)
-                pal[i] = kept((*n.pal)[i]);
+                pal[i] = (*n.pal)[i];
         int w = from.w, h = from.h;
         texels_.resize(size_t(w) * size_t(h));
         const size_t all = texels_.size();
@@ -360,7 +512,7 @@ void Screen::textures(const Frame& f) {
                 texels_[i] = pal[from.idx[i]];
         else
             for (size_t i = 0; i < all; i++)
-                texels_[i] = kept(from.rgba[i]);
+                texels_[i] = from.rgba[i];
         if (n.half) { // the mean of four
             const int hw = w / 2, hh = h / 2;
             for (int y = 0; y < hh; y++)
@@ -435,6 +587,37 @@ void Screen::draw(const Frame& f) {
 #else
     glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(f.used * sizeof(Corner)), f.corners, GL_DYNAMIC_DRAW);
 #endif
+    if (meshes_ && meshes_->corners) {
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, order_);
+#ifdef __vita__
+        // Each part of them is a buffer of its own: vitaGL keeps where a number begins in 16 bits.
+        for (u32 k = 0; k < std::min(meshes_->parts, 4u); k++)
+            glBindBuffer(GL_ARRAY_BUFFER, mesh_[k]), vglBufferData(GL_ARRAY_BUFFER, meshes_->corners + k * Meshes::kPart);
+        vglBufferData(GL_ELEMENT_ARRAY_BUFFER, meshes_->order);
+#else
+        for (u32 k = 0; k < std::min(meshes_->parts, 4u); k++)
+            glBindBuffer(GL_ARRAY_BUFFER, mesh_[k]), glBufferData(GL_ARRAY_BUFFER, Meshes::kPart * sizeof(gs::MeshCorner), meshes_->corners + k * Meshes::kPart, GL_DYNAMIC_DRAW);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(meshes_->order_used * 2), meshes_->order, GL_DYNAMIC_DRAW);
+#endif
+    }
+#ifdef __vita__
+    struct {
+        u16 target;
+        u32 first, n, corners, blends, tests;
+        bool mesh, skin;
+    } group{};
+    const auto tell = [&] {
+        const u32 t0 = sceKernelGetProcessTimeLow();
+        glFinish();
+        const u32 now = sceKernelGetProcessTimeLow();
+        if (group.n)
+            say("  chip: draws %u to %u (%s): %u corners, %u blended, %u tested, on %dx%d: %u us, and %u to tell", group.first, group.first + group.n, group.skin ? "fighters" : group.mesh ? "stage" : "strips", group.corners, group.blends,
+                group.tests, targets_[group.target].w, targets_[group.target].h, now - t0, t0 - since_);
+        group.n = 0, since_ = sceKernelGetProcessTimeLow();
+    };
+    if (timed)
+        tell();
+#endif
     const Draw* was = nullptr;
     const Program* on = nullptr;
     unsigned bound = 0;
@@ -487,30 +670,38 @@ void Screen::draw(const Frame& f) {
             continue;
         }
         if (!was) {
-            glUniform2f(on->size, 2.0f / float(t.w), 2.0f / float(t.h));
-            glEnable(GL_SCISSOR_TEST);
+            if (on->size >= 0)
+                glUniform2f(on->size, 2.0f / float(t.w), 2.0f / float(t.h));
             layout = -1;
         }
-        const int want = d.kind == Draw::kSheet ? 2 : (d.kind != Draw::kPlain ? 1 : 0) | (d.fog ? 4 : 0);
+        const int want = d.mesh ? 64 + 2 * d.part + d.skin : d.kind == Draw::kSheet ? 2 : (d.kind != Draw::kPlain ? 1 : 0) | (d.fog ? 4 : 0);
         if (layout != want) {
             layout = want;
-            glBindBuffer(GL_ARRAY_BUFFER, corners_);
+            glBindBuffer(GL_ARRAY_BUFFER, d.mesh ? mesh_[d.part] : corners_);
             const auto at = [](uintptr_t n) { return reinterpret_cast<const void*>(n); };
             glEnableVertexAttribArray(0), glEnableVertexAttribArray(1);
             glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 32, at(0));
             glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 32, at(12));
             unsigned n = 2;
-            if (d.kind == Draw::kSheet) {
+            if (d.skin) {
+                const int step = 2 * sizeof(gs::MeshCorner);
+                for (unsigned k = 2; k < 6; k++)
+                    glEnableVertexAttribArray(k);
+                glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, step, at(0)), glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, step, at(12));
+                glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, step, at(32)), glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_FALSE, step, at(44));
+                glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, step, at(48)), glVertexAttribPointer(5, 3, GL_FLOAT, GL_FALSE, step, at(16));
+                n = 6;
+            } else if (d.kind == Draw::kSheet) {
                 glEnableVertexAttribArray(2), glEnableVertexAttribArray(3);
                 glVertexAttribPointer(n++, 2, GL_FLOAT, GL_FALSE, 32, at(16));
                 glVertexAttribPointer(n++, 4, GL_UNSIGNED_SHORT, GL_TRUE, 32, at(24));
             } else {
-                if (d.kind != Draw::kPlain)
+                if (d.kind != Draw::kPlain || d.mesh)
                     glEnableVertexAttribArray(n), glVertexAttribPointer(n++, 3, GL_FLOAT, GL_FALSE, 32, at(16));
-                if (d.fog)
+                if (d.fog && !d.mesh)
                     glEnableVertexAttribArray(n), glVertexAttribPointer(n++, 4, GL_UNSIGNED_BYTE, GL_TRUE, 32, at(28));
             }
-            for (; n < 4; n++)
+            for (; n < 6; n++)
                 glDisableVertexAttribArray(n);
         }
         if (d.kind != Draw::kPlain) {
@@ -523,7 +714,7 @@ void Screen::draw(const Frame& f) {
                 glBindTexture(GL_TEXTURE_2D, bound = tex);
             if (!own || own->linear != d.linear) {
                 const int how = d.linear ? GL_LINEAR : GL_NEAREST;
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, how), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, how);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, !own || !own->mips ? how : d.linear ? GL_LINEAR_MIPMAP_NEAREST : GL_NEAREST_MIPMAP_NEAREST), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, how);
                 if (own)
                     own->linear = d.linear;
             }
@@ -554,8 +745,13 @@ void Screen::draw(const Frame& f) {
                 glDepthMask(GL_FALSE);
             }
         }
-        if (!was || !std::equal(d.clip, d.clip + 4, was->clip))
-            glScissor(d.clip[0], d.clip[1], d.clip[2], d.clip[3]);
+        if (!was || !std::equal(d.clip, d.clip + 4, was->clip)) {
+            // vitaGL draws a scissor as a shape, which falls a column short of the right edge: none for the whole target.
+            if (d.clip[0] <= 0 && d.clip[1] <= 0 && d.clip[2] >= t.w && d.clip[3] >= t.h)
+                glDisable(GL_SCISSOR_TEST);
+            else
+                glEnable(GL_SCISSOR_TEST), glScissor(d.clip[0], d.clip[1], d.clip[2], d.clip[3]);
+        }
         if (on->times >= 0 && (!was || d.times[0] != was->times[0] || d.times[1] != was->times[1]))
             glUniform2f(on->times, d.times[0], d.times[1]);
         if (on->more >= 0 && (!was || d.ref != was->ref || d.fix != was->fix))
@@ -564,10 +760,50 @@ void Screen::draw(const Frame& f) {
             glUniform3fv(on->fog, 1, d.fog_colour);
         if (on->alphas >= 0)
             glUniform2f(on->alphas, d.alphas[0], d.alphas[1]);
-        glDrawArrays(GL_TRIANGLES, int(d.first), int(d.count));
+        if (d.mesh) {
+            if (!was || was->place != d.place) {
+                const Place& p = f.places[d.place];
+                for (int k = 0; k < 4; k++)
+                    glUniform4fv(on->row[k], 1, p.row[k]);
+                glUniform4fv(on->lit, 1, p.lit);
+            }
+            if (d.skin) {
+                if (!was || was->hold != d.hold) {
+                    const Skin& s = f.skins[d.hold];
+                    glUniform4fv(on->bone, int(3 * s.bones), s.bone[0]);
+                    glUniform4fv(on->light, 3, s.light[0]), glUniform4fv(on->hue, 3, s.colour[0]);
+                    glUniform4fv(on->ambient, 1, s.ambient);
+                    if (on->towards >= 0)
+                        glUniform4fv(on->towards, 1, s.towards);
+                }
+                if (on->power >= 0 && (!was || was->power[0] != d.power[0] || was->power[1] != d.power[1]))
+                    glUniform2f(on->power, d.power[0], d.power[1]);
+            }
+            if (on->map >= 0 && (!was || !std::equal(d.map, d.map + 4, was->map)))
+                glUniform4fv(on->map, 1, d.map);
+        }
+#ifdef __vita__
+        if (timed) { // the chip's time for these few, and what they are
+            const u32 k = u32(&d - f.draws.data());
+            const bool same = group.n && group.target == d.target && group.mesh == d.mesh && group.skin == d.skin;
+            if (!same || group.n == 24)
+                tell();
+            if (!group.n)
+                group = {d.target, k, 0, 0, 0, 0, d.mesh, d.skin};
+            group.n++, group.corners += d.count, group.blends += d.blend, group.tests += d.test != 1;
+        }
+#endif
+        if (d.mesh)
+            glDrawElements(GL_TRIANGLES, int(d.count), GL_UNSIGNED_SHORT, reinterpret_cast<const void*>(uintptr_t(d.first) * 2));
+        else
+            glDrawArrays(GL_TRIANGLES, int(d.first), int(d.count));
         stats.draws++, stats.tests += d.test != 1;
         was = d.copy ? nullptr : &d;
     }
+#ifdef __vita__
+    if (timed)
+        tell(), tell();
+#endif
     if (failed)
         say("picture: %u draws without a program", failed);
     if (Target& t = targets_[f.shown]; t.fresh) { // nothing was drawn: black

@@ -19,6 +19,7 @@ public:
     bool open(const std::string& programs, std::string& err);
     // Memory of the chip's for `frames` pictures' corners.
     bool room(Frame* frames, int n, u32 corners);
+    bool room(Meshes& m, u32 parts, u32 order); // and for the meshes: parts of 65,536 corners, and their order
     void draw(const Frame& frame); // into its targets, and then to the screen
     // A picture made elsewhere, over the whole of `shape` (0: the screen's).
     void draw_pixels(const u32* px, int w, int h, float shape, bool cut);
@@ -26,6 +27,8 @@ public:
         u32 draws = 0, scenes = 0, corners = 0, programs = 0;
         u32 tests = 0; // draws whose program can throw pixels away, which costs the chip its hidden-surface removal
     } stats;
+    bool timed = false; // the next picture draw by draw, in the log
+    u32 since_ = 0;
     bool skip_tests = false; // to measure that cost: everything is drawn whole, with holes filled
 
 private:
@@ -37,13 +40,16 @@ private:
     };
     struct Program {
         unsigned id = 0;
-        int size = -1, tint = -1, times = -1, more = -1, fog = -1, alphas = -1, picture = -1;
+        int size = -1, tint = -1, times = -1, more = -1, fog = -1, alphas = -1, picture = -1, row[4] = {-1, -1, -1, -1}, lit = -1, map = -1, bone = -1, light = -1, hue = -1, ambient = -1, towards = -1, power = -1;
     };
     struct Texture {
         unsigned id = 0;
         bool linear = false;
         u8 wrap = 0;
+        bool mips = false;
     };
+    bool indexed(Texture& t, const NewTexture& n);
+    std::vector<u8> level_, ordered_;
     const Program& program(const Draw& d);
     unsigned link(const std::string& vertex, const std::string& fragment, const char* const* names, std::string& err);
     unsigned compile(bool fragment, const std::string& text, std::string& err);
@@ -61,7 +67,8 @@ private:
     Target copy_;
     std::vector<Texture> textures_;
     std::vector<u32> texels_;
-    unsigned corners_ = 0, quad_ = 0, plain_ = 0;
+    const Meshes* meshes_ = nullptr;
+    unsigned corners_ = 0, mesh_[4] = {}, order_ = 0, quad_ = 0, plain_ = 0;
     Program show_;
     int plain_w_ = 0, plain_h_ = 0;
 };

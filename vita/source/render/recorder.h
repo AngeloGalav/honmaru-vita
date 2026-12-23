@@ -31,13 +31,42 @@ static_assert(sizeof(Corner) == 32 && sizeof(SheetCorner) == 32);
 
 constexpr u16 kNoSlot = 0xFFFF;
 
+// The models' meshes (gs/mesh.h), in memory of the chip's: they are written once and stay. A corner's number in `order` counts from the
+// beginning of its 65,536.
+struct Meshes {
+    static constexpr u32 kPart = 65536;
+    gs::MeshCorner* corners = nullptr;
+    u16* order = nullptr;
+    u32 parts = 0, order_room = 0; // room: so many times 65,536 corners
+    u32 corners_used = 0, order_used = 0;
+};
+// A fighter's batch: its bones, three rows each to be multiplied with a place and one, and its lights in the colours' scale.
+struct Skin {
+    float bone[3 * gs::MeshSkin::kBones][4];
+    float light[3][4], colour[3][4], ambient[4], towards[4]; // light: by the normal's x, y and z; ambient's fourth and towards': the mirror's offset
+    u32 bones = 0;
+};
+// Where a mesh is drawn: its place in the target's own space, and what goes with the instance.
+struct Place {
+    float row[4][4];
+    float lit[4]; // the fog, and that by w; the alpha's factor; the depth of one
+};
+
 struct Draw {
     enum Kind : u8 { kPlain, kPicture, kSheet }; // no texture; one; one within limits (SheetCorner)
     enum Factor : u8 { kZero, kOne, kSrcAlpha, kLessSrcAlpha, kDstAlpha, kLessDstAlpha, kDstColour };
-    u32 first = 0, count = 0; // corners
+    u32 first = 0, count = 0; // corners; of a mesh, places in its order
+    bool mesh = false, backdrop = false; // backdrop: farthest
+    u16 place = 0, part = 0; // of a mesh: in Frame::places, and which 65,536 corners
+    bool skin = false, mirror = false; // a fighter's
+    u8 shine = 0; // gs::MeshPart::shine
+    u16 hold = 0; // in Frame::skins
+    float power[2] = {}; // of the shine, and its strength
+    float map[4] = {1, 1, 0, 0}; // of a mesh: its s and t times the first two and the others
     // What a program is made for.
     Kind kind = kPlain;
     u8 tfx = 0;             // the GS's texture function: 0 times, 1 instead, 2 times and add, 3 the same with the texture's alpha
+    bool gs_alpha = false; // a texture's alpha, of which 128 is one; a target's is one at one
     bool own_alpha = false; // the texture's alpha counts
     bool fog = false;
     u8 test = 1;            // the alpha test: the GS's ATST, 1 none
@@ -71,6 +100,7 @@ struct NewTexture {
     std::shared_ptr<const gs::Texture> tex;
     std::shared_ptr<const std::array<u32, 256>> pal;
     bool half; // at half its size
+    bool smooth; // of the 2D layers
 };
 
 // A picture, written down. Corners are in memory of the chip's, `room` of them.
@@ -78,6 +108,8 @@ struct Frame {
     Corner* corners = nullptr;
     u32 room = 0, used = 0;
     std::vector<Draw> draws;
+    std::vector<Place> places;
+    std::vector<Skin> skins;
     std::vector<TargetSize> targets; // by their slots; they stay from frame to frame
     std::vector<NewTexture> made;
     std::vector<u16> dropped; // before `made`
@@ -87,6 +119,8 @@ struct Frame {
     int number = 0;
     struct {
         u32 prims = 0, texels = 0, lost = 0;
+        u32 meshes = 0; // triangles of meshes
+        u32 strips = 0; // of the prims, those that came as a strip
     } stats;
 };
 
@@ -103,6 +137,10 @@ public:
     void begin(Frame& to);
     void end(const float fade[3], float amount, bool last_again); // last_again: the picture before this one is shown
     void paint(const gs::DrawState& state, std::span<const gs::Prim> prims) override;
+    bool strip(const gs::DrawState& state, const Strip& s) override;
+    bool takes(const std::shared_ptr<const gs::Mesh>& mesh) override;
+    void mesh(const gs::DrawState& state, const gs::Mesh& mesh, const gs::MeshPart& part, const gs::MeshPlace& place) override;
+    Meshes meshes; // the room there is for them; none: they come as strips
     size_t texture_bytes() const { return bytes_; }
 
 private:
@@ -119,17 +157,47 @@ private:
         std::array<u64, 4> bits{}; // the palette's colours it has
         int last = 0;
     };
+    struct Ready {
+        Draw draw;
+        struct {
+            float su = 1, sv = 1, ou = 0, ov = 0, limit_u = 0, limit_v = 0; // s and t to the texture's: times the one, less q times the other
+        } map;
+        bool passes = true, fails = false; // the alpha test, for some of it
+        u8 mask = 15;
+    };
+    bool ready(const gs::DrawState& d, int low, int high, Ready& r);
+    // The same, kept from the last time for a mesh's: null when there is nothing to draw.
+    struct Noted {
+        Ready ready;
+        int low, high;
+        u32 epoch;
+        bool draws;
+    };
+    const Ready* noted(const gs::DrawState& d, int low, int high);
+    std::vector<Noted> noted_;
+    u32 epoch_ = 1, noted_since_ = 1; // epoch_: another each time the targets or the textures' places change
+    void write(const gs::DrawState& d, const Ready& r, u32 first, u32 count);
     u16 target(u32 key, int w, int h, bool depth);
     u16 texture(const gs::DrawState& d);
     void make_room();
     float across(float x) const { return x * scale_x_; }
     float down(float y) const { return y * scale_y_; }
 
+    struct Put { // a mesh in `meshes`
+        u32 part = 0, corner = 0, order = 0;
+    };
+    std::unordered_map<u64, Put> put_;
+    u64 last_put_ = 0; // the mesh asked for last, and where it is
+    Put last_{};
+    int full_ = 0; // frames until the meshes' memory is begun again: the chip may still draw from it
+    const gs::MeshSkin* skin_ = nullptr; // the last of `skins`
+    u64 skin_mesh_ = 0;
     Frame* to_ = nullptr;
     int number_ = 0;
     float scale_x_ = 1.5f, scale_y_ = 544.0f / 448; // pixels to one of the GS's
     int turn_ = 0; // which of the two screens is drawn
     bool now_half_ = false;
+    int now_filter_ = -1;
     std::vector<TargetSize> targets_;
     std::vector<Kept> kept_;
     std::vector<u16> free_;

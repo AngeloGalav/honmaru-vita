@@ -1,6 +1,7 @@
 #include "console.h"
 
 #include <malloc.h>
+#include <psp2/power.h>
 #include <psp2/gxm.h>
 #include <psp2/io/stat.h>
 #include <psp2/kernel/processmgr.h>
@@ -11,6 +12,8 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "fight/round_begin.h"
+#include "base/probe.h"
 #include "film.h"
 #include "log.h"
 #include "pack/pack.h"
@@ -24,6 +27,7 @@ namespace t4r {
 namespace {
 const std::string kData = "ux0:data/honmaru", kSettings = kData + "/settings.txt";
 constexpr int kHeights[] = {544, 448, 368};
+constexpr float kWide = float(Screen::kWidth) / Screen::kHeight; // the screen's own shape: a picture of 544 lines is drawn dot for dot
 constexpr u32 kCorners = 60000; // of a picture: twice what a busy fight has
 
 struct Kept {
@@ -92,7 +96,7 @@ void Console::set_endless_select(bool on) {
         say("settings: cannot be written");
 }
 
-float Console::shape() const { return film_up_ ? (settings_.films == 0 ? 4.0f / 3 : 16.0f / 9) : settings_.shape == 0 ? 16.0f / 9 : 4.0f / 3; }
+float Console::shape() const { return film_up_ ? (settings_.films == 0 ? 4.0f / 3 : kWide) : settings_.shape == 0 ? kWide : 4.0f / 3; }
 
 void Console::apply_look() {
     recorder_.look = {shape(), kHeights[std::clamp(settings_.height, 0, 2)], settings_.textures == 1, Recorder::Look::Filter(settings_.filter)};
@@ -104,8 +108,8 @@ bool Console::open(std::string& err) {
     sceIoMkdir(kData.c_str(), 0777);
     sceIoMkdir((kData + "/programs").c_str(), 0777);
     settings_.load(kSettings);
-    if (Bytes any; read_file(kData + "/alphatest.txt", any))
-        alpha_test_ = true;
+    if (Bytes any; read_file(kData + "/profile.txt", any))
+        profile_ = true;
     pad_open();
     if (!pictures_.start("honmaru picture", 96, 1, 512 << 10, [this] { draw_pictures(); }))
         return err = "no thread for the picture", false;
@@ -124,6 +128,12 @@ bool Console::open(std::string& err) {
     if (!game_->start(err))
         return false;
     say("game: begun");
+    // The stages' water starts already rolling, a million steps on: worked out now, not when the fight is waited for.
+    waves_.start("honmaru waves", 180, 2, 64 << 10, [work = fight::waves_beforehand(game_->ram())] {
+        const u32 t0 = now_us();
+        work();
+        say("waves: ready after %u ms", unsigned(now_us() - t0) / 1000);
+    });
     if (!sound_.open(game_->sound()))
         say("sound: no thread for it");
     return true;
@@ -135,13 +145,14 @@ bool Console::start_graphics(std::string& err) {
     vglSetFragmentBufferSize(1 << 20);
     vglSetUSSEBufferSize(512 << 10);
     vglSetupRenderTargetScenesNum(1, 4);
+    vglSetCircularPoolSize(2 << 20); // 32 MB otherwise, which pushed the pictures out of the video memory
     init_gxm(); // before the memory is counted: it keeps some for itself
     SceKernelFreeMemorySizeInfo free = {};
     free.size = sizeof free;
     sceKernelGetFreeMemorySize(&free);
     const int video = (free.size_cdram - (32 << 20)) & ~(256 * 1024 - 1), contiguous = std::max(1 << 20, (free.size_phycont - (12 << 20)) & ~((1 << 20) - 1)); // 12 MB of this and 32 of the video memory: the films' decoder and its pictures
     const int ram = std::clamp(int(free.size_user / 3), 12 << 20, 24 << 20) & ~4095;
-    vglInitWithCustomSizes(256 << 10, Screen::kWidth, Screen::kHeight, ram, video, contiguous, 6 << 20, SCE_GXM_MULTISAMPLE_NONE);
+    vglInitWithCustomSizes(0, Screen::kWidth, Screen::kHeight, ram, video, contiguous, 6 << 20, SCE_GXM_MULTISAMPLE_NONE);
     say("graphics: %d MB of %d free, %d MB of video memory, %d MB contiguous", ram >> 20, int(free.size_user) >> 20, video >> 20, contiguous >> 20);
     if (shark_init(nullptr) < 0)
         return err = "Sony's shader compiler is missing: ur0:data/libshacccg.suprx", false;
@@ -154,6 +165,8 @@ bool Console::start_graphics(std::string& err) {
         return false;
     if (!screen_.room(frames_, kFrames, kCorners))
         return err = "no memory for the picture's corners", false;
+    if (!screen_.room(recorder_.meshes, 4, 1000000)) // 10 MB
+        say("graphics: no memory for the models' meshes: drawn the slow way");
     say("graphics: ready");
     return true;
 }
@@ -164,28 +177,31 @@ void Console::draw_pictures() {
     begun_.raise();
     if (!failed_.empty())
         return;
-    u32 sum = 0, n = 0, was = 0;
+    u32 was = 0;
     for (int turn = 0;; turn = (turn + 1) % kFrames) {
         ready_.wait();
         if (quit_)
             return;
         const u32 t0 = now_us();
-        // For measuring (alphatest.txt on the card): the chip's time, five seconds with the alpha test and five without.
-        const u32 fifth = t0 / 5000000;
-        if (alpha_test_ && fifth != was) {
-            if (n)
-                say("alpha test %s: the chip and its driver %u us a picture, over %u; %u draws of %u test", screen_.skip_tests ? "OFF" : "on", unsigned(sum / n), n, screen_.stats.tests, screen_.stats.draws);
-            sum = n = 0, was = fifth, screen_.skip_tests = fifth & 1;
-        }
+        // For measuring (profile.txt on the card): every 15 seconds one picture's time on the chip, group by group.
+        const u32 now = t0 / 15000000;
+        screen_.timed = profile_ && now != was;
+        was = now;
         screen_.draw(frames_[turn]);
+        if (screen_.timed) { // and what it looks like
+            static int number = 0;
+            static std::vector<u32> px;
+            px.resize(size_t(Screen::kWidth) * Screen::kHeight);
+            glReadPixels(0, 0, Screen::kWidth, Screen::kHeight, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+            write_file(kData + "/shot" + std::to_string(number++ % 8) + ".rgba", {reinterpret_cast<const u8*>(px.data()), px.size() * 4});
+        }
         const u32 spent = now_us() - t0;
-        if (alpha_test_)
-            glFinish(), sum += now_us() - t0, n++;
         vglSwapBuffers(GL_FALSE);
         // The chip reads the corners after the swap: the frame is free once the next one is on its way (two of them, and
         // vitaGL waits for the display before a third).
+        const u32 t1 = now_us();
         glFinish();
-        picture_us_ += spent, shown_++;
+        chip_us_ += now_us() - t1, picture_us_ += spent, shown_++;
         if (spent > picture_most_)
             picture_most_ = spent;
         draws_ = screen_.stats.draws, scenes_ = screen_.stats.scenes;
@@ -203,7 +219,7 @@ void Console::run() {
         for (const u8 c : text)
             if (c > ' ')
                 script += char(c);
-    u32 fields = 0, game_us = 0, game_most = 0, waited_us = 0, since = now_us();
+    u32 fields = 0, told = 0, game_us = 0, game_most = 0, waited_us = 0, since = now_us();
     for (;;) {
         if (fields % 64 == 0)
             sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DEFAULT);
@@ -221,12 +237,27 @@ void Console::run() {
         turn = (turn + 1) % kFrames;
         ready_.raise();
         game_us += t2 - t1, waited_us += t1 - t0, game_most = std::max(game_most, t2 - t1);
-        if (++fields % 300 == 0) { // every five seconds
-            const u32 all = now_us() - since, n = std::max<u32>(1, shown_.exchange(0));
-            say("mode %u: %u.%u fields a second; the game %u us, at most %u; the picture %u us, at most %u; waiting %u us; %u draws in %u scenes, %u corners, %u KB of textures, %u lost; sound late %u; heap %u KB", game_->mode(),
-                unsigned(300000000ull / all), unsigned(3000000000ull / all % 10), game_us / 300, game_most, picture_us_.exchange(0) / n, picture_most_.exchange(0), waited_us / 300, draws_.load(), scenes_.load(), frame.used,
+        ++fields, ++told;
+        if (const u32 all = now_us() - since; all >= 5000000) {
+            const u32 n = std::max<u32>(1, shown_.exchange(0));
+            say("mode %u: %u.%u fields a second; the game %u us, at most %u; the picture %u us, at most %u; then the chip %u us; waiting %u us; %u draws in %u scenes, %u corners, of %u triangles %u meshes' and %u by the strip, %u KB of textures, %u lost; sound late %u; heap %u KB", game_->mode(),
+                unsigned(told * 1000000ull / all), unsigned(told * 10000000ull / all % 10), game_us / told, game_most, picture_us_.exchange(0) / n, picture_most_.exchange(0), chip_us_.exchange(0) / n, waited_us / told, draws_.load(), scenes_.load(), frame.used, frame.stats.prims, frame.stats.meshes, frame.stats.strips,
                 unsigned(recorder_.texture_bytes() / 1024), frame.stats.lost, sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024);
-            game_us = game_most = waited_us = 0, since = now_us();
+            const Game::Spent s = game_->spent();
+            say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u)", s.step / told, s.draw / told, s.lists / told, s.geometry / told);
+#ifdef T4R_PROBES
+            if (profile_) {
+                std::string line;
+                for (int k = 0; k < Probe::kCount; k++)
+                    if (Probe::times[k]) {
+                        char one[80];
+                        std::snprintf(one, sizeof one, "; %s %u us in %u", Probe::kNames[k], Probe::spent[k] / told, Probe::times[k] / told);
+                        line += one, Probe::spent[k] = Probe::times[k] = 0;
+                    }
+                say("  a frame's parts%s", line.c_str());
+            }
+#endif
+            told = game_us = game_most = waited_us = 0, since = now_us();
         }
         const u64 now = u64(sceKernelGetProcessTimeWide()) * 1000;
         if (now < next)

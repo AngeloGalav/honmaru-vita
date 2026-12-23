@@ -1,8 +1,47 @@
 # Handoff
 
+## 2026-12-23, evening: why fights are slow, from the console's logs; the fixes are not on it yet
+
+**Nothing is installed or started on Angelo's Vita without a written yes, each time.** The fixes below are built and looked at on a PC only.
+
+| Found on the console | Cause | Done |
+| --- | --- | --- |
+| The chip took 105 to 156 ms a frame, however simple the pixels: without textures 139, at a 16th of the size 160 | The video memory was full (3 KB of 64 MB free) when a fight loaded: its picture and shadows were made in the main memory. A turn to such a target took 20 to 30 ms; in the video memory, 2 | vitaGL took 32 MB for a pool that is hardly used: now 2 MB |
+| Textures of 4 and 8 bits were made 32 | mine | the chip gets them as they are, in its own order, with smaller sizes for what is far |
+| Models broken | vitaGL keeps where a vertex's number begins in 16 bits: meshes past the first 2 MB were drawn with the first ones' corners. OpenGL on a PC does not | a buffer for each 2 MB |
+| Geometry 80 to 95 ms: the same registers, palettes and states worked out again every frame | nothing was remembered | honmaru's `Gs::remember`, `Recorder::noted` |
+
+- The stage's plain and scrolling models and the fighters are drawn as meshes, placed, skinned and lit by the chip. No culling: it only broke pictures.
+- **Not known until it runs on the console**: whether the broken models are whole again, the textures' new order (no PC draws them that way), and the speed.
+- Still slow, not touched: the game's routines (16 to 22 ms), the display lists (24 ms). Next: geometry on another core, then those two; then films.
+- `cmake -DHONMARU_PROBES=ON` and a file `profile.txt` on the card: the time of each part of a frame, and every 15 seconds one picture timed on the chip, group by group, and kept as `shot<n>.rgba`.
+
+## 2026-12-23, later: the first measurements on a real Vita
+
+`tools/console.sh` installs a build and fetches the log over vitacompanion. It runs without crashing. Times are of a story fight, verified
+from the console's log:
+
+| Part of a fight's frame | Time |
+| --- | --- |
+| The game's routines (CPU) | 15 to 27 ms |
+| Building the display lists (CPU) | 25 ms |
+| Geometry: display lists to triangles (CPU) | 118 ms with timers inside it that take some 20 of them; 97 before the strips' path, in another moment of the fight |
+| Drawing calls (CPU, the picture's thread) | 9 ms |
+| The graphics chip | 67 ms |
+
+- **Fights still run at 5 to 6 pictures a second.** Both the processor and the chip are too slow by themselves.
+- The geometry's time goes on some 3,000 strips of three or four triangles each, set up one by one every frame, of models that never
+  change. **Next: bake the models' meshes when packing, and let the chip place and light them.** Then the chip's own 67 ms: not yet
+  known what they go on.
+- The water of a stage was run a million steps ahead before a fight (3.2 s on the console). It is now done on another thread after the
+  start; to be put in the pack. Frames of up to 2.4 s are still there when a fight loads.
+- The select screen was see-through because texture alphas over 128 were cut, and a column at the right edge was missing because vitaGL
+  draws a scissor as a shape. Both fixes, and the shorter wait before a fight, are **confirmed by Angelo on the console**.
+- Films still fall behind when a field takes too long: not changed yet.
+
 ## 2026-12-23: the first package for a console
 
-**Nothing here has run on a real Vita yet.** What was seen on a PC and in an emulator is marked so.
+**Nothing here had run on a real Vita then.** What was seen on a PC and in an emulator is marked so.
 
 | Part | State |
 | --- | --- |
@@ -12,9 +51,8 @@
 | Films | `vita/source/film.cpp`, Sony's player. Compiled, **never run**; the file format is one that played on a console in another port |
 | Speed on a console | unknown. The log has the numbers every five seconds |
 
-- Not done: fewer props in a scene, a steady 30 pictures a second, smaller music, `tools/console.sh`.
+- Not done: fewer props in a scene, a steady 30 pictures a second, smaller music.
 - Rear touch, upper half: L2 left, R2 right.
-- The alpha test: 70 of 668 draws of a fight frame have it (the game asks for it on most; it is dropped where a texture's alphas can't fail it). To measure what
-  is left, put a file `alphatest.txt` in `ux0:data/honmaru`: every five seconds the test goes off and on, and the log has the chip's time for both.
+- The alpha test: 70 of 668 draws of a fight frame have it (the game asks for it on most; it is dropped where a texture's alphas can't fail it).
 - `ux0:data/honmaru/honmaru.log` has what happened. After a crash, `vita/where.sh honmaru.log` names the places (it needs the build that wrote it).
 - `ux0:data/honmaru/pad.txt` presses buttons by itself, for tests (`230:cross`): there must be none for playing.

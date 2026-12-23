@@ -7,6 +7,10 @@ set(CMAKE_CXX_EXTENSIONS ON) # newlib keeps POSIX behind it
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 if(VITA)
+  option(HONMARU_PROBES "Time the parts of a frame, for the log (it costs some milliseconds)" OFF)
+  if(HONMARU_PROBES)
+    add_compile_definitions(T4R_PROBES="${CMAKE_CURRENT_SOURCE_DIR}/vita/source/probe_clock.h")
+  endif()
   add_compile_options(-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard -mthumb -fsigned-char -ffunction-sections -fdata-sections -Wno-psabi)
 endif()
 # The game: honmaru's core, at the commit the submodule names; HONMARU: another checkout, to work on both.
