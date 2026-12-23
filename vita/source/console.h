@@ -81,7 +81,7 @@ private:
     bool film_up_ = false, profile_ = false;
 
     Frame frames_[kFrames];
-    Thread pictures_, writer_, waves_;
+    Thread pictures_, writer_, waves_, film_reader_;
     Signal free_, ready_, begun_, slots_, work_;
     std::string failed_;
     std::atomic<bool> quit_{false};

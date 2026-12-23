@@ -15,6 +15,7 @@
 #include "common/png.h"
 #include "common/threads.h"
 #include "game/game.h"
+#include "pack/backdrop.h"
 #include "pack/pack.h"
 #include "render/screen.h"
 #include "tools/script.h"
@@ -83,6 +84,12 @@ int main(int argc, char** argv) {
         else if (a == "--time") times = true;
         else if (a == "--models") look.models = std::atoi(next()); // recorder.h
         else if (a == "--programs") programs = next(); // a folder for list.txt: the programs met, for vita/programs.txt
+        else if (a == "--backdrop") { // the packer's, as the console has it
+            std::string why;
+            const auto film = FileSource::open(next(), why);
+            if (!film || !read_backdrop(*film))
+                return std::fprintf(stderr, "no backdrop\n"), 1;
+        }
         else if (a == "--no-meshes") meshes = false;
         else if (a == "--software") software = true;
         else if (a == "--half") look.half_textures = true;

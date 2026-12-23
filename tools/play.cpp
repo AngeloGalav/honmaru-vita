@@ -23,6 +23,7 @@
 #include "gs/draw.h"
 #include "gs/later.h"
 #include "pack/pack.h"
+#include "pack/backdrop.h"
 #include "pack/waves.h"
 #include "tools/script.h"
 
@@ -194,6 +195,12 @@ int main(int argc, char** argv) {
         else if (a == "--ram") ram_to = next(); // the game's memory at the end, into a file
         else if (a == "--no-paint") paint = false;
         else if (a == "--late") late = true;
+        else if (a == "--backdrop") {
+            std::string why;
+            const auto film = FileSource::open(next(), why);
+            if (!film || !read_backdrop(*film))
+                return std::fprintf(stderr, "no backdrop\n"), 1;
+        }
         else if (a == "--waves") { // the packer's, as the console has them
             Bytes places;
             if (std::FILE* w = std::fopen(next(), "rb")) {

@@ -2,6 +2,25 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24, 00:15: two crashes explained, new tries for the torn models, the select's film from the packer
+
+Built, `eboot.bin` `99eaf46a...` in `build/ready`, with the core's `01028f2`. **Not on the console.** It needs `backdrop.bin` beside the pack (12.7 MB).
+
+- **What Angelo saw with MODELS** (build `a35847f3...`): STRIPS right but slow; STAGE ONLY: the fighters right, the stage torn; FIGHTERS ONLY: the stage
+  right, the fighters torn, faster. So whatever is drawn as a mesh is torn. That **clears the camera's plane**: no fighter's triangle crosses it.
+- **The crashes** (two core files, in `build/console/run2/`; `build/t/core.py` reads them): both inside `malloc`'s own lists (`mallinfo` on the game's
+  thread, `free` on the GS's): the heap was written over. **Verified** in the program's code: libstdc++ asks whether pthread is linked, it was not, so
+  `shared_ptr`'s counts were not atomic and `std::mutex` did nothing, with five threads. Now linked with `-pthread`; **verified** in the new program's code
+  that the counts take the atomic way. That this was the crashes' cause is **inferred**.
+- **The torn models: two differences between meshes and strips taken away, neither proven to be it.** (1) A draw's list of corners began at any even
+  address; now each at 32 bytes, in a list of the frame's own (`Frame::order`). (2) vitaGL's pool for the programs' numbers put them one after the other, so
+  a fragment's 8 bytes moved the next draw's matrices off their 16; now each at 64 (`vita/build.sh` changes that line of vitaGL's).
+  If they are still torn: what is left is w other than one, the size of the programs' numbers, and the corners' memory.
+- The meshes' corners are in the main memory now: the video memory had 3 KB to 4 MB free and pictures ended up outside it.
+- **The character select**: 9.1 to 3.2 million instructions a frame, its film from the packer. Next there: `PictureCache::get` (0.9, it sums the pictures' memory every frame).
+- **Verified** (PC): eight pictures of the four MODELS the same bytes as before; fight, films and the ARM build's sums the same.
+- **Running**: the full original-against-port suite on `01028f2`; its core's `main` follows when it is through.
+
 ## 2026-12-23, 23:55: the lighter build, played; what does not tear the models
 
 Angelo played `a35847f3...`: films smooth with their sound, the change of stage at 60, the same fight scene from 5 to 7 pictures a second to 12 to 15.

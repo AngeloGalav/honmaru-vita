@@ -16,6 +16,7 @@
 #include "base/probe.h"
 #include "film.h"
 #include "log.h"
+#include "pack/backdrop.h"
 #include "pack/pack.h"
 #include "pack/waves.h"
 #include "pad.h"
@@ -145,6 +146,15 @@ bool Console::open(std::string& err) {
         const u32 t0 = now_us();
         work();
         say("waves: ready after %u ms", unsigned(now_us() - t0) / 1000);
+    });
+    // The select's film, decoded by the packer: read once, after everything else.
+    film_reader_.start("honmaru backdrop", 180, 1, 64 << 10, [] {
+        const u32 t0 = now_us();
+        const std::shared_ptr<CardFile> file = CardFile::open(kData + "/backdrop.bin");
+        if (file && honmaru::read_backdrop(*file))
+            say("the select's film: from the PC, read in %u ms", unsigned(now_us() - t0) / 1000);
+        else
+            say("the select's film: no backdrop.bin, decoded here");
     });
     if (!sound_.open(game_->sound()))
         say("sound: no thread for it");
