@@ -17,7 +17,9 @@ constexpr int kFrames = 256;
 bool SoundOut::open(GameSound& game) {
     game_ = &game;
     game.clock = true;
-    return player_.start("honmaru sound", 64, 2, 128 << 10, [this] { play(); }) && reader_.start("honmaru data", 170, 2, 256 << 10, [this] {
+    // The reader goes before the GS's thread (97) on the same core: that one can be busy all the time, and then no music is read. It waits for
+    // the card for the most part.
+    return player_.start("honmaru sound", 64, 2, 128 << 10, [this] { play(); }) && reader_.start("honmaru data", 80, 2, 256 << 10, [this] {
         while (!quit_) {
             while (game_->serve_disc() && !quit_) {
             }
