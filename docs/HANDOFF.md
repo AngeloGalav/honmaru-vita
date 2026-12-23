@@ -2,6 +2,14 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-23, 23:36: the lighter build is on the console, not tried yet
+
+- **Verified**: `eboot.bin` `a35847f3...` copied with `tools/console.sh upload build/ready` after Angelo's written yes, and read back the same.
+  Nothing was closed or started. **Unknown** until Angelo plays: everything it does there.
+- The program that was there (`0e4da47b...`, of 5fe901e) and its last log are kept in `build/console/before-a35847f3/`.
+- The new file is 0.6 MB smaller: the code for reads out of bounds is there once now, not in every function (compared by section and function).
+- That yes was for this copy only. The next one needs its own.
+
 ## 2026-12-23, 22:00: fewer instructions, and a suspect for the GS's time
 
 Nothing here has run on a console. All of it is in the core, but for the log and the tools.

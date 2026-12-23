@@ -17,9 +17,9 @@ Everything is committed and pushed. `assets/` here is untracked on purpose: Ange
 
 ## State
 
-**A build waits to be tried**: `build/waiting/honmaru.vpk` (a newer one, with the films' change, is in `build/vita/vita`), of `df78db0`, `eboot.bin` sha256 `d59f8257...`. It is **not on the console**, which has
-5fe901e with its `programs.txt` and `waves.bin`. Only `eboot.bin` has to be replaced. Angelo was asked and said no:
-the other tasks and optimizations first (2026-12-23). The newest build, with all of those so far, is `build/vita/vita` (`a35847f3...`).
+**The newest build is on the console, not tried yet**: `eboot.bin` sha256 `a35847f3...` (`build/ready`, the same as `build/vita/vita`), copied on
+2026-12-23 at 23:36 with Angelo's yes. It has everything of the older `build/waiting`, which is no longer needed. The program before it, of
+5fe901e, is in `build/console/before-a35847f3/`. "The waiting build" below means what the new one has too.
 
 What Angelo reported of 5fe901e, and where each stands:
 
@@ -43,8 +43,8 @@ A fight's frame on the console, from the log of 5fe901e (the aim is 16.7 ms for 
 
 ## What to do next
 
-1. **Get the waiting build tried**: ask once, in plain words, for a written yes. Then `tools/console.sh upload build/waiting` (new, not run yet: it closes and starts
-   nothing). Angelo plays one fight; `tools/console.sh log` reads the log.
+1. **Read the log of a played fight**: Angelo plays the opening film and one fight; `tools/console.sh log` reads the log. Look at "the GS's frame",
+   the sound's share in it, and "film: over after".
 2. **Models still wrong?** MODELS in the display options says which part: MESHES, STAGE ONLY, FIGHTERS ONLY, STRIPS (the old way).
    - Only the stage: the clipping. At frame 1100, 121 of its triangles cross the camera's plane and 540 are behind it, none of the fighters'. The GS's
      depth is reversed, so that plane is at the clip space's far side (z = +w); a chip that cuts only at the near side would not cut them. To try: turn
