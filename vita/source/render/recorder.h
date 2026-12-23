@@ -131,6 +131,7 @@ public:
         int height = 544;                // the picture's own
         bool half_textures = false;
         enum Filter { kSmooth, kConsole, kSharp } filter = kSmooth;
+        int models = 0; // 0 all as meshes; 1 the stage alone, 2 the fighters alone, 3 none: the others as strips
     };
     Look look; // from the next begin() on
 

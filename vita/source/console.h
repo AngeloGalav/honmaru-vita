@@ -25,6 +25,7 @@ struct Settings {
     int height = 0;   // 544 lines, 448, 368
     int textures = 0; // full, half
     int filter = 0;   // smooth, the console's, sharp
+    int models = 0;   // Recorder::Look::models
     int endless = 0;
     void load(const std::string& path);
     bool save(const std::string& path) const;

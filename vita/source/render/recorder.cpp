@@ -468,7 +468,11 @@ bool Recorder::strip(const gs::DrawState& d, const Strip& s) {
 bool Recorder::takes(const std::shared_ptr<const gs::Mesh>& m) {
     if (!meshes.corners || !to_ || full_)
         return false;
-    if (!m || m->id == last_put_)
+    if (!m)
+        return look.models != 3;
+    if (look.models & (m->bones ? 1 : 2))
+        return false;
+    if (m->id == last_put_)
         return true;
     if (const auto at = put_.find(m->id); at != put_.end()) {
         last_put_ = m->id, last_ = at->second;

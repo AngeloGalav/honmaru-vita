@@ -176,7 +176,7 @@ const Screen::Program& Screen::program(const Draw& d) {
     // A fighter's place and normal by its bones, then its three lights (docs/specs/character_render.md §3 and 4 of honmaru).
     std::string held;
     if (d.skin) {
-        held = "  float4 b = bones * 3.0 + 0.5;\n  float4 r0 = bone[int(b.x)] * weights.x + bone[int(b.y)] * weights.y + bone[int(b.z)] * weights.z + bone[int(b.w)] * weights.w;\n";
+        held = "  float4 b = bones * 765.0 + 0.5;\n  float4 r0 = bone[int(b.x)] * weights.x + bone[int(b.y)] * weights.y + bone[int(b.z)] * weights.z + bone[int(b.w)] * weights.w;\n";
         for (const char* k : {"1", "2"})
             held += std::string("  float4 r") + k + " = bone[int(b.x) + " + k + "] * weights.x + bone[int(b.y) + " + k + "] * weights.y + bone[int(b.z) + " + k + "] * weights.z + bone[int(b.w) + " + k + "] * weights.w;\n";
         held += "  float4 a1 = float4(at, 1.0);\n  float3 h = float3(dot(r0, a1), dot(r1, a1), dot(r2, a1));\n"
@@ -672,7 +672,7 @@ void Screen::draw(const Frame& f) {
                 for (unsigned k = 2; k < 6; k++)
                     glEnableVertexAttribArray(k);
                 glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, step, at(0)), glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, step, at(12));
-                glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, step, at(32)), glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_FALSE, step, at(44));
+                glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, step, at(32)), glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, step, at(44));
                 glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, step, at(48)), glVertexAttribPointer(5, 3, GL_FLOAT, GL_FALSE, step, at(16));
                 n = 6;
             } else if (d.kind == Draw::kSheet) {

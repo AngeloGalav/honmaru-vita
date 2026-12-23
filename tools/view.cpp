@@ -81,6 +81,7 @@ int main(int argc, char** argv) {
         else if (a == "--out") out = next();
         else if (a == "--shots") shots = next();
         else if (a == "--time") times = true;
+        else if (a == "--models") look.models = std::atoi(next()); // recorder.h
         else if (a == "--programs") programs = next(); // a folder for list.txt: the programs met, for vita/programs.txt
         else if (a == "--no-meshes") meshes = false;
         else if (a == "--software") software = true;

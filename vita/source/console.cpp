@@ -39,7 +39,7 @@ struct Kept {
     int most;
 };
 constexpr Kept kKept[] = {{"shape", &Settings::shape, 1}, {"bars", &Settings::bars, 1}, {"films", &Settings::films, 2}, {"stories", &Settings::stories, 1}, {"height", &Settings::height, 2},
-                          {"textures", &Settings::textures, 1}, {"filter", &Settings::filter, 2}, {"endless_select", &Settings::endless, 1}};
+                          {"textures", &Settings::textures, 1}, {"filter", &Settings::filter, 2}, {"models", &Settings::models, 3}, {"endless_select", &Settings::endless, 1}};
 
 u32 now_us() { return sceKernelGetProcessTimeLow(); }
 } // namespace
@@ -82,11 +82,12 @@ std::vector<Setting> Console::display() {
             {"STORY PICTURES", "The paintings that tell a story. 4:3 is how they\nwere made, 16:9 draws them out.", {"4:3", "16:9"}, settings_.stories},
             {"RESOLUTION", "How finely the picture is drawn. Fewer lines are\nless work for the graphics chip.", {"544 LINES", "448 LINES", "368 LINES"}, settings_.height},
             {"TEXTURES", "Half takes a quarter of the memory and is\nquicker to draw.", {"FULL", "HALF"}, settings_.textures},
-            {"TEXTURE FILTER", "Smooth filters everything, Console what the game\nfiltered, Sharp nothing.", {"SMOOTH", "CONSOLE", "SHARP"}, settings_.filter}};
+            {"TEXTURE FILTER", "Smooth filters everything, Console what the game\nfiltered, Sharp nothing.", {"SMOOTH", "CONSOLE", "SHARP"}, settings_.filter},
+            {"MODELS", "For testing. Meshes is the quick way, Strips the old\none; or only the stage or the fighters as meshes.", {"MESHES", "STAGE ONLY", "FIGHTERS ONLY", "STRIPS"}, settings_.models}};
 }
 
 void Console::set_display(size_t line, int value) {
-    int Settings::* const lines[] = {&Settings::shape, &Settings::bars, &Settings::films, &Settings::stories, &Settings::height, &Settings::textures, &Settings::filter};
+    int Settings::* const lines[] = {&Settings::shape, &Settings::bars, &Settings::films, &Settings::stories, &Settings::height, &Settings::textures, &Settings::filter, &Settings::models};
     if (line >= std::size(lines))
         return;
     settings_.*lines[line] = value;
@@ -104,7 +105,7 @@ void Console::set_endless_select(bool on) {
 float Console::shape() const { return film_up_ ? (settings_.films == 0 ? 4.0f / 3 : kWide) : settings_.shape == 0 ? kWide : 4.0f / 3; }
 
 void Console::apply_look() {
-    look_ = {shape(), kHeights[std::clamp(settings_.height, 0, 2)], settings_.textures == 1, Recorder::Look::Filter(settings_.filter)};
+    look_ = {shape(), kHeights[std::clamp(settings_.height, 0, 2)], settings_.textures == 1, Recorder::Look::Filter(settings_.filter), settings_.models};
 }
 
 std::unique_ptr<FilmDecoder> Console::film() { return std::make_unique<CardFilm>(kData + "/films"); }

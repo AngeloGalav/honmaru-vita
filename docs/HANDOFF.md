@@ -1,5 +1,21 @@
 # Handoff
 
+## 2026-12-23, 18:10: the three-core build on the console
+
+Angelo played it (build of 5fe901e): the models' triangles are drawn out over the screen, the music stops, one picture a second more.
+
+- **Verified, from its log**: in a fight the GS's thread takes 99 to 171 ms, the game's 36 to 48, the picture's 11 to 17. The GS's work moved to
+  another core, it did not get less: it is what holds the pictures back.
+- **The music**: its reader (priority 170) was on the GS's core (97), which was hardly ever idle. It is before it now (80). Inferred; not heard yet.
+- **The models: open.** The 65,536 corners of a part were not the cause: a fight has 28,932. **Verified**: the ARM's build under qemu-arm writes
+  the same corners, order, places, bones and draws as the PC's at frame 1100, all 30,130 lines; the compiled programs' parameters (read from the
+  card) are where vitaGL puts them. So it is in vitaGL or the chip.
+- **The change to try**: vitaGL built with `SAFE_DRAW=1`, as kh1-vita does after drawn-out triangles on a console without it (they had the layout
+  cache on as well, which we do not: strong, not proof). And the bones' numbers go as 0 to 1, times 255 in the program, as theirs do.
+- **MODELS** in the display options, for the test: MESHES, STAGE ONLY, FIGHTERS ONLY, STRIPS (the old way). **Verified on a PC**: against STRIPS at
+  frames 1000 and 1100 the others differ in at most 178 of 522,240 pixels.
+- Also considered: 121 triangles of the stage cross the camera's plane, none of the fighters'. If only the stage is wrong, look at the clipping.
+
 ## 2026-12-23, night: three cores, less to work out on the console; none of it has been on one
 
 **The target (Angelo, 2026-12-23): a stable 60 pictures a second, always.** That is 16.7 ms for each core and for the chip.

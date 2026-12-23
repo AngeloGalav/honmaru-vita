@@ -4,10 +4,13 @@ set -eu
 cd "$(dirname "$0")/.."
 GL=build/deps/vitagl REV=c2b3b8ab9cf7a3b2a12671fffc09dcb7cd68c56c
 # Each depth buffer is kept with its picture (STORE_DEPTH_STENCIL): a target is come back to.
-FLAGS="NO_DEBUG=1 NO_SPLASHSCREEN=1 STORE_DEPTH_STENCIL=1"
+# SAFE_DRAW: each attribute is a stream of its own. Without it the models' triangles were drawn out across the screen on a console, as
+# kh1-vita had seen with the same library (its docs/VITAGL-MIGRATION.md, 0.0.40 and 0.0.41).
+FLAGS="NO_DEBUG=1 NO_SPLASHSCREEN=1 STORE_DEPTH_STENCIL=1 SAFE_DRAW=1"
 if [ "$(cat $GL/stamp 2>/dev/null || true)" != "$REV $FLAGS" ]; then
     [ -d $GL/.git ] || git clone -q https://github.com/Rinnegatamante/vitaGL.git $GL
     git -C $GL checkout -q $REV
+    docker/vita.sh make -C $GL clean >/dev/null 2>&1 # it does not see that the flags are others
     docker/vita.sh make -C $GL -j"$(nproc)" $FLAGS >build/vitagl.log 2>&1 || { tail -30 build/vitagl.log; exit 1; }
     echo "$REV $FLAGS" >$GL/stamp
 fi
