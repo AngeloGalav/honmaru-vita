@@ -1,5 +1,16 @@
 # Handoff
 
+## 2026-12-23, 18:20: what the GS's thread does with its time
+
+- **Verified** (console, an earlier build's log of parts): in a fight the models take 63 ms a frame for some 2,660 blocks, 24 us each; the parts
+  that were timed inside leave some 37 ms of it unexplained.
+- **Verified** (PC, callgrind with caches like a Cortex-A9's, frames 1100 to 1105): that work is few instructions, and some 79,000 reads a frame of
+  the whole game miss the second level. **Inferred**: together well under half of what the console takes. The rest is **unknown**.
+- So the program now times one frame in 64 by itself, no file needed (`HONMARU_PROBES`, on; a cached build directory keeps its old value). The log
+  has a line "the GS's frame N: ... us; meshes ...; finding them ...; their states kept ...; meshes made ...". Read it before the next change there.
+- **Verified**: the pictures of frames 1000 and 1100 are the same bytes as before it. Nothing of this has run on a console.
+- The core's changes to floats and vectors of today: 1,591 of 1,593 jobs against the original pass; `record_scan` and `mode4_challenger` fail, as before.
+
 ## 2026-12-23, 18:10: the three-core build on the console
 
 Angelo played it (build of 5fe901e): the models' triangles are drawn out over the screen, the music stops, one picture a second more.

@@ -190,6 +190,10 @@ void Console::write_pictures() {
         if (quit_)
             return;
         const u32 t0 = now_us();
+#ifdef T4R_PROBES
+        static u32 count = 0;
+        Probe::on = count++ % 64 == 0; // this frame's parts are timed
+#endif
         Job& job = jobs_[turn];
         Frame& f = frames_[frame];
         recorder_.look = job.look;
@@ -203,6 +207,18 @@ void Console::write_pictures() {
             writing_most_ = spent;
         ready_.raise();
         slots_.raise();
+#ifdef T4R_PROBES
+        if (Probe::on) {
+            std::string line;
+            for (int k = 0; k < Probe::kCount; k++)
+                if (Probe::times[k]) {
+                    char one[80];
+                    std::snprintf(one, sizeof one, "; %s %u us in %u", Probe::kNames[k], Probe::spent[k], Probe::times[k]);
+                    line += one, Probe::spent[k] = Probe::times[k] = 0;
+                }
+            say("the GS's frame %u: %u us%s", unsigned(count - 1), unsigned(spent), line.c_str());
+        }
+#endif
     }
 }
 
@@ -284,18 +300,6 @@ void Console::run() {
                 texture_kb_.load(), lost_.load(), sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024);
             const Game::Spent s = game_->spent();
             say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u)", s.step / told, s.draw / told, s.lists / told, s.geometry / told);
-#ifdef T4R_PROBES
-            if (profile_) {
-                std::string line;
-                for (int k = 0; k < Probe::kCount; k++)
-                    if (Probe::times[k]) {
-                        char one[80];
-                        std::snprintf(one, sizeof one, "; %s %u us in %u", Probe::kNames[k], Probe::spent[k] / told, Probe::times[k] / told);
-                        line += one, Probe::spent[k] = Probe::times[k] = 0;
-                    }
-                say("  a frame's parts%s", line.c_str());
-            }
-#endif
             told = game_us = game_most = waited_us = 0, since = now_us();
         }
         const u64 now = u64(sceKernelGetProcessTimeWide()) * 1000;
