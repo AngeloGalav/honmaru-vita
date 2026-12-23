@@ -58,6 +58,7 @@ struct Draw {
     u32 first = 0, count = 0; // corners; of a mesh, places in Frame::order
     bool mesh = false, backdrop = false; // backdrop: farthest
     u16 place = 0, part = 0; // of a mesh: in Frame::places, and which 65,536 corners
+    u8 away = 0; // of a mesh: the side VU1 leaves out, as the GS would never get it: 0 none, 1 OpenGL's back, 2 its front
     bool skin = false, mirror = false; // a fighter's
     u8 shine = 0; // gs::MeshPart::shine
     u16 hold = 0; // in Frame::skins

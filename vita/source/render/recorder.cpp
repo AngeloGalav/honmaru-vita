@@ -69,7 +69,7 @@ void blend_of(const gs::DrawState& d, Draw& o) {
 } // namespace
 
 bool Draw::same(const Draw& o) const {
-    return mesh == o.mesh && (!mesh || (backdrop == o.backdrop && place == o.place && part == o.part && std::equal(map, map + 4, o.map) && skin == o.skin && (!skin || (mirror == o.mirror && shine == o.shine && hold == o.hold && power[0] == o.power[0] && power[1] == o.power[1])))) && kind == o.kind && texture == o.texture && source == o.source && target == o.target && tfx == o.tfx && own_alpha == o.own_alpha && fog == o.fog && test == o.test && half == o.half &&
+    return mesh == o.mesh && (!mesh || (backdrop == o.backdrop && away == o.away && place == o.place && part == o.part && std::equal(map, map + 4, o.map) && skin == o.skin && (!skin || (mirror == o.mirror && shine == o.shine && hold == o.hold && power[0] == o.power[0] && power[1] == o.power[1])))) && kind == o.kind && texture == o.texture && source == o.source && target == o.target && tfx == o.tfx && own_alpha == o.own_alpha && fog == o.fog && test == o.test && half == o.half &&
            fixed_alpha == o.fixed_alpha && lift == o.lift && blend == o.blend && subtract == o.subtract && linear == o.linear && src == o.src && dst == o.dst && mask == o.mask &&
            depth == o.depth && depth_write == o.depth_write && wrap == o.wrap && !copy && !o.copy && std::equal(clip, clip + 4, o.clip) && times[0] == o.times[0] && times[1] == o.times[1] &&
            ref == o.ref && fix == o.fix && alphas[0] == o.alphas[0] && alphas[1] == o.alphas[1] && std::equal(fog_colour, fog_colour + 3, o.fog_colour);
@@ -525,7 +525,7 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     p.lit[0] = place.fog / 255, p.lit[1] = place.fog_by_w / 255, p.lit[2] = place.alpha, p.lit[3] = 2 / deep;
     if (f.places.empty() || std::memcmp(&f.places.back(), &p, sizeof p) != 0)
         f.places.push_back(p);
-    o.mesh = true, o.backdrop = part.backdrop;
+    o.mesh = true, o.backdrop = part.backdrop, o.away = part.both_sides ? 0 : place.turned ? 1 : 2;
     o.place = u16(f.places.size() - 1), o.part = u16(put.part);
     if (place.skin) {
         if (f.skins.empty() || skin_mesh_ != m.id || &part == m.parts.data()) { // the parts of a batch come one after the other

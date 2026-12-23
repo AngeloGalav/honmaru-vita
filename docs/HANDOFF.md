@@ -2,6 +2,24 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: native steps for the PS2's, one at a time; the first: all of the fighters
+
+**Angelo's plan** (2026-12-24): the PS2's steps go one by one, each checked against the way it is now; the fight's results stay exact.
+Graphics first: models and stages made ready on the PC, a frame sends only bones, camera and lights; textures in the chip's format; each material's state
+worked out once; menus and text without PS2 commands; odd effects stay until each has its own. Then what never changes to the PC (the fighters' first
+poses next), the sound (samples decoded beforehand; **a simpler reverb is Angelo's to decide**, it could sound different), the fight's maths
+(exact, several numbers at once; what is only picture may use the Vita's own). Order: torn models, stages, fighters, textures, effects, each timed on the Vita.
+
+Built, `eboot.bin` `fdfa3c5a...` in `build/ready`, with the core's `604ffd2`. **Not on the console**; it takes the place of `99eaf46a...` below, and needs `backdrop.bin` too.
+
+- **What was in the last log**: with MESHES, 565 of a frame's 1,074 VU1 programs still sent packets: 43 to 68 ms of the GS's 109 to 124.
+- **Fighters**: none of their blocks goes through VU1 now (the core's HANDOFF.md). **Verified** (four fights, a PC). 6 to 11 % fewer ARM instructions a frame, the whole game counted.
+- **The side turned away** is left out by the chip (`Draw::away`), as VU1 does: not the culling Angelo refused, the PS2 never drew it. vitaGL turns
+  front and back round for targets as OpenGL has it (read in its source); **not seen on the console**: if models are inside out there, it is this.
+- **Verified** (PC, 12 frames of three fights, MESHES against STRIPS): pixels off by more than 24 fell in 7 frames, by half or more in 5; the same in 1; up in 4 (by 27 to
+  188). At most 1,159 of 522,240. STRIPS the same bytes as before.
+- **Next**: two bones and silhouettes (60 to 170 calls a frame), then the lit stage parts (up to 137), then reflections and thrown pictures.
+
 ## 2026-12-24, 00:15: two crashes explained, new tries for the torn models, the select's film from the packer
 
 Built, `eboot.bin` `99eaf46a...` in `build/ready`, with the core's `01028f2`. **Not on the console.** It needs `backdrop.bin` beside the pack (12.7 MB).

@@ -187,7 +187,9 @@ const Screen::Program& Screen::program(const Draw& d) {
             held += "  float m = dot(towards.xyz, float3(0.0, 0.0, 1.0) - 2.0 * n.z * n);\n  float3 s = (side.x >= 0.0 && m > 0.0) ? hue[0].xyz * rgba.xyz * (power.y * pow(m, power.x)) : float3(0.0, 0.0, 0.0);\n";
             held += d.shine == 2 ? "  c = s;\n" : "  c = min(c, float3(1.0, 1.0, 1.0)) + s;\n";
         }
-        held += "  colour = float4(min(c, float3(1.0, 1.0, 1.0)), rgba.w) * tint;\n  float4 p = row0 * h.x + row1 * h.y + row2 * h.z + row3;\n  o_place = p;\n";
+        held += "  colour = float4(min(c, float3(1.0, 1.0, 1.0)), rgba.w) * tint;\n  float4 p = row0 * h.x + row1 * h.y + row2 * h.z + row3;\n"
+                // some parts have another w for their depth and texture, not for their place
+                "  float near = p.w - stq.z;\n  o_place = float4(p.xy * (near / p.w), p.z + stq.z, near);\n";
     }
     std::string v = d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = -p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") +
                                  "  o_place = p;\n  colour = float4(rgba.xyz, rgba.w * lit.z) * tint;\n"
@@ -611,9 +613,21 @@ void Screen::draw(const Frame& f) {
     unsigned bound = 0;
     int layout = -1;
     u32 failed = 0;
+    u8 away = 0;
+    const auto leave_out = [&](u8 side) {
+        if (side == away)
+            return;
+        if (!side)
+            glDisable(GL_CULL_FACE);
+        else
+            glCullFace(side == 1 ? GL_BACK : GL_FRONT), glEnable(GL_CULL_FACE);
+        away = side;
+    };
     for (const Draw& d : f.draws) {
         Target& t = targets_[d.target];
         unsigned tex = 0;
+        if (d.copy || !was || was->target != d.target)
+            leave_out(0); // not of what is cleared or copied
         if (d.copy) { // the target as it is now
             if (!copy_.fbo || copy_.w != t.w || copy_.h != t.h)
                 make(copy_, {~0u, t.w, t.h, false, false});
@@ -692,6 +706,7 @@ void Screen::draw(const Frame& f) {
             for (; n < 6; n++)
                 glDisableVertexAttribArray(n);
         }
+        leave_out(d.mesh ? d.away : 0);
         if (d.kind != Draw::kPlain) {
             Texture* const own = d.texture != kNoSlot ? &textures_[d.texture] : nullptr;
             if (own)
@@ -788,6 +803,7 @@ void Screen::draw(const Frame& f) {
         stats.draws++, stats.tests += d.test != 1;
         was = d.copy ? nullptr : &d;
     }
+    leave_out(0);
 #ifdef __vita__
     if (timed)
         tell(), tell();
