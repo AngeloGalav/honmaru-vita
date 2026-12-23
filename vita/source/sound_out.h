@@ -19,6 +19,7 @@ public:
     void close();
     void film(const s16* pcm, size_t frames, int rate); // played after what was given before
     void film_stop();
+    size_t film_waiting(); // frames of 48 kHz given and not played yet
     std::atomic<u32> late{0}; // blocks that took longer to make than to play
 
 private:

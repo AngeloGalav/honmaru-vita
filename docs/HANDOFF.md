@@ -2,6 +2,26 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-23, 20:45: films by the time; the tests' sums looked past the textures
+
+Nothing here has run on a console.
+
+- **Films** (built, `7e9cfb4d...`): a thread of the film's own (core 2, before the GS's) takes the sound and the pictures from Sony's player as they
+  are due, keeps some 60 ms of sound ahead, and turns the pictures into colours. The game only takes the newest picture, and the captions go by its
+  number, so a late field no longer holds the sound back. Two copies of the picture a field in the game and one at the chip are gone.
+  At its end the log says "film: over after N pictures, M passed over, U us to make one; the sound ran out K times" (one of K can be the end itself).
+- **Not known**: the player's own clock (its pictures are taken to follow the sound that is taken from it: inferred), speed, and whether it plays at all.
+  The decoder's picture straight as a texture is not done: the player may write over it while the chip still reads.
+- **A bug in `tools/play`**: its picture sum left out what is in the textures (a comma where an assignment was meant). Every "same picture" that
+  rested on it said less than it seemed. Mended, and **verified** again over 1,500 frames, 150 sums each: `--late`, `--beside` and `--waves` are
+  the same as the plain run, RAM, picture and sound; so is the core before and after today's change.
+- `play --films N` puts made-up films where the disc's are: 600 frames from the start are the same with the old core and the new; `--films-by-time` ends as it should.
+- **Verified** (PC): the four ways of MODELS give the same bytes at frames 1000 and 1100 as before.
+- **Verified** (PC, callgrind, frames 1100 to 1105): two meshes at most are made in six frames. Meshes made again and again are not the cause there;
+  the console's log has still to say it ("meshes made").
+- **Two builds wait**: `build/waiting` (`d59f8257...`, `df78db0`, without the films' change; the one Angelo was asked about) and `build/vita/vita`
+  (with it). The first goes first: the game begins with a film, and a fault there would hide the fight. `tools/console.sh upload build/waiting`.
+
 ## 2026-12-23, 18:20: what the GS's thread does with its time
 
 - **Verified** (console, an earlier build's log of parts): in a fight the models take 63 ms a frame for some 2,660 blocks, 24 us each; the parts

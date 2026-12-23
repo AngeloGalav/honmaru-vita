@@ -104,8 +104,12 @@ struct CardFilm::Player {
     }
 };
 
-CardFilm::CardFilm(std::string folder) : folder_(std::move(folder)) {}
-CardFilm::~CardFilm() = default;
+CardFilm::CardFilm(std::string folder, SoundOut& sound) : folder_(std::move(folder)), sound_(sound) {}
+CardFilm::~CardFilm() {
+    quit_ = true;
+    thread_.join();
+    sound_.film_stop();
+}
 
 bool CardFilm::open(const Disc&, int film, std::string& err) {
     char name[16];
@@ -134,14 +138,37 @@ bool CardFilm::open(const Disc&, int film, std::string& err) {
         return player_.reset(), err = "the console's player refuses " + path, false;
     // The first picture takes about a second, in which the player says that it isn't active.
     const u32 t0 = sceKernelGetProcessTimeLow();
-    while (!take_picture()) {
-        take_sound();
-        if (sceKernelGetProcessTimeLow() - t0 > 6000000)
+    if (!thread_.start("honmaru film", 90, 2, 128 << 10, [this] { work(); }))
+        return player_.reset(), err = "no thread for the film", false;
+    for (;;) {
+        {
+            std::lock_guard l(lock_);
+            if (fresh_)
+                break;
+        }
+        if (sceKernelGetProcessTimeLow() - t0 > 6000000) {
+            quit_ = true;
+            thread_.join();
             return player_.reset(), err = "no picture of " + path + " came", false;
+        }
         sceKernelDelayThread(2000);
     }
-    say("film %d: %d by %d, the first picture after %u ms", film, width_, height_, unsigned(last_us_ - t0) / 1000);
+    say("film %d: %d by %d, the first picture after %u ms", film, ready_.width, ready_.height, unsigned(sceKernelGetProcessTimeLow() - t0) / 1000);
     return true;
+}
+
+void CardFilm::work() {
+    last_us_ = sceKernelGetProcessTimeLow();
+    while (!quit_) {
+        take_sound();
+        const bool any = take_picture();
+        // The end: the player says so, or nothing has come for three seconds.
+        if (!any && pictures_ && (!sceAvPlayerIsActive(player_->at) || sceKernelGetProcessTimeLow() - last_us_ > 3000000))
+            break;
+        sceKernelDelayThread(2000);
+    }
+    say("film: %s after %u pictures, %u passed over, %u us to make one; the sound ran out %u times", quit_ ? "left" : "over", pictures_, late_, making_us_ / std::max(1u, pictures_), gaps_);
+    over_ = true;
 }
 
 bool CardFilm::take_picture() {
@@ -151,65 +178,75 @@ bool CardFilm::take_picture() {
         info = now, any = true;
     if (!any || !info.pData)
         return false;
-    width_ = int(info.details.video.width), height_ = int(info.details.video.height);
-    if (width_ <= 0 || height_ <= 0 || width_ > 1280 || height_ > 720)
+    const int width = int(info.details.video.width), height = int(info.details.video.height);
+    if (width <= 0 || height <= 0 || width > 1280 || height > 720)
         return false;
-    const size_t w = size_t(width_), pitch = (w + 15) & ~size_t(15), rows = (size_t(height_) + 15) & ~size_t(15);
-    rgba_.resize(w * size_t(height_));
+    const u32 t0 = sceKernelGetProcessTimeLow();
+    const size_t w = size_t(width), pitch = (w + 15) & ~size_t(15), rows = (size_t(height) + 15) & ~size_t(15);
+    made_.resize(w * size_t(height));
     // Video memory is slow to read by pieces: a line at a time into the cache.
     alignas(16) static u8 luma[2][1280], chroma[1280];
-    for (int y = 0; y < height_; y += 2) {
+    for (int y = 0; y < height; y += 2) {
         std::memcpy(luma[0], info.pData + size_t(y) * pitch, pitch), std::memcpy(luma[1], info.pData + size_t(y + 1) * pitch, pitch);
         std::memcpy(chroma, info.pData + pitch * rows + size_t(y / 2) * pitch, pitch);
-        for (int k = 0; k < 2 && y + k < height_; k++)
-            convert(luma[k], chroma, &rgba_[size_t(y + k) * w], width_);
+        for (int k = 0; k < 2 && y + k < height; k++)
+            convert(luma[k], chroma, &made_[size_t(y + k) * w], width);
     }
-    pictures_++, last_us_ = sceKernelGetProcessTimeLow();
+    const int number = int((info.timeStamp * 30000 + 500500) / 1001000); // from thousandths of a second
+    if (last_ >= 0 && number > last_ + 1)
+        late_ += u32(number - last_ - 1);
+    last_ = number;
+    pictures_++, last_us_ = sceKernelGetProcessTimeLow(), making_us_ += last_us_ - t0;
+    std::lock_guard l(lock_);
+    ready_.rgba.swap(made_), ready_.width = width, ready_.height = height;
+    ready_at_ = number, fresh_ = true;
     return true;
 }
 
+// Some 60 ms of it wait for the speakers, no more: the player shows its pictures by the sound that is taken from it (inferred).
 void CardFilm::take_sound() {
     SceAvPlayerFrameInfo info = {};
-    while (pcm_.size() / 2 - pcm_at_ < size_t(kRate / 4) && sceAvPlayerGetAudioData(player_->at, &info)) {
+    const bool playing = playing_;
+    if (playing && !early_.empty()) {
+        sound_.film(early_.data(), early_.size() / 2, early_rate_);
+        early_.clear(), sounding_ = true;
+    }
+    const auto left = [&] { return playing ? sound_.film_waiting() : early_.size() / 2; };
+    size_t waiting = left();
+    if (playing && sounding_ && waiting == 0)
+        gaps_++, sounding_ = false;
+    while (waiting < 48000 * 60 / 1000 && sceAvPlayerGetAudioData(player_->at, &info)) {
         const s16* from = reinterpret_cast<const s16*>(info.pData);
-        const size_t n = info.details.audio.size / 2;
-        if (!from)
+        const size_t n = info.details.audio.size / 2, channels = info.details.audio.channelCount;
+        if (!from || !n || !channels)
             break;
-        if (info.details.audio.channelCount == 1)
+        const int rate = info.details.audio.sampleRate ? int(info.details.audio.sampleRate) : kRate;
+        std::vector<s16> both;
+        if (channels == 1) {
+            both.reserve(2 * n);
             for (size_t i = 0; i < n; i++)
-                pcm_.insert(pcm_.end(), 2, from[i]);
+                both.insert(both.end(), 2, from[i]);
+        }
+        const s16* const pcm = channels == 1 ? both.data() : from;
+        const size_t frames = channels == 1 ? n : n / 2;
+        if (playing)
+            sound_.film(pcm, frames, rate), sounding_ = true;
         else
-            pcm_.insert(pcm_.end(), from, from + n);
+            early_.insert(early_.end(), pcm, pcm + 2 * frames), early_rate_ = rate;
+        waiting = left();
     }
 }
 
 bool CardFilm::next(Picture& out) {
-    if (!player_)
-        return false;
-    take_sound();
-    const bool fresh = pictures_ == 1 && out.rgba.empty() ? true : take_picture();
-    if (!fresh && (!sceAvPlayerIsActive(player_->at) || sceKernelGetProcessTimeLow() - last_us_ > 3000000)) {
-        say("film: over after %u pictures", pictures_);
-        player_.reset();
-        return false;
+    playing_ = true;
+    std::lock_guard l(lock_);
+    if (fresh_) {
+        out.width = ready_.width, out.height = ready_.height;
+        out.rgba.swap(ready_.rgba);
+        shown_ = ready_at_, fresh_ = false;
+        return true;
     }
-    if (fresh) {
-        out.width = width_, out.height = height_;
-        out.rgba.swap(rgba_);
-    }
-    return true;
-}
-
-void CardFilm::read_audio(size_t frames, std::vector<s16>& out) {
-    if (player_)
-        take_sound();
-    const size_t n = std::min(frames, pcm_.size() / 2 - pcm_at_);
-    out.insert(out.end(), pcm_.begin() + long(2 * pcm_at_), pcm_.begin() + long(2 * (pcm_at_ + n)));
-    pcm_at_ += n;
-    if (pcm_at_ > size_t(kRate)) {
-        pcm_.erase(pcm_.begin(), pcm_.begin() + long(2 * pcm_at_));
-        pcm_at_ = 0;
-    }
+    return !over_;
 }
 
 } // namespace t4r

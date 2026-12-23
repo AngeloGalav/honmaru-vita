@@ -91,7 +91,8 @@ private:
         const auto [it, fresh] = texts_.try_emplace(t.id, 0);
         if (fresh) {
             const u32 s[] = {u32(t.x0), u32(t.y0), u32(t.w), u32(t.h), u32(t.drawn), t.page, t.psm, t.ta0, t.ta1, u32(t.aem)};
-            it->second = most_[t.id] = t.idx.empty() ? 0 : *std::max_element(t.idx.begin(), t.idx.end()), mix(mix(mix(0, s, sizeof s), t.idx.data(), t.idx.size()), t.rgba.data(), t.rgba.size() * 4);
+            most_[t.id] = t.idx.empty() ? 0 : *std::max_element(t.idx.begin(), t.idx.end());
+            it->second = mix(mix(mix(0, s, sizeof s), t.idx.data(), t.idx.size()), t.rgba.data(), t.rgba.size() * 4);
         }
         return it->second;
     }
@@ -109,14 +110,43 @@ private:
     bool takes(const std::shared_ptr<const gs::Mesh>&) override { return meshes; }
 };
 
+// A film made up here, of so many pictures: to see that the game shows each of them, by its fields or by a clock of the film's own.
+class MadeUpFilm final : public FilmDecoder {
+public:
+    MadeUpFilm(int pictures, bool own_clock) : pictures_(pictures), own_(own_clock) {}
+    bool open(const Disc&, int film, std::string&) override { return film_ = film, true; }
+    bool next(Picture& out) override {
+        const int now = own_ ? asked_++ * 3 / 7 : asked_++; // the clock's: a little slower than a picture every two fields
+        if (now >= pictures_)
+            return false;
+        if (now == shown_)
+            return true;
+        shown_ = now;
+        out.width = 640, out.height = 448;
+        out.rgba.resize(640 * 448);
+        for (size_t i = 0; i < out.rgba.size(); i++)
+            out.rgba[i] = 0xFF000000 | u32(i * u32(now + 1) * 2654435761u + u32(film_)) >> 8;
+        return true;
+    }
+    void read_audio(size_t frames, std::vector<s16>& out) override { out.insert(out.end(), own_ ? 0 : 2 * frames, s16(asked_)); }
+    int at() const override { return own_ ? std::max(shown_, 0) : -1; }
+
+private:
+    int pictures_, film_ = 0, asked_ = 0, shown_ = -1;
+    bool own_;
+};
+
 class Head final : public Platform {
 public:
     Head(const std::string& saves, bool paint) : saves_(saves), paint_(paint) {}
     gs::Painter* painter() override { return late ? static_cast<gs::Painter*>(&queue[0]) : paint_ ? static_cast<gs::Painter*>(&sums) : &none_; }
     Workers& workers() override { return alone_; }
     SaveStore& saves() override { return saves_; }
-    std::unique_ptr<FilmDecoder> film() override { return {}; }
-    void film_sound(const s16*, size_t, int) override {}
+    std::unique_ptr<FilmDecoder> film() override { return films ? std::make_unique<MadeUpFilm>(films, films_by_time) : nullptr; }
+    int films = 0; // pictures of a made-up one; none: they are passed over
+    bool films_by_time = false;
+    void film_sound(const s16*, size_t n, int) override { film_frames += n; }
+    size_t film_frames = 0;
     void film_sound_stop() override {}
     float shape() const override { return 16.0f / 9; }
     SumPainter sums;
@@ -142,6 +172,8 @@ __attribute__((noinline)) void measured_frame(Game& game, u32 pad) {
 int main(int argc, char** argv) {
     std::string from, pad, saves = "/tmp/play-saves";
     int frames = 600, every = 60, mode = 2, measure = -1, dump = -1;
+    int films = 0;
+    bool films_by_time = false;
     bool paint = true, quiet = false, meshes = false, late = false, beside = false;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
@@ -153,6 +185,8 @@ int main(int argc, char** argv) {
         else if (a == "--saves") saves = next();
         else if (a == "--measure") measure = std::atoi(next());
         else if (a == "--dump") dump = std::atoi(next()); // each draw of that frame
+        else if (a == "--films") films = std::atoi(next()); // made-up ones of so many pictures, where the disc's would be
+        else if (a == "--films-by-time") films_by_time = true;
         else if (a == "--no-paint") paint = false;
         else if (a == "--late") late = true;
         else if (a == "--waves") { // the packer's, as the console has them
@@ -177,6 +211,7 @@ int main(int argc, char** argv) {
     if (!source || !disc.open(source, err))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
     Head head(saves, paint);
+    head.films = films, head.films_by_time = films_by_time;
     head.none_.meshes = meshes, head.late = late || beside;
     std::string line; // of --late, until its picture is painted
     Game game(head, disc);

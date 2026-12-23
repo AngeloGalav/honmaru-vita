@@ -79,6 +79,11 @@ void SoundOut::film(const s16* pcm, size_t frames, int rate) {
     }
 }
 
+size_t SoundOut::film_waiting() {
+    std::lock_guard l(lock_);
+    return film_.size() / 2 - film_at_;
+}
+
 void SoundOut::film_stop() {
     std::lock_guard l(lock_);
     film_.clear(), film_at_ = 0, film_step_ = 0;

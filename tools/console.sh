@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The game on the console over Wi-Fi, through the vitacompanion plugin (files on port 1337, commands on 1338).
 #   tools/console.sh ip <address>        remember the console's address
-#   tools/console.sh upload              the program just built in place of the installed one, read back; nothing is closed or started
+#   tools/console.sh upload [folder]     the program just built (or that of a folder: build/waiting) in place of the installed one, read back; nothing is closed or started
 #   tools/console.sh install             the same, but it closes whatever runs on the console and starts the game
 #   tools/console.sh log [folder]        the log
 #   tools/console.sh shots [n]           the newest n screenshots (2)
@@ -19,10 +19,11 @@ say() { timeout 4 bash -c 'exec 3<>"/dev/tcp/$1/1338"; printf "%s\n" "$2" >&3; t
 names() { curl -sS --connect-timeout 5 --max-time 20 "$URL/$1/" | tr -d '\r'; }
 case $1 in
 upload | install)
+    FROM=${2:-build/vita/vita}; sha256sum "$FROM/eboot.bin"
     [ "$1" = upload ] || { say destroy; sleep 2; }
-    ftp -T build/vita/vita/eboot.bin "$URL/ux0:/app/$TITLE/eboot.bin"
-    ftp "$URL/ux0:/app/$TITLE/eboot.bin" | cmp - build/vita/vita/eboot.bin || { echo "the console has another file: again" >&2; exit 1; }
-    cp build/vita/vita/honmaru "$KEPT/elf/$(sha256sum build/vita/vita/eboot.bin | cut -c1-8).elf"
+    ftp -T "$FROM/eboot.bin" "$URL/ux0:/app/$TITLE/eboot.bin"
+    ftp "$URL/ux0:/app/$TITLE/eboot.bin" | cmp - "$FROM/eboot.bin" || { echo "the console has another file: again" >&2; exit 1; }
+    cp "$FROM/honmaru" "$KEPT/elf/$(sha256sum "$FROM/eboot.bin" | cut -c1-8).elf"
     [ "$1" = upload ] || say "launch $TITLE" ;;
 log) mkdir -p "${2:-$KEPT}"; ftp "$URL/$DATA/honmaru.log" -o "${2:-$KEPT}/honmaru.log" ;;
 shots)

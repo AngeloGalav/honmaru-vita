@@ -157,6 +157,8 @@ u16 Recorder::texture(const gs::DrawState& d) {
         for (u32 i = 0; i < 256; i++)
             if (in->second.bits[i >> 6] >> (i & 63) & 1)
                 alpha((*d.pal)[i]);
+    } else if (t.opaque) { // a film's picture: not looked through
+        k.low = k.high = 255;
     } else {
         for (const u32 c : t.rgba)
             alpha(c);

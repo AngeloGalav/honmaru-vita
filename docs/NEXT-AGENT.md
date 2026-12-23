@@ -10,14 +10,14 @@ Where this file and a later entry of HANDOFF.md disagree, the later one wins.
 | The Vita port (this repository, branch `main`) | `/mnt/DATA2_LINUX/big_projects/honmaru-vita` |
 | The game's core, work goes here (branch `integrate/qwen`) | `/mnt/DATA2_LINUX/big_projects/tekken4-decomp-integrate` |
 | The core's main checkout; follows by fast-forward | `/mnt/DATA2_LINUX/big_projects/tekken4-decomp`, its `CLAUDE.md` has the rules for both repositories |
-| The core as this port builds it | the submodule `honmaru`, at `8b40f99` |
+| The core as this port builds it | the submodule `honmaru`, at `a9b95fb` |
 | Other ports to read | `sh2-vita` with its `useful_resources/`, `Jet2` (GPL: ideas only); in the main checkout's `external-tools/`: `kh1-vita` (MIT: with a notice), `PS2RC-Vita` (ideas only), `coregs` (not looked at) |
 
 Everything is committed and pushed. `assets/` here is untracked on purpose: Angelo commits it. Add files by name, never `git add -A`.
 
 ## State
 
-**A build waits to be tried**: `build/vita/vita/honmaru.vpk`, of `df78db0`, `eboot.bin` sha256 `d59f8257...`. It is **not on the console**, which has
+**A build waits to be tried**: `build/waiting/honmaru.vpk` (a newer one, with the films' change, is in `build/vita/vita`), of `df78db0`, `eboot.bin` sha256 `d59f8257...`. It is **not on the console**, which has
 5fe901e with its `programs.txt` and `waves.bin`. Only `eboot.bin` has to be replaced. Angelo was asked for a yes and has not answered it.
 
 What Angelo reported of 5fe901e, and where each stands:
@@ -28,7 +28,7 @@ What Angelo reported of 5fe901e, and where each stands:
 | "background music stopped playing" | Fix in the waiting build: the reader's priority 170 -> 80. **Unproven** |
 | "culling is still there" | The drawing has none (`GL_CULL_FACE` off). The game's own tests of what is in view are there, as on Linux. Missing pieces are perhaps the models' bug: **inferred** |
 | Fights at 6 to 10 pictures a second | **Open**, see below |
-| Films stutter, with their sound | **Open**, nothing done |
+| Films stutter, with their sound | Changed after the waiting build (HANDOFF.md, 20:45). **Unproven** |
 | See-through select screen, line at the right, long wait before a fight | Fixed, confirmed by Angelo |
 
 A fight's frame on the console, from the log of 5fe901e (the aim is 16.7 ms for each):
@@ -42,7 +42,7 @@ A fight's frame on the console, from the log of 5fe901e (the aim is 16.7 ms for 
 
 ## What to do next
 
-1. **Get the waiting build tried**: ask once, in plain words, for a written yes. Then `tools/console.sh upload` (new, not run yet: it closes and starts
+1. **Get the waiting build tried**: ask once, in plain words, for a written yes. Then `tools/console.sh upload build/waiting` (new, not run yet: it closes and starts
    nothing). Angelo plays one fight; `tools/console.sh log` reads the log.
 2. **Models still wrong?** MODELS in the display options says which part: MESHES, STAGE ONLY, FIGHTERS ONLY, STRIPS (the old way).
    - Only the stage: the clipping. At frame 1100, 121 of its triangles cross the camera's plane and 540 are behind it, none of the fighters'. The GS's
@@ -57,7 +57,8 @@ A fight's frame on the console, from the log of 5fe901e (the aim is 16.7 ms for 
    `tools/cache.sh` the waits for memory.
 5. **Models and textures converted by the packer**, as Angelo ordered ("can't it be done offline?"), with what the console makes only as a fallback.
    The switch of textures' order is in `vita/source/render/texels.*`, the meshes' conversion in the core's `gs/mesh.cpp`.
-6. **Films**: go by real time, not by fields; the decoder's picture straight as a texture; the sound read ahead on its own thread.
+6. **Films**: by real time and on a thread of their own, done, to be tried on the console after the waiting build. Then, if the log asks for it, the decoder's picture
+   straight as a texture.
 7. Later: the freeze when a fight loads (some 2 s), an option for fewer props, smaller music.
 
 Angelo was told "about an hour" and "20 to 25" for a faster build. **Both were taken back**: do not repeat them, and give no number without a log.

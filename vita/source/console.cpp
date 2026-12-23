@@ -108,7 +108,7 @@ void Console::apply_look() {
     look_ = {shape(), kHeights[std::clamp(settings_.height, 0, 2)], settings_.textures == 1, Recorder::Look::Filter(settings_.filter), settings_.models};
 }
 
-std::unique_ptr<FilmDecoder> Console::film() { return std::make_unique<CardFilm>(kData + "/films"); }
+std::unique_ptr<FilmDecoder> Console::film() { return std::make_unique<CardFilm>(kData + "/films", sound_); }
 
 bool Console::open(std::string& err) {
     sceIoMkdir(kData.c_str(), 0777);

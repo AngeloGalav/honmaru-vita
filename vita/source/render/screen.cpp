@@ -487,9 +487,13 @@ void Screen::textures(const Frame& f) {
             for (u32 i = 0; i < 256; i++)
                 pal[i] = (*n.pal)[i];
         int w = from.w, h = from.h;
-        texels_.resize(size_t(w) * size_t(h));
-        const size_t all = texels_.size();
-        if (!from.idx.empty() && n.pal)
+        const bool as_it_is = from.idx.empty() && !n.half;
+        if (!as_it_is)
+            texels_.resize(size_t(w) * size_t(h));
+        const size_t all = size_t(w) * size_t(h);
+        if (as_it_is)
+            ;
+        else if (!from.idx.empty() && n.pal)
             for (size_t i = 0; i < all; i++)
                 texels_[i] = pal[from.idx[i]];
         else
@@ -510,7 +514,7 @@ void Screen::textures(const Frame& f) {
         }
         glGenTextures(1, &t.id);
         glBindTexture(GL_TEXTURE_2D, t.id);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, texels_.data());
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, as_it_is ? from.rgba.data() : texels_.data());
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     }
