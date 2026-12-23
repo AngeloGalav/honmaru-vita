@@ -6,4 +6,4 @@ cd "$(git rev-parse --show-toplevel)"
 export T4R_DISC="${T4R_DISC:-$(ls game/*.iso 2>/dev/null | head -n1)}"
 [ -f "$T4R_DISC" ] || { echo "pre-commit: no disc image (set T4R_DISC): cannot check for original code" >&2; exit 1; }
 docker/host.sh python3 -I tools/check.py "/game/$(basename "$T4R_DISC")" </dev/null
-docker/host.sh sh -c 'cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build build/host >build/host-build.log || { tail -40 build/host-build.log; exit 1; }' </dev/null
+docker/host.sh sh -c 'cmake -S . -B build/commit -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build build/commit >build/commit.log || { tail -40 build/commit.log; exit 1; }' </dev/null
