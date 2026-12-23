@@ -31,14 +31,14 @@ static_assert(sizeof(Corner) == 32 && sizeof(SheetCorner) == 32);
 
 constexpr u16 kNoSlot = 0xFFFF;
 
-// The models' meshes (gs/mesh.h), in memory of the chip's: they are written once and stay. A corner's number in `order` counts from the
-// beginning of its 65,536.
+// The models' meshes (gs/mesh.h): their corners in memory of the chip's, written once and staying, and the order of their triangles in the
+// processor's. A corner's number in `order` counts from the beginning of its 65,536. A frame has the order of what it draws (Frame::order).
 struct Meshes {
     static constexpr u32 kPart = 65536;
     gs::MeshCorner* corners = nullptr;
-    u16* order = nullptr;
-    u32 parts = 0, order_room = 0; // room: so many times 65,536 corners
-    u32 corners_used = 0, order_used = 0;
+    std::vector<u16> order;
+    u32 parts = 0; // room: so many times 65,536 corners
+    u32 corners_used = 0;
 };
 // A fighter's batch: its bones, three rows each to be multiplied with a place and one, and its lights in the colours' scale.
 struct Skin {
@@ -55,7 +55,7 @@ struct Place {
 struct Draw {
     enum Kind : u8 { kPlain, kPicture, kSheet }; // no texture; one; one within limits (SheetCorner)
     enum Factor : u8 { kZero, kOne, kSrcAlpha, kLessSrcAlpha, kDstAlpha, kLessDstAlpha, kDstColour };
-    u32 first = 0, count = 0; // corners; of a mesh, places in its order
+    u32 first = 0, count = 0; // corners; of a mesh, places in Frame::order
     bool mesh = false, backdrop = false; // backdrop: farthest
     u16 place = 0, part = 0; // of a mesh: in Frame::places, and which 65,536 corners
     bool skin = false, mirror = false; // a fighter's
@@ -103,10 +103,14 @@ struct NewTexture {
     bool smooth; // of the 2D layers
 };
 
-// A picture, written down. Corners are in memory of the chip's, `room` of them.
+// A picture, written down. Corners are in memory of the chip's, `room` of them, and so is the order of the meshes' triangles: each draw's
+// begins at 32 bytes, as kh1-vita has them. Whether the chip needs that is not known.
 struct Frame {
+    static constexpr u32 kOrderStep = 16;
     Corner* corners = nullptr;
     u32 room = 0, used = 0;
+    u16* order = nullptr;
+    u32 order_room = 0, order_used = 0;
     std::vector<Draw> draws;
     std::vector<Place> places;
     std::vector<Skin> skins;

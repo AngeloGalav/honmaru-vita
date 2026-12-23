@@ -31,7 +31,7 @@ namespace {
 const std::string kData = "ux0:data/honmaru", kSettings = kData + "/settings.txt";
 constexpr int kHeights[] = {544, 448, 368};
 constexpr float kWide = float(Screen::kWidth) / Screen::kHeight; // the screen's own shape: a picture of 544 lines is drawn dot for dot
-constexpr u32 kCorners = 60000; // of a picture: twice what a busy fight has
+constexpr u32 kCorners = 60000, kOrder = 160000; // of a picture: twice what a busy fight has
 
 struct Kept {
     const char* name;
@@ -175,9 +175,9 @@ bool Console::start_graphics(std::string& err) {
     vglWaitVblankStart(GL_TRUE);
     if (!screen_.open(kData + "/programs", err))
         return false;
-    if (!screen_.room(frames_, kFrames, kCorners))
+    if (!screen_.room(frames_, kFrames, kCorners, kOrder))
         return err = "no memory for the picture's corners", false;
-    if (!screen_.room(recorder_.meshes, 4, 1000000)) // 10 MB
+    if (!screen_.room(recorder_.meshes, 3)) // 6 MB: a fight has 1
         say("graphics: no memory for the models' meshes: drawn the slow way");
     say("graphics: ready");
     return true;

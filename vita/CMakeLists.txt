@@ -22,6 +22,8 @@ target_link_libraries(honmaru PRIVATE pack t4r_game
   ${VITAGL}/libvitaGL.a vitashark SceShaccCgExt SceShaccCg_stub taihen_stub mathneon
   SceGxm_stub SceDisplay_stub SceCtrl_stub SceTouch_stub SceAudio_stub ScePower_stub SceRtc_stub SceAppMgr_stub SceAppUtil_stub
   SceCommonDialog_stub SceSysmodule_stub SceAvPlayer_stub SceKernelDmacMgr_stub SceKernelModulemgr_stub SceIofilemgr_stub stdc++ m c)
+# Without it the C++ library takes the program for one of a single thread: shared_ptr counts with no atomics and std::mutex locks nothing.
+target_link_options(honmaru PRIVATE -pthread)
 # 16 KB between segments' ends and beginnings, or vita-elf-create can't place its own.
 target_link_options(honmaru PRIVATE -Wl,-q -Wl,--gc-sections -Wl,-z,nocopyreloc -Wl,--wrap=abort -Wl,--wrap=_write_r)
 

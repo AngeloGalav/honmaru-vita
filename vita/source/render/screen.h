@@ -18,9 +18,9 @@ public:
     static constexpr int kWidth = 960, kHeight = 544;
     // The compiler of the console's programs keeps what it makes in this folder; empty: nowhere.
     bool open(const std::string& programs, std::string& err);
-    // Memory of the chip's for `frames` pictures' corners.
-    bool room(Frame* frames, int n, u32 corners);
-    bool room(Meshes& m, u32 parts, u32 order); // and for the meshes: parts of 65,536 corners, and their order
+    // Memory of the chip's for `frames` pictures' corners, and for the order of their meshes.
+    bool room(Frame* frames, int n, u32 corners, u32 order);
+    bool room(Meshes& m, u32 parts); // and for the meshes: parts of 65,536 corners
     void draw(const Frame& frame); // into its targets, and then to the screen
     // A picture made elsewhere, over the whole of `shape` (0: the screen's).
     void draw_pixels(const u32* px, int w, int h, float shape, bool cut);

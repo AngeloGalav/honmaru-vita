@@ -356,33 +356,33 @@ void Screen::remember() {
     written_ = made_.size();
 }
 
-bool Screen::room(Frame* frames, int n, u32 corners) {
+bool Screen::room(Frame* frames, int n, u32 corners, u32 order) {
     for (int k = 0; k < n; k++) {
         const size_t bytes = size_t(corners) * sizeof(Corner);
 #ifdef __vita__
         frames[k].corners = static_cast<Corner*>(vglAlloc(u32(bytes), VGL_MEM_RAM));
+        frames[k].order = static_cast<u16*>(vglAlloc(order * 2, VGL_MEM_RAM));
 #else
         frames[k].corners = static_cast<Corner*>(::operator new(bytes));
+        frames[k].order = static_cast<u16*>(::operator new(order * 2));
 #endif
-        if (!frames[k].corners)
+        if (!frames[k].corners || !frames[k].order)
             return false;
-        frames[k].room = corners;
+        frames[k].room = corners, frames[k].order_room = order;
     }
     return true;
 }
 
-bool Screen::room(Meshes& m, u32 parts, u32 order) {
+bool Screen::room(Meshes& m, u32 parts) {
     const size_t bytes = size_t(parts) * Meshes::kPart * sizeof(gs::MeshCorner);
 #ifdef __vita__
-    m.corners = static_cast<gs::MeshCorner*>(vglAlloc(u32(bytes), VGL_MEM_VRAM));
-    m.order = m.corners ? static_cast<u16*>(vglAlloc(order * 2, VGL_MEM_VRAM)) : nullptr;
+    m.corners = static_cast<gs::MeshCorner*>(vglAlloc(u32(bytes), VGL_MEM_RAM)); // the video memory is full in a fight
 #else
     m.corners = static_cast<gs::MeshCorner*>(::operator new(bytes));
-    m.order = static_cast<u16*>(::operator new(order * 2));
 #endif
-    if (!m.order)
-        return m.corners = nullptr, false;
-    m.parts = parts, m.order_room = order;
+    if (!m.corners)
+        return false;
+    m.parts = parts;
     meshes_ = &m;
     return true;
 }
@@ -581,11 +581,11 @@ void Screen::draw(const Frame& f) {
         // Each part of them is a buffer of its own: vitaGL keeps where a number begins in 16 bits.
         for (u32 k = 0; k < std::min(meshes_->parts, 4u); k++)
             glBindBuffer(GL_ARRAY_BUFFER, mesh_[k]), vglBufferData(GL_ARRAY_BUFFER, meshes_->corners + k * Meshes::kPart);
-        vglBufferData(GL_ELEMENT_ARRAY_BUFFER, meshes_->order);
+        vglBufferData(GL_ELEMENT_ARRAY_BUFFER, f.order);
 #else
         for (u32 k = 0; k < std::min(meshes_->parts, 4u); k++)
             glBindBuffer(GL_ARRAY_BUFFER, mesh_[k]), glBufferData(GL_ARRAY_BUFFER, Meshes::kPart * sizeof(gs::MeshCorner), meshes_->corners + k * Meshes::kPart, GL_DYNAMIC_DRAW);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(meshes_->order_used * 2), meshes_->order, GL_DYNAMIC_DRAW);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(f.order_used * 2), f.order, GL_DYNAMIC_DRAW);
 #endif
     }
 #ifdef __vita__

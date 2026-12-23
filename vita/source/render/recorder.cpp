@@ -78,7 +78,7 @@ bool Draw::same(const Draw& o) const {
 void Recorder::begin(Frame& to) {
     to_ = &to;
     to.number = ++number_;
-    to.used = 0, to.stats = {};
+    to.used = to.order_used = 0, to.stats = {};
     to.draws.clear(), to.places.clear(), to.skins.clear(), to.made.clear(), to.dropped.clear();
     const float x = float(std::lround(float(look.height) * look.shape)) / 640, y = float(look.height) / 448;
     if (x != scale_x_ || y != scale_y_) {
@@ -86,7 +86,7 @@ void Recorder::begin(Frame& to) {
         targets_.clear(), epoch_++; // made again at the new size
     }
     if (full_ && --full_ == 0)
-        put_.clear(), last_put_ = 0, meshes.corners_used = meshes.order_used = 0;
+        put_.clear(), last_put_ = 0, meshes.corners_used = 0, meshes.order.clear();
     if (look.filter != now_filter_)
         now_filter_ = look.filter, epoch_++;
     if (look.half_textures != now_half_) {
@@ -484,18 +484,16 @@ bool Recorder::takes(const std::shared_ptr<const gs::Mesh>& m) {
     u32 at = (meshes.corners_used + 1) & ~1u; // pairs, some of them
     if (at / kPart != (at + n - 1) / kPart) // all of one within its 65,536
         at = (at / kPart + 1) * kPart;
-    if (at + n > meshes.parts * kPart || meshes.order_used + m->order.size() > meshes.order_room) {
+    if (at + n > meshes.parts * kPart) {
         full_ = 4;
         return false;
     }
     std::memcpy(meshes.corners + at, m->corners.data(), n * sizeof(gs::MeshCorner));
-    std::vector<u16> order(m->order);
-    for (u16& k : order)
-        k = u16(k + at % kPart / (m->bones ? 2 : 1));
-    std::memcpy(meshes.order + meshes.order_used, order.data(), order.size() * 2);
     last_put_ = m->id;
-    put_[m->id] = last_ = {at / kPart, at % kPart, meshes.order_used};
-    meshes.corners_used = at + n, meshes.order_used += u32(order.size());
+    put_[m->id] = last_ = {at / kPart, at % kPart, u32(meshes.order.size())};
+    for (const u16 k : m->order)
+        meshes.order.push_back(u16(k + at % kPart / (m->bones ? 2 : 1)));
+    meshes.corners_used = at + n;
     return true;
 }
 
@@ -554,14 +552,17 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     write(d, r, put.order + part.first, part.count);
 }
 
-// The corners from `first` on are drawn.
+// The corners from `first` on are drawn; of a mesh, those its order has there.
 void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 count) {
     if (!count)
         return;
     Frame& f = *to_;
-    if (!r.draw.mesh)
-        f.used += count;
     const Draw& o = r.draw;
+    const u32 kept = first;
+    if (o.mesh)
+        first = f.order_used;
+    else
+        f.used += count;
     const u8 mask = r.mask;
     const bool passes = r.passes, fails = r.fails;
 
@@ -586,6 +587,18 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
     for (size_t k = 0; goes_on && k < n; k++) {
         const Draw& was = f.draws[f.draws.size() - n + k];
         goes_on = was.same(now[k]) && was.first + was.count == first;
+    }
+    if (o.mesh && n) {
+        if (!goes_on)
+            first = (first + Frame::kOrderStep - 1) & ~(Frame::kOrderStep - 1);
+        if (first + count > f.order_room) {
+            f.stats.lost += count / 3;
+            return;
+        }
+        std::memcpy(f.order + first, meshes.order.data() + kept, count * 2);
+        f.order_used = first + count;
+        for (size_t k = 0; k < n; k++)
+            now[k].first = first;
     }
     for (size_t k = 0; k < n; k++)
         if (goes_on)

@@ -106,12 +106,12 @@ int main(int argc, char** argv) {
     Disc disc;
     Screen screen;
     Frame frame;
-    if (!source || !disc.open(source, err) || !context(err) || !screen.open(programs, err) || !screen.room(&frame, 1, 100000))
+    if (!source || !disc.open(source, err) || !context(err) || !screen.open(programs, err) || !screen.room(&frame, 1, 100000, 200000))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
     std::filesystem::create_directories(out);
     Eyes eyes(saves);
     eyes.recorder.look = look, eyes.software = software;
-    if (meshes && !screen.room(eyes.recorder.meshes, 4, 1000000))
+    if (meshes && !screen.room(eyes.recorder.meshes, 3))
         return 1;
     Game game(eyes, disc);
     if (!game.start(err, u32(mode)))
@@ -152,7 +152,7 @@ int main(int argc, char** argv) {
         char name[32];
         std::snprintf(name, sizeof name, "/f%05d.png", f);
         write_png(out + name, Screen::kWidth, Screen::kHeight, rows.data());
-        std::printf("%d: prims %u (%u of meshes, %u by the strip; %u corners and %u of the order kept) corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u\n", f, frame.stats.prims, frame.stats.meshes, frame.stats.strips, eyes.recorder.meshes.corners_used, eyes.recorder.meshes.order_used, screen.stats.corners, screen.stats.draws, screen.stats.tests,
+        std::printf("%d: prims %u (%u of meshes, %u by the strip; %u corners and %zu of the order kept) corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u\n", f, frame.stats.prims, frame.stats.meshes, frame.stats.strips, eyes.recorder.meshes.corners_used, eyes.recorder.meshes.order.size(), screen.stats.corners, screen.stats.draws, screen.stats.tests,
                     screen.stats.scenes, screen.stats.programs, eyes.recorder.texture_bytes() / 1024, frame.stats.texels, frame.stats.lost);
     }
 }
