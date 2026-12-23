@@ -11,5 +11,5 @@ if [ "$(cat $GL/stamp 2>/dev/null || true)" != "$REV $FLAGS" ]; then
     docker/vita.sh make -C $GL -j"$(nproc)" $FLAGS >build/vitagl.log 2>&1 || { tail -30 build/vitagl.log; exit 1; }
     echo "$REV $FLAGS" >$GL/stamp
 fi
-docker/vita.sh sh -c "cmake -S . -B build/vita -DCMAKE_TOOLCHAIN_FILE=\$VITASDK/share/vita.toolchain.cmake -DCMAKE_BUILD_TYPE=Release ${HONMARU:+-DHONMARU=/honmaru} >build/vita-cmake.log || { cat build/vita-cmake.log; exit 1; }
+docker/vita.sh sh -c "cmake -S . -B build/vita -DCMAKE_TOOLCHAIN_FILE=\$VITASDK/share/vita.toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DHONMARU=$([ -n "${HONMARU:-}" ] && echo /honmaru || echo /work/honmaru) >build/vita-cmake.log || { cat build/vita-cmake.log; exit 1; }
     cmake --build build/vita -j$(nproc)"
