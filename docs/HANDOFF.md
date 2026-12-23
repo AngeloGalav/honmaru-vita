@@ -2,6 +2,26 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: the lighter build, played; what does not tear the models
+
+Angelo played `a35847f3...`: films smooth with their sound, the change of stage at 60, the same fight scene from 5 to 7 pictures a second to 12 to 15.
+**Still wrong**: the models are torn, much flickers, the character select is slow. The log is in `build/console/run-a35847f3/`.
+
+- **Verified** (that log): a fight runs 9.6 to 17.9 fields a second. The GS's thread takes 42 to 103 ms a frame, the game's 37 to 82, the picture's 13 to 26.
+  **Two threads are each far over 16.7 ms**: mending the GS's alone would not give 30.
+- **The sound is not the GS's main cost**: 18 to 21 % of its frames, some 3 ms a field. The suspect of 22:00 is mostly cleared. The rest of a frame of 72 to 131 ms:
+  the VU1 programs 13 to 49 (their packets 7 to 26 of it), the models 14 to 43 (these parts are timed one inside the other: do not add them up).
+- **Films**: the first was left after 363 pictures, 95 of them passed over, 13.4 ms to make one, the sound never ran out.
+- **The character select** (mode 6): 23 to 29 fields a second, the game's thread 31 to 41 ms, the GS's 1.3. **Verified** (`tools/arm_cost.sh`, FROM=500 N=40
+  PAD=230:cross): 9.1 million instructions a frame, 4.6 of them `idec_decode`, the film behind the screen (`core/scene/backdrop.cpp`), and 0.9 `PictureCache::get`.
+  The film never changes: next, its pictures from the packer.
+- **The torn models: open.** `SAFE_DRAW` did not mend them. Ruled out:
+  - vitaGL's pool for the programs' numbers (2 MB, begun again without waiting for the chip): a frame needs 0.31 to 0.44 MB (counted on a PC, frames 980 to 1500);
+  - `vglBufferData` freeing our memory, the vertex programs' cache, how attributes are bound, 16 streams at most, memory the processor caches (read in vitaGL's source and the SDK's header);
+  - the pictures' memory used again too early: the thread waits for the chip's count of the picture before.
+  - **Weakened, not ruled out**: triangles through the camera's plane, which is at z = +w here. kh1-vita has the same depth and says the console's chip cuts there.
+- **To know next**: MODELS in the display options, on the console: STRIPS, STAGE ONLY, FIGHTERS ONLY. No new build is needed for it.
+
 ## 2026-12-23, 23:36: the lighter build is on the console, not tried yet
 
 - **Verified**: `eboot.bin` `a35847f3...` copied with `tools/console.sh upload build/ready` after Angelo's written yes, and read back the same.
