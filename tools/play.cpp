@@ -60,6 +60,9 @@ public:
             const auto axis = [](const gs::Axis& x) { return std::to_string(x.mode) + ":" + std::to_string(x.size) + "/" + std::to_string(x.lo) + "-" + std::to_string(x.hi); };
             std::printf("draw prims %zu kind %d fb %X z %X tex %08X %d,%d %dx%d%s %s %s %s pal %08X blend %d%d%d%d.%d test %d.%d.%d.%d z%d%s tcc%d tfx%d fog%d lin%d fst%d msk %08X zmax %X clip %d,%d-%d,%d%s%s\n", list.size(), list[0].kind, d.fb ? d.fb->page : 0, d.zb ? d.zb->page : 0xFFF, tex, d.tex ? d.tex->x0 : 0, d.tex ? d.tex->y0 : 0, d.tex ? d.tex->w : 0, d.tex ? d.tex->h : 0,
                         d.tme ? "" : " none", d.tme && d.tex->drawn ? ("DRAWN " + std::to_string(d.tex->page)).c_str() : "-", axis(d.u).c_str(), axis(d.v).c_str(), sum, d.abe ? d.ba : 9, d.bb, d.bc, d.bd, d.fix, d.ate, d.atst, d.aref, d.afail, d.ztst, d.zwrite ? "w" : "", d.tcc, d.tfx, d.fge, d.linear, d.fst, d.fbmsk, d.zmax, d.x0, d.y0, d.x1, d.y1, d.smooth ? " smooth" : "", d.copy ? " copy" : "");
+            for (const gs::Prim& p : list)
+                for (int k = 0; k < (p.kind == 0 ? 3 : p.kind == 3 ? 1 : 2); k++)
+                    std::printf("  %d,%d %X %02X%02X%02X%02X fog %u %a %a %a\n", p.v[k].x, p.v[k].y, p.v[k].z, p.v[k].rgba[0], p.v[k].rgba[1], p.v[k].rgba[2], p.v[k].rgba[3], p.v[k].fog, double(p.v[k].s), double(p.v[k].t), double(p.v[k].q));
             dump = true, sum = was, calls--;
         }
         const u32 s[] = {d.fb ? d.fb->page : ~0u, d.zb ? d.zb->page : ~0u, u32(d.x0), u32(d.y0), u32(d.x1), u32(d.y1), d.tfx, d.atst, d.aref, d.afail, d.ztst, d.ba, d.bb, d.bc, d.bd, d.fix,
@@ -185,7 +188,7 @@ int main(int argc, char** argv) {
         else if (a == "--mode") mode = std::atoi(next());
         else if (a == "--saves") saves = next();
         else if (a == "--measure") measure = std::atoi(next());
-        else if (a == "--dump") dump = std::atoi(next()); // each draw of that frame
+        else if (a == "--dump") dump = std::atoi(next()); // each draw of that frame, and its corners
         else if (a == "--films") films = std::atoi(next()); // made-up ones of so many pictures, where the disc's would be
         else if (a == "--films-by-time") films_by_time = true;
         else if (a == "--ram") ram_to = next(); // the game's memory at the end, into a file

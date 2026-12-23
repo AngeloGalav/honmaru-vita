@@ -2,6 +2,33 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-23, 22:00: fewer instructions, and a suspect for the GS's time
+
+Nothing here has run on a console. All of it is in the core, but for the log and the tools.
+
+- **`tools/arm_cost.sh`** (new) counts the ARM build's instructions for a fight frame (1100 to 1120, game, sound and GS together), by function,
+  under a qemu built once by `tools/arm/qemu.sh`. The PC's counts misled: no division by hand there. It counts, it does not time: no waits for memory.
+- **Verified** (that count): 25.76 million instructions a frame before, 18.33 now. The largest cuts: the sound's reverb and voices, PS2 divisions
+  and comparisons, divisions in look-ups, transfers to the GS's memory that a later one covers.
+- **Inferred, the suspect**: the sound's processor is worked out on core 2 before everything else there, the GS's thread too. Before today it took
+  some 5 million instructions a sixtieth of a second, a large part of what that core has. That would slow the GS's frame without showing in any of its parts, and
+  would keep the music's reader waiting. It is about 1.2 million now.
+- **To read in the next log**: "sound N us" in the five-second line (a field's worth, of 16,683), and "N us, M of them the sound's" in "the GS's frame".
+  If M is small, the suspect is cleared.
+- **Verified** the same as before (PC): 1,500 frames of a fight and 600 with made-up films, RAM, picture and sound; the sound's old and new code
+  side by side on random voices, reverbs, keys and watched blocks, on the PC and on ARM: 0 differences; four numbers at a time on ARM: 3,000,000
+  rounds, 0 differ.
+- **Verified**: the full original-against-port suite on the core's `7c88f69`: 1,591 of 1,593 jobs, the two known ones fail; `view`'s pictures in all four
+  ways of MODELS are the same bytes as with the core before.
+- **Built, not on the console**: `build/vita/vita`, `eboot.bin` `a35847f3...`, with this and the films' change. Angelo was asked about `build/waiting`
+  and said (2026-12-23) no: the other tasks and optimizations first. Ask again, once, when a batch is done.
+- **The freeze when a fight begins** (**verified**, the same count with `--waves`): one frame, 976 of the usual script, takes 925 million instructions.
+  Making the models' meshes is some 3 million of them, textures and transfers some 110: converting those on the PC would hardly shorten it. Most of the rest
+  goes into 3,809 poses of the fighters' moves, 0x170 bytes each, some 1.4 MB, that the game works out once a match (`first_poses_cache`,
+  `core/fight/round_start.cpp`). **Inferred** from the code: they depend on the characters' motions only, so the packer could bring them, as it does the water.
+- **Found, harmless**: ARM and PC pictures differ from frame 977 on, in the last bit of some texture coordinates; RAM and sound are the same. It was so
+  before today's change. It does not explain the torn models.
+
 ## 2026-12-23, 20:45: films by the time; the tests' sums looked past the textures
 
 Nothing here has run on a console.

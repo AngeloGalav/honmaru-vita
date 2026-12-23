@@ -10,7 +10,7 @@ Where this file and a later entry of HANDOFF.md disagree, the later one wins.
 | The Vita port (this repository, branch `main`) | `/mnt/DATA2_LINUX/big_projects/honmaru-vita` |
 | The game's core, work goes here (branch `integrate/qwen`) | `/mnt/DATA2_LINUX/big_projects/tekken4-decomp-integrate` |
 | The core's main checkout; follows by fast-forward | `/mnt/DATA2_LINUX/big_projects/tekken4-decomp`, its `CLAUDE.md` has the rules for both repositories |
-| The core as this port builds it | the submodule `honmaru`, at `a9b95fb` |
+| The core as this port builds it | the submodule `honmaru`, at `7c88f69` |
 | Other ports to read | `sh2-vita` with its `useful_resources/`, `Jet2` (GPL: ideas only); in the main checkout's `external-tools/`: `kh1-vita` (MIT: with a notice), `PS2RC-Vita` (ideas only), `coregs` (not looked at) |
 
 Everything is committed and pushed. `assets/` here is untracked on purpose: Angelo commits it. Add files by name, never `git add -A`.
@@ -18,7 +18,8 @@ Everything is committed and pushed. `assets/` here is untracked on purpose: Ange
 ## State
 
 **A build waits to be tried**: `build/waiting/honmaru.vpk` (a newer one, with the films' change, is in `build/vita/vita`), of `df78db0`, `eboot.bin` sha256 `d59f8257...`. It is **not on the console**, which has
-5fe901e with its `programs.txt` and `waves.bin`. Only `eboot.bin` has to be replaced. Angelo was asked for a yes and has not answered it.
+5fe901e with its `programs.txt` and `waves.bin`. Only `eboot.bin` has to be replaced. Angelo was asked and said no:
+the other tasks and optimizations first (2026-12-23). The newest build, with all of those so far, is `build/vita/vita` (`a35847f3...`).
 
 What Angelo reported of 5fe901e, and where each stands:
 
@@ -50,16 +51,19 @@ A fight's frame on the console, from the log of 5fe901e (the aim is 16.7 ms for 
      the depth round (z, the clear value, the comparisons), or cut or drop those triangles beforehand.
    - Only the fighters: how the bones are addressed, `bone[int(...)]` in `Screen::program`; `kh1-vita` does it another way.
    - Both: vitaGL's buffers and attributes, `Screen`'s drawing of meshes.
-3. **The GS's time.** Read the log's "the GS's frame N" lines first. The models took 24 us a block, and neither instructions nor cache misses explain
+3. **The GS's time.** Read the log's "the GS's frame N" lines first, and how much of each the sound took: that is the suspect (HANDOFF.md, 22:00). The models took 24 us a block, and neither instructions nor cache misses explain
    it. If "meshes made" is there in every frame, blocks are converted again and again (`Geometry::block`, keyed by address and a sum): a bug, and the
    first thing to mend. If not, the largest unexplained part says where. Do not expect much from the pack alone: a mesh should be made only once.
-4. **Then the game's core** (36 to 48 ms), which alone holds a fight under 28 pictures a second. `tools/cost.sh` counts instructions by function,
+4. **Then the game's core** (36 to 48 ms), which alone holds a fight under 28 pictures a second. `tools/arm_cost.sh` counts the ARM build's
+   instructions by function (`tools/cost.sh` the PC's, which mislead),
    `tools/cache.sh` the waits for memory.
 5. **Models and textures converted by the packer**, as Angelo ordered ("can't it be done offline?"), with what the console makes only as a fallback.
    The switch of textures' order is in `vita/source/render/texels.*`, the meshes' conversion in the core's `gs/mesh.cpp`.
 6. **Films**: by real time and on a thread of their own, done, to be tried on the console after the waiting build. Then, if the log asks for it, the decoder's picture
    straight as a texture.
-7. Later: the freeze when a fight loads (some 2 s), an option for fewer props, smaller music.
+7. **The freeze when a fight begins** (some 2 s): the fighters' first poses from the packer (HANDOFF.md, 22:00). Counted: this, not the models or
+   the textures, is most of it.
+8. Later: an option for fewer props, smaller music.
 
 Angelo was told "about an hour" and "20 to 25" for a faster build. **Both were taken back**: do not repeat them, and give no number without a log.
 
