@@ -2,7 +2,7 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
-## 2026-12-24: the lighter build, played; what does not tear the models
+## 2026-12-23, 23:55: the lighter build, played; what does not tear the models
 
 Angelo played `a35847f3...`: films smooth with their sound, the change of stage at 60, the same fight scene from 5 to 7 pictures a second to 12 to 15.
 **Still wrong**: the models are torn, much flickers, the character select is slow. The log is in `build/console/run-a35847f3/`.

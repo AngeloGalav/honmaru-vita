@@ -17,7 +17,7 @@ Everything is committed and pushed. `assets/` here is untracked on purpose: Ange
 
 ## State
 
-**The newest build is on the console, played on 2026-12-24** (HANDOFF.md, that day: read it first, it corrects what is below on the GS's time and the models): `eboot.bin` sha256 `a35847f3...` (`build/ready`, the same as `build/vita/vita`), copied on
+**The newest build is on the console, played the same night** (HANDOFF.md, 23:55: read it first, it corrects what is below on the GS's time and the models): `eboot.bin` sha256 `a35847f3...` (`build/ready`, the same as `build/vita/vita`), copied on
 2026-12-23 at 23:36 with Angelo's yes. It has everything of the older `build/waiting`, which is no longer needed. The program before it, of
 5fe901e, is in `build/console/before-a35847f3/`. "The waiting build" below means what the new one has too.
 
@@ -43,7 +43,7 @@ A fight's frame on the console, from the log of 5fe901e (the aim is 16.7 ms for 
 
 ## What to do next
 
-1. **The character select's film from the packer** (HANDOFF.md, 2026-12-24), and what Angelo sees with each of MODELS' settings.
+1. **The character select's film from the packer** (HANDOFF.md, 23:55), and what Angelo sees with each of MODELS' settings.
 2. **Models still wrong?** MODELS in the display options says which part: MESHES, STAGE ONLY, FIGHTERS ONLY, STRIPS (the old way).
    - Only the stage: the clipping. At frame 1100, 121 of its triangles cross the camera's plane and 540 are behind it, none of the fighters'. The GS's
      depth is reversed, so that plane is at the clip space's far side (z = +w); a chip that cuts only at the near side would not cut them. To try: turn
