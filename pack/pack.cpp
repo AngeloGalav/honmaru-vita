@@ -68,8 +68,27 @@ bool PackSource::read_at(u64 at, void* to, size_t n) {
         }
         const u32 k = (sector - r->first) / kChunkSectors;
         const u32 whole = std::min(kChunkSectors, r->sectors - k * kChunkSectors) * kSector;
-        const u32 from = u32(at - (u64(r->first) + u64(k) * kChunkSectors) * kSector), take = u32(std::min<u64>(n, whole - from));
+        const u32 from = u32(at - (u64(r->first) + u64(k) * kChunkSectors) * kSector);
+        u32 take = u32(std::min<u64>(n, whole - from));
         const std::lock_guard l(lock_);
+        if (const PackChunk* c = &chunks_[r->chunk + k]; c->size == whole) { // not packed: straight from the file, with those that follow it there
+            const u64 file_at = c->at * 16ull + from;
+            u32 last = k, bytes = whole;
+            while (take < n && bytes == kChunkSectors * kSector && (last + 1) * kChunkSectors < r->sectors) {
+                const u32 next = std::min(kChunkSectors, r->sectors - (last + 1) * kChunkSectors) * kSector;
+                if (c[1].size != next || c[1].at * 16ull != c->at * 16ull + bytes)
+                    break;
+                last++, c++, bytes = next;
+                take += u32(std::min<u64>(n - take, next));
+            }
+            // A small read of a piece takes it whole, below: more of it tends to follow.
+            if (take >= whole / 2 || last != k) {
+                if (!file_->read_at(file_at, out, take))
+                    return false;
+                out += take, at += take, n -= take;
+                continue;
+            }
+        }
         if (take == whole) {
             if (!unpack(r->chunk + k, whole, out))
                 return false;

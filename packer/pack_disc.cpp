@@ -1,5 +1,6 @@
 // honmaru-pack: the player's disc into the Vita's data file. The films and the sound go through their own steps (docs/PACK.md).
-//   honmaru-pack <disc image> <to>              write the data file
+//   honmaru-pack <disc image> <to>              write the data file, as it is on the disc: nothing to unpack on the console
+//   honmaru-pack --small <disc image> <to>      the same, compressed
 //   honmaru-pack --check <disc image> <file>    read every sector it holds back and compare it with the disc's
 
 #include <algorithm>
@@ -56,7 +57,7 @@ std::vector<PackRun> parts(const Disc& disc) {
     return runs;
 }
 
-int write(const Disc& disc, const std::string& to) {
+int write(const Disc& disc, const std::string& to, bool small) {
     std::vector<PackRun> runs = parts(disc);
     struct Piece {
         u64 at;
@@ -73,9 +74,11 @@ int write(const Disc& disc, const std::string& to) {
         Piece& p = pieces[i];
         p.raw.resize(p.bytes);
         disc.iso().read_at(p.at, p.raw.data(), p.bytes);
-        p.kept.resize(ZSTD_compressBound(p.bytes));
-        p.kept.resize(ZSTD_compress(p.kept.data(), p.kept.size(), p.raw.data(), p.bytes, 19));
-        if (p.kept.size() + p.bytes / 64 >= p.bytes) // not worth the unpacking
+        if (small) {
+            p.kept.resize(ZSTD_compressBound(p.bytes));
+            p.kept.resize(ZSTD_compress(p.kept.data(), p.kept.size(), p.raw.data(), p.bytes, 19));
+        }
+        if (!small || p.kept.size() + p.bytes / 64 >= p.bytes) // not worth the unpacking
             p.kept = p.raw;
     });
     std::FILE* f = std::fopen(to.c_str(), "wb");
@@ -154,10 +157,11 @@ int check(const Disc& disc, const std::string& path) {
 
 int main(int argc, char** argv) {
     const bool checking = argc == 4 && std::string(argv[1]) == "--check";
-    if (argc != 3 && !checking)
-        return std::fprintf(stderr, "usage: honmaru-pack [--check] <disc image> <data file>\n"), 2;
+    const bool small = argc == 4 && std::string(argv[1]) == "--small";
+    if (argc != 3 && !checking && !small)
+        return std::fprintf(stderr, "usage: honmaru-pack [--check | --small] <disc image> <data file>\n"), 2;
     Disc disc;
     if (std::string err; !open_disc(disc, argv[argc - 2], err))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
-    return checking ? check(disc, argv[argc - 1]) : write(disc, argv[argc - 1]);
+    return checking ? check(disc, argv[argc - 1]) : write(disc, argv[argc - 1], small);
 }

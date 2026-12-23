@@ -8,13 +8,14 @@ keeps reading "the disc", and `PackSource` answers from the pack.
   (7.9998 bits a byte; inferred to be filling: no read of it was seen, and one would be named in the log); the films, which get files of their own.
 - **The films**: `honmaru-films` takes them off the disc and `packer/films.sh` makes `films/NN.mp4`: H.264 High 3.1 at 640 by 448, 29.97 a second, and AAC; only the
   pictures the game shows. 2,105 MB become about 200.
-- 64 KB chunks, each packed by zstd (level 19) and kept once: 96.5 MB of the records are there twice or more.
+- 64 KB chunks, each kept once (96.5 MB of the records are there twice or more), **as they are on the disc**: the console unpacks nothing
+  (Angelo, 2026-12-23), and chunks that follow each other are read in one go. `--small` packs them with zstd (level 19), and the game reads that too.
 
 | | |
 | --- | --- |
 | On the disc | 2,696 MB of `DATA.BIN`, 2,105 of them films |
 | Kept, unpacked | 553.8 MB |
-| The pack | **276.9 MB**, without any loss |
+| The pack | **457.4 MB**; with `--small` 276.9 MB, without any loss |
 
 ## Checks
 

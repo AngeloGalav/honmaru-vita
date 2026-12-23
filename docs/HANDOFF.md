@@ -6,9 +6,9 @@
 
 | Part | State |
 | --- | --- |
-| Data | `./pack.sh <disc image>` makes `build/card/honmaru` (486 MB): `tekken4.pak` (277 MB, compared with the disc: no difference) and 27 films (slot 12 is empty on the disc) |
+| Data | `./pack.sh <disc image>` makes `build/card/honmaru` (658 MB): `tekken4.pak` (457 MB, nothing compressed, compared with the disc: no difference) and 27 films (slot 12 is empty on the disc) |
 | Picture | the console's own drawing seen on a PC with OpenGL ES (`tools/view`): menus, select, a story fight, 4:3, half textures, 368 lines |
-| Start, menus, sound thread | ran in Vita3K up to the character select. There a chunk of the pack failed to unpack; the console's zstd library unpacks all 8,762 of them under qemu, so the emulator is suspected, not proven |
+| Start, menus, sound thread | ran in Vita3K up to the character select. There a chunk of the pack, then compressed, failed to unpack; the console's zstd library unpacks all 8,762 of them under qemu, so the emulator is suspected, not proven |
 | Films | `vita/source/film.cpp`, Sony's player. Compiled, **never run**; the file format is one that played on a console in another port |
 | Speed on a console | unknown. The log has the numbers every five seconds |
 
