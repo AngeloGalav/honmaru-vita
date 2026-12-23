@@ -21,6 +21,7 @@ public:
     void film_stop();
     size_t film_waiting(); // frames of 48 kHz given and not played yet
     std::atomic<u32> late{0}; // blocks that took longer to make than to play
+    std::atomic<u32> spent{0}; // us making them, ever: nothing of ours goes before this thread, so it is what the GS's core loses to it
 
 private:
     void play();

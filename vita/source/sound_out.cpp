@@ -56,7 +56,9 @@ void SoundOut::play() {
                 film_at_ = 0;
             }
         }
-        if (sceKernelGetProcessTimeLow() - t0 > u32(kFrames) * 1000000 / 48000)
+        const u32 took = sceKernelGetProcessTimeLow() - t0;
+        spent += took;
+        if (took > u32(kFrames) * 1000000 / 48000)
             late++;
         sceAudioOutOutput(port, to);
     }

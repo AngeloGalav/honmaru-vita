@@ -172,6 +172,7 @@ __attribute__((noinline)) void measured_frame(Game& game, u32 pad) {
 int main(int argc, char** argv) {
     std::string from, pad, saves = "/tmp/play-saves";
     int frames = 600, every = 60, mode = 2, measure = -1, dump = -1;
+    std::string ram_to;
     int films = 0;
     bool films_by_time = false;
     bool paint = true, quiet = false, meshes = false, late = false, beside = false;
@@ -187,6 +188,7 @@ int main(int argc, char** argv) {
         else if (a == "--dump") dump = std::atoi(next()); // each draw of that frame
         else if (a == "--films") films = std::atoi(next()); // made-up ones of so many pictures, where the disc's would be
         else if (a == "--films-by-time") films_by_time = true;
+        else if (a == "--ram") ram_to = next(); // the game's memory at the end, into a file
         else if (a == "--no-paint") paint = false;
         else if (a == "--late") late = true;
         else if (a == "--waves") { // the packer's, as the console has them
@@ -260,5 +262,9 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "%6d %.3f ms a frame, at most %.3f\n", f + 1, spent / every, most);
             spent = most = 0;
         }
+    }
+    if (std::FILE* to = ram_to.empty() ? nullptr : std::fopen(ram_to.c_str(), "wb")) {
+        std::fwrite(game.ram().data(), 1, game.ram().size(), to);
+        std::fclose(to);
     }
 }

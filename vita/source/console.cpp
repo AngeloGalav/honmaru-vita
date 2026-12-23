@@ -191,6 +191,7 @@ void Console::write_pictures() {
             return;
         const u32 t0 = now_us();
 #ifdef T4R_PROBES
+        const u32 sound0 = sound_.spent;
         static u32 count = 0;
         Probe::on = count++ % 64 == 0; // this frame's parts are timed
 #endif
@@ -216,7 +217,7 @@ void Console::write_pictures() {
                     std::snprintf(one, sizeof one, "; %s %u us in %u", Probe::kNames[k], Probe::spent[k], Probe::times[k]);
                     line += one, Probe::spent[k] = Probe::times[k] = 0;
                 }
-            say("the GS's frame %u: %u us%s", unsigned(count - 1), unsigned(spent), line.c_str());
+            say("the GS's frame %u: %u us, %u of them the sound's%s", unsigned(count - 1), unsigned(spent), unsigned(sound_.spent - sound0), line.c_str());
         }
 #endif
     }
@@ -274,7 +275,7 @@ void Console::run() {
         for (const u8 c : text)
             if (c > ' ')
                 script += char(c);
-    u32 fields = 0, told = 0, game_us = 0, game_most = 0, waited_us = 0, since = now_us();
+    u32 fields = 0, told = 0, game_us = 0, game_most = 0, waited_us = 0, since = now_us(), sound_told = sound_.spent;
     for (;;) {
         if (fields % 64 == 0)
             sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DEFAULT);
@@ -295,12 +296,12 @@ void Console::run() {
         ++fields, ++told;
         if (const u32 all = now_us() - since; all >= 5000000) {
             const u32 n = std::max<u32>(1, shown_.exchange(0));
-            say("mode %u: %u.%u fields a second; the game %u us, at most %u; the GS %u us, at most %u; the picture %u us, at most %u; then the chip %u us; waiting %u us; %u draws in %u scenes, %u corners, of %u triangles %u meshes' and %u by the strip, %u KB of textures, %u lost; sound late %u; heap %u KB", game_->mode(),
+            say("mode %u: %u.%u fields a second; the game %u us, at most %u; the GS %u us, at most %u; the picture %u us, at most %u; then the chip %u us; waiting %u us; %u draws in %u scenes, %u corners, of %u triangles %u meshes' and %u by the strip, %u KB of textures, %u lost; sound %u us, late %u; heap %u KB", game_->mode(),
                 unsigned(told * 1000000ull / all), unsigned(told * 10000000ull / all % 10), game_us / told, game_most, writing_us_.exchange(0) / told, writing_most_.exchange(0), picture_us_.exchange(0) / n, picture_most_.exchange(0), chip_us_.exchange(0) / n, waited_us / told, draws_.load(), scenes_.load(), used_.load(), prims_.load(), meshes_.load(), strips_.load(),
-                texture_kb_.load(), lost_.load(), sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024);
+                texture_kb_.load(), lost_.load(), u32(sound_.spent - sound_told) / told, sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024);
             const Game::Spent s = game_->spent();
             say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u)", s.step / told, s.draw / told, s.lists / told, s.geometry / told);
-            told = game_us = game_most = waited_us = 0, since = now_us();
+            told = game_us = game_most = waited_us = 0, since = now_us(), sound_told = sound_.spent;
         }
         const u64 now = u64(sceKernelGetProcessTimeWide()) * 1000;
         if (now < next)
