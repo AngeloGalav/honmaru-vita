@@ -19,7 +19,9 @@ Built, `eboot.bin` `99eaf46a...` in `build/ready`, with the core's `01028f2`. **
 - The meshes' corners are in the main memory now: the video memory had 3 KB to 4 MB free and pictures ended up outside it.
 - **The character select**: 9.1 to 3.2 million instructions a frame, its film from the packer. Next there: `PictureCache::get` (0.9, it sums the pictures' memory every frame).
 - **Verified** (PC): eight pictures of the four MODELS the same bytes as before; fight, films and the ARM build's sums the same.
-- **Running**: the full original-against-port suite on `01028f2`; its core's `main` follows when it is through.
+- **The select's film** (PC, **verified**): 700 frames with and without `backdrop.bin`, RAM, picture and sound sums the same in 11 checkpoints; 9 pictures of
+  the select the same bytes. The full original-against-port suite says nothing about it: its program has no film code and is the same file as for `7c88f69`.
+- **Room** (from the last logs): the heap was at most 106 of 176 MB, the film adds 12.7; corners and lists take 12.4 of the 24 MB pool. Not seen on the console.
 
 ## 2026-12-23, 23:55: the lighter build, played; what does not tear the models
 
