@@ -1,5 +1,7 @@
 # Handoff
 
+**New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
+
 ## 2026-12-23, 18:20: what the GS's thread does with its time
 
 - **Verified** (console, an earlier build's log of parts): in a fight the models take 63 ms a frame for some 2,660 blocks, 24 us each; the parts
