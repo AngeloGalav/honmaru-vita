@@ -43,8 +43,18 @@ bool PackSource::unpack(u32 chunk, u32 bytes, void* to) {
     if (c.size == bytes)
         return file_->read_at(c.at * 16ull, to, bytes);
     packed_.resize(std::max<size_t>(packed_.size(), c.size));
-    return file_->read_at(c.at * 16ull, packed_.data(), c.size) &&
-           ZSTD_decompressDCtx(static_cast<ZSTD_DCtx*>(unpacker_), to, bytes, packed_.data(), c.size) == bytes;
+    if (!file_->read_at(c.at * 16ull, packed_.data(), c.size))
+        return false;
+    const size_t n = ZSTD_decompressDCtx(static_cast<ZSTD_DCtx*>(unpacker_), to, bytes, packed_.data(), c.size);
+    if (n != bytes) {
+        u32 sum = 0; // of what was read: is it the file or the unpacking?
+        for (u32 k = 0; k < c.size; k++)
+            sum = sum * 31 + packed_[k];
+        char text[128];
+        std::snprintf(text, sizeof text, "pack: chunk %u: %s; %u bytes at %llu, sum %08X\n", chunk, ZSTD_isError(n) ? ZSTD_getErrorName(n) : "a wrong size", unsigned(c.size), c.at * 16ull, sum);
+        std::fputs(text, stderr);
+    }
+    return n == bytes;
 }
 
 bool PackSource::read_at(u64 at, void* to, size_t n) {

@@ -21,6 +21,7 @@
 #include "game/game.h"
 #include "gs/draw.h"
 #include "pack/pack.h"
+#include "tools/script.h"
 
 using namespace honmaru;
 
@@ -53,7 +54,9 @@ public:
             sum = 0;
             if (d.pal)
                 sum = mix(0, d.pal->data(), d.tex && most_[d.tex->id] < 16 ? 64 : 1024);
-            std::printf("draw %llu prims %zu tex %08X %dx%d drawn %d page %X pal %08X fb %X\n", (unsigned long long)calls, list.size(), tex, d.tex ? d.tex->w : 0, d.tex ? d.tex->h : 0, d.tex && d.tex->drawn, d.tex ? d.tex->page : 0, sum, d.fb ? d.fb->page : 0);
+            const auto axis = [](const gs::Axis& x) { return std::to_string(x.mode) + ":" + std::to_string(x.size) + "/" + std::to_string(x.lo) + "-" + std::to_string(x.hi); };
+            std::printf("draw prims %zu kind %d fb %X z %X tex %08X %d,%d %dx%d%s %s %s %s pal %08X blend %d%d%d%d.%d test %d.%d.%d.%d z%d%s tcc%d tfx%d fog%d lin%d fst%d msk %08X zmax %X clip %d,%d-%d,%d%s%s\n", list.size(), list[0].kind, d.fb ? d.fb->page : 0, d.zb ? d.zb->page : 0xFFF, tex, d.tex ? d.tex->x0 : 0, d.tex ? d.tex->y0 : 0, d.tex ? d.tex->w : 0, d.tex ? d.tex->h : 0,
+                        d.tme ? "" : " none", d.tme && d.tex->drawn ? ("DRAWN " + std::to_string(d.tex->page)).c_str() : "-", axis(d.u).c_str(), axis(d.v).c_str(), sum, d.abe ? d.ba : 9, d.bb, d.bc, d.bd, d.fix, d.ate, d.atst, d.aref, d.afail, d.ztst, d.zwrite ? "w" : "", d.tcc, d.tfx, d.fge, d.linear, d.fst, d.fbmsk, d.zmax, d.x0, d.y0, d.x1, d.y1, d.smooth ? " smooth" : "", d.copy ? " copy" : "");
             dump = true, sum = was, calls--;
         }
         const u32 s[] = {d.fb ? d.fb->page : ~0u, d.zb ? d.zb->page : ~0u, u32(d.x0), u32(d.y0), u32(d.x1), u32(d.y1), d.tfx, d.atst, d.aref, d.afail, d.ztst, d.ba, d.bb, d.bc, d.bd, d.fix,
@@ -118,30 +121,6 @@ private:
 };
 
 // The pad's word as the game reads it (honmaru docs/specs/input.md).
-u32 button(const std::string& s) {
-    static const char* const names[] = {"l1", "l2", "r1", "r2", "triangle", "circle", "cross", "square", "select", "l3", "r3", "start", "up", "right", "down", "left"};
-    for (u32 k = 0; k < 16; k++)
-        if (s == names[k])
-            return 1u << k;
-    std::fprintf(stderr, "what button is %s?\n", s.c_str());
-    std::exit(2);
-}
-u32 scripted(const std::string& script, int frame) {
-    u32 bits = 0;
-    for (size_t a = 0; a < script.size();) {
-        const size_t end = std::min(script.find(',', a), script.size());
-        const std::string item = script.substr(a, end - a);
-        a = end + 1;
-        int from = 0, to = 0, used = 0;
-        if (std::sscanf(item.c_str(), "%d-%d:%n", &from, &to, &used) != 2 || !used) {
-            std::sscanf(item.c_str(), "%d:%n", &from, &used);
-            to = from;
-        }
-        if (frame >= from && frame <= to)
-            bits |= button(item.substr(size_t(used)));
-    }
-    return bits;
-}
 
 } // namespace
 

@@ -1,3 +1,4 @@
 g++ cmake ninja-build make git ca-certificates python3 pkg-config
 libzstd-dev libopus-dev zlib1g-dev ffmpeg
 g++-arm-linux-gnueabihf qemu-user valgrind
+libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri

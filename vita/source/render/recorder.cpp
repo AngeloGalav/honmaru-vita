@@ -1,0 +1,406 @@
+#include "render/recorder.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+#include "scene/canvas.h"
+
+namespace t4r {
+
+namespace {
+constexpr size_t kTexturesMost = 44u << 20; // bytes of textures kept before the oldest go
+constexpr float kOf128 = 255.0f / 128;
+
+u64 mix(u64 a, u64 b) {
+    a = (a ^ b) * 0x9E3779B97F4A7C15ull;
+    return a ^ a >> 32;
+}
+
+// The GS's (A - B) * C + D as the chip's factors, and what the colour is multiplied by before: `times`. C is up to two for the
+// colour drawn, and up to one for the picture under it, but for `lift` (docs/specs/gs_gpu.md of honmaru).
+void blend_of(const gs::DrawState& d, Draw& o) {
+    const u32 a = d.ba, b = d.bb, c = d.bc, e = d.bd;
+    const int with_k = (a == 0) - (b == 0), alone = e == 0;   // of the colour drawn
+    const int under_k = (a == 1) - (b == 1), under = e == 1; // of the picture
+    const float fix = float(d.fix) / 128;
+    o.blend = true, o.fix = std::min(fix, 1.0f);
+    o.subtract = with_k < 0 && !alone;
+    // A colour less some of itself is a positive factor, and a colour taken away is the subtraction's.
+    const float sign = o.subtract ? -1.0f : 1.0f;
+    if (c == 2) {
+        o.times[0] = std::max(0.0f, sign * (float(alone) + float(with_k) * fix)), o.times[1] = 0;
+        o.src = Draw::kOne;
+    } else if (c == 0) {
+        o.times[0] = float(alone), o.times[1] = sign * float(with_k);
+        o.src = Draw::kOne;
+    } else {
+        // times the picture's alpha: a factor of the chip's. (A colour and some of it: the one that has it all is near enough.)
+        o.times[0] = 1, o.times[1] = 0;
+        o.src = with_k == 0 ? (alone ? Draw::kOne : Draw::kZero) : with_k > 0 ? Draw::kDstAlpha : alone ? Draw::kLessDstAlpha : Draw::kDstAlpha;
+    }
+    if (with_k == 0 && !alone)
+        o.src = Draw::kZero;
+    const bool k_of_picture = c == 1;
+    if (under_k == 0) {
+        o.dst = under ? Draw::kOne : Draw::kZero;
+    } else if (under_k < 0) {
+        o.dst = !under ? Draw::kZero : k_of_picture ? Draw::kLessDstAlpha : Draw::kLessSrcAlpha;
+    } else if (under) { // the picture and some more of it
+        if (k_of_picture)
+            o.dst = Draw::kOne; // no factor for it
+        else if (with_k == 0 && !alone)
+            o.dst = Draw::kOne, o.src = Draw::kDstColour, o.lift = true, o.times[0] = c == 2 ? fix : 0, o.times[1] = c == 2 ? 0 : 1;
+        else
+            o.dst = Draw::kOne;
+    } else if (!k_of_picture && with_k == 0 && !alone) { // the picture times up to two: what is over one comes from the colour's side
+        o.lift = true, o.src = Draw::kDstColour, o.dst = Draw::kSrcAlpha, o.times[0] = c == 2 ? fix - 1 : -1, o.times[1] = c == 2 ? 0 : 1;
+    } else {
+        o.dst = k_of_picture ? Draw::kDstAlpha : Draw::kSrcAlpha;
+    }
+    if (c == 2 && (o.dst == Draw::kSrcAlpha || o.dst == Draw::kLessSrcAlpha))
+        o.fixed_alpha = true;
+}
+} // namespace
+
+bool Draw::same(const Draw& o) const {
+    return kind == o.kind && texture == o.texture && source == o.source && target == o.target && tfx == o.tfx && own_alpha == o.own_alpha && fog == o.fog && test == o.test && half == o.half &&
+           fixed_alpha == o.fixed_alpha && lift == o.lift && blend == o.blend && subtract == o.subtract && linear == o.linear && src == o.src && dst == o.dst && mask == o.mask &&
+           depth == o.depth && depth_write == o.depth_write && wrap == o.wrap && !copy && !o.copy && std::equal(clip, clip + 4, o.clip) && times[0] == o.times[0] && times[1] == o.times[1] &&
+           ref == o.ref && fix == o.fix && alphas[0] == o.alphas[0] && alphas[1] == o.alphas[1] && std::equal(fog_colour, fog_colour + 3, o.fog_colour);
+}
+
+void Recorder::begin(Frame& to) {
+    to_ = &to;
+    to.number = ++number_;
+    to.used = 0, to.stats = {};
+    to.draws.clear(), to.made.clear(), to.dropped.clear();
+    const float x = float(std::lround(float(look.height) * look.shape)) / 640, y = float(look.height) / 448;
+    if (x != scale_x_ || y != scale_y_) {
+        scale_x_ = x, scale_y_ = y;
+        targets_.clear(); // made again at the new size
+    }
+    if (look.half_textures != now_half_) {
+        now_half_ = look.half_textures;
+        for (u16 s = 0; s < kept_.size(); s++)
+            if (kept_[s].used)
+                to.dropped.push_back(s), free_.push_back(s), kept_[s] = {};
+        by_key_.clear(), bytes_ = 0;
+    }
+    make_room();
+    target(Canvas::kScreen + 2 * u32(turn_), 640, 448, false);
+    for (TargetSize& t : targets_)
+        t.wipe = t.key == Canvas::kScreen + 2 * u32(turn_);
+}
+
+// The textures not used for longest go when there are too many; those of the last frames may still be on their way to the chip.
+void Recorder::make_room() {
+    if (bytes_ > kTexturesMost) {
+        std::vector<std::pair<int, u16>> old;
+        for (u16 s = 0; s < kept_.size(); s++)
+            if (kept_[s].used && kept_[s].last < number_ - 3)
+                old.push_back({kept_[s].last, s});
+        std::sort(old.begin(), old.end());
+        for (const auto& [last, s] : old) {
+            if (bytes_ < kTexturesMost * 3 / 4)
+                break;
+            bytes_ -= kept_[s].bytes;
+            by_key_.erase(kept_[s].key);
+            kept_[s] = {};
+            free_.push_back(s), to_->dropped.push_back(s);
+        }
+    }
+    if (indices_.size() > 4096)
+        std::erase_if(indices_, [&](const auto& e) { return e.second.last < number_ - 600; });
+}
+
+u16 Recorder::target(u32 key, int w, int h, bool depth) {
+    const int pw = std::max(1, int(across(float(w)) + 0.5f)), ph = std::max(1, int(down(float(h)) + 0.5f));
+    for (u16 k = 0; k < targets_.size(); k++)
+        if (TargetSize& t = targets_[k]; t.key == key) {
+            t.w = std::max(t.w, pw), t.h = std::max(t.h, ph), t.depth |= depth;
+            return k;
+        }
+    targets_.push_back({key, pw, ph, depth, false});
+    return u16(targets_.size() - 1);
+}
+
+u16 Recorder::texture(const gs::DrawState& d) {
+    const gs::Texture& t = *d.tex;
+    if (t.w <= 0 || t.h <= 0 || t.w > 2048 || t.h > 2048)
+        return kNoSlot;
+    const u64 key = mix(t.id, t.idx.empty() ? 0 : u64(reinterpret_cast<uintptr_t>(d.pal.get()))); // the palette is held, so its address is its own
+    if (const auto it = by_key_.find(key); it != by_key_.end()) {
+        kept_[it->second].last = number_;
+        return it->second;
+    }
+    Kept k{d.tex, t.idx.empty() ? nullptr : d.pal, key, 0, number_, 255, 0, true};
+    const auto alpha = [&](u32 c) { k.low = std::min(k.low, u8(c >> 24)), k.high = std::max(k.high, u8(c >> 24)); };
+    if (!t.idx.empty()) {
+        const auto [in, first] = indices_.try_emplace(t.id);
+        if (first)
+            for (const u8 i : t.idx)
+                in->second.bits[i >> 6] |= u64(1) << (i & 63);
+        in->second.last = number_;
+        for (u32 i = 0; i < 256; i++)
+            if (in->second.bits[i >> 6] >> (i & 63) & 1)
+                alpha((*d.pal)[i]);
+    } else {
+        for (const u32 c : t.rgba)
+            alpha(c);
+    }
+    const bool half = now_half_ && t.w >= 64 && t.h >= 64 && !d.smooth;
+    k.bytes = size_t(t.w) * size_t(t.h) * 4 >> (half ? 2 : 0);
+    bytes_ += k.bytes, to_->stats.texels += u32(k.bytes / 4);
+    u16 slot;
+    if (free_.empty())
+        slot = u16(kept_.size()), kept_.emplace_back();
+    else
+        slot = free_.back(), free_.pop_back();
+    to_->made.push_back({slot, k.tex, k.pal, half});
+    kept_[slot] = std::move(k);
+    by_key_[key] = slot;
+    return slot;
+}
+
+void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
+    if (!to_ || prims.empty() || !d.fb || d.ztst == 0)
+        return;
+    Frame& f = *to_;
+    f.stats.prims += u32(prims.size());
+    Draw o;
+    const auto key_of = [&](u32 page) { return page == Canvas::kScreen ? page + 2 * u32(turn_) : page; };
+    const u32 colour = key_of(d.fb->page);
+    o.target = target(colour, int(d.fb->width) * 64, d.fb->rows, d.zb != nullptr);
+
+    // The alphas there can be, for the tests that never or always hold.
+    int low = 255, high = 0;
+    for (const gs::Prim& p : prims) {
+        const int n = p.kind == 0 ? 3 : p.kind == 3 ? 1 : 2;
+        for (int k = p.flat ? n - 1 : 0; k < n; k++)
+            low = std::min(low, int(p.v[k].rgba[3])), high = std::max(high, int(p.v[k].rgba[3]));
+    }
+    // s and t to the texture's: times the one, less q times the other.
+    float su = 1, sv = 1, ou = 0, ov = 0, limit_u = 0, limit_v = 0;
+    if (d.tme) {
+        const gs::Texture& t = *d.tex;
+        o.kind = Draw::kPicture;
+        o.tfx = u8(d.tfx), o.own_alpha = d.tcc;
+        bool shift = false; // the nearest texel's middle where the GS has its pixels
+        if (t.drawn) {
+            int w = 0, h = 0;
+            for (u16 k = 0; k < targets_.size(); k++)
+                if (targets_[k].key == t.page)
+                    o.source = k, w = targets_[k].w, h = targets_[k].h;
+            if (o.source == kNoSlot)
+                return;
+            o.copy = o.source == o.target;
+            o.linear = d.linear || d.copy;
+            su = d.tw * scale_x_ / float(w), sv = d.th * scale_y_ / float(h);
+            o.half = t.psm == 0x02 || t.psm == 0x0A;
+            o.alphas[0] = float(t.ta0) / 128, o.alphas[1] = float(t.ta1) / 128;
+            low = 0, high = 255;
+            if (d.copy)
+                o.tfx = 1, o.own_alpha = false;
+        } else {
+            o.texture = texture(d);
+            if (o.texture == kNoSlot)
+                return;
+            const Kept& k = kept_[o.texture];
+            o.linear = look.filter == Look::kSharp ? false : d.linear || (look.filter == Look::kSmooth && d.smooth);
+            shift = o.linear && !d.linear;
+            if (d.tcc) {
+                const int tl = k.low, th = k.high;
+                low = d.tfx == 0 ? std::min(255, tl * low >> 7) : d.tfx == 2 ? std::min(255, tl + low) : tl;
+                high = d.tfx == 0 ? std::min(255, th * high >> 7) : d.tfx == 2 ? std::min(255, th + high) : th;
+            }
+            su = d.tw / float(t.w), sv = d.th / float(t.h);
+            ou = (float(t.x0) - (shift ? 0.5f : 0)) / float(t.w), ov = (float(t.y0) - (shift ? 0.5f : 0)) / float(t.h);
+            limit_u = 1 / float(t.w), limit_v = 1 / float(t.h);
+            o.wrap = u8((d.u.mode == 0 || d.u.mode == 3 ? 1 : 0) | (d.v.mode == 0 || d.v.mode == 3 ? 2 : 0));
+        }
+    }
+    if (d.fge) {
+        o.fog = true;
+        for (int k = 0; k < 3; k++)
+            o.fog_colour[k] = float(d.fog[k]) / 255;
+    }
+    if (d.abe) {
+        // Mostly the picture under what covers it: nothing to blend when all of that is whole.
+        const bool over = d.ba == 0 && d.bb == 1 && d.bd == 1;
+        if (!(over && ((d.bc == 0 && low == 128 && high == 128) || (d.bc == 2 && d.fix == 128))))
+            blend_of(d, o);
+    }
+    if (d.zb && (d.ztst != 1 || d.zwrite))
+        o.depth = u8(d.ztst), o.depth_write = d.zwrite;
+
+    // The alpha test: what passes and what fails are written differently, in two draws when there can be both.
+    bool passes = true, fails = false;
+    if (d.ate) {
+        const int ref = int(d.aref);
+        const auto range = [&](bool all, bool none) { passes = !none, fails = !all; };
+        switch (d.atst) {
+        case 0: range(false, true); break;
+        case 1: break;
+        case 2: range(high < ref, low >= ref); break;
+        case 3: range(high <= ref, low > ref); break;
+        case 4: range(low == ref && high == ref, low > ref || high < ref); break;
+        case 5: range(low >= ref, high < ref); break;
+        case 6: range(low > ref, high <= ref); break;
+        default: range(low > ref || high < ref, low == ref && high == ref); break;
+        }
+    }
+    const u8 mask = u8(((d.fbmsk & 0xF8) != 0xF8 ? 1 : 0) | ((d.fbmsk & 0xF800) != 0xF800 ? 2 : 0) | ((d.fbmsk & 0xF80000) != 0xF80000 ? 4 : 0) | ((d.fbmsk >> 31) == 0 && !d.fb24 ? 8 : 0));
+
+    // The clip.
+    const TargetSize& on = targets_[o.target];
+    const bool whole = d.x0 <= 0 && d.x1 >= 639;
+    const int cx0 = whole ? 0 : std::max(0, int(across(float(d.x0) * d.narrow + d.aside) + 0.5f)), cy0 = std::max(0, int(down(float(d.y0)) + 0.5f));
+    const int cx1 = whole ? on.w : std::min(on.w, int(across(float(d.x1 + 1) * d.narrow + d.aside) + 0.5f)), cy1 = std::min(on.h, int(down(float(d.y1 + 1)) + 0.5f));
+    if (cx1 <= cx0 || cy1 <= cy0)
+        return;
+    o.clip[0] = s16(cx0), o.clip[1] = s16(cy0), o.clip[2] = s16(cx1 - cx0), o.clip[3] = s16(cy1 - cy0);
+
+    // The corners.
+    const u32 first = f.used, most = u32(prims.size()) * 6;
+    if (first + most > f.room) {
+        f.stats.lost += u32(prims.size());
+        return;
+    }
+    Corner* to = f.corners + first;
+    const float per_z = d.zmax == 0xFFFF ? 1 / 65536.0f : d.zmax == 0xFFFFFF ? 1 / 16777216.0f : 1 / 4294967296.0f;
+    const float px = scale_x_ / 16 * d.narrow, ax = d.aside * scale_x_ + 0.5f, py = scale_y_ / 16;
+    const u32 zmax = d.zmax;
+    if (prims[0].kind == 0) {
+        for (const gs::Prim& p : prims) {
+            if (p.kind != 0)
+                continue;
+            for (int k = 0; k < 3; k++, to++) {
+                const gs::Vertex& v = p.v[k];
+                Corner c;
+                c.x = float(v.x) * px + ax, c.y = float(v.y) * py + 0.5f, c.z = float(std::min(v.z, zmax)) * per_z;
+                std::memcpy(&c.rgba, p.flat ? p.v[2].rgba : v.rgba, 4);
+                c.s = v.s * su - v.q * ou, c.t = v.t * sv - v.q * ov, c.q = v.q;
+                c.fog = v.fog;
+                *to = c; // whole and in order: this memory is written through
+            }
+        }
+    } else if (prims[0].kind >= 2) { // lines and points, a GS pixel wide
+        for (const gs::Prim& p : prims) {
+            const gs::Vertex &a = p.v[0], &b = p.kind == 3 ? p.v[0] : p.v[1];
+            const float dx = float(b.x - a.x), dy = float(b.y - a.y), len = std::max(1.0f, std::sqrt(dx * dx + dy * dy)), nx = -dy / len * 8, ny = dx / len * 8;
+            const auto put = [&](const gs::Vertex& v, float ex, float ey) {
+                Corner c;
+                c.x = (float(v.x) + ex) * px + ax, c.y = (float(v.y) + ey) * py + 0.5f, c.z = float(std::min(v.z, zmax)) * per_z;
+                std::memcpy(&c.rgba, p.flat ? b.rgba : v.rgba, 4);
+                c.s = v.s * su - v.q * ou, c.t = v.t * sv - v.q * ov, c.q = v.q;
+                c.fog = v.fog;
+                *to++ = c;
+            };
+            if (p.kind == 3)
+                put(a, -8, -8), put(a, 8, -8), put(a, -8, 8), put(a, -8, 8), put(a, 8, -8), put(a, 8, 8);
+            else
+                put(a, nx, ny), put(b, nx, ny), put(a, -nx, -ny), put(a, -nx, -ny), put(b, nx, ny), put(b, -nx, -ny);
+        }
+    } else {
+        // A sprite covers whole GS pixels, and its texture's coordinates stay within those the GS would reach.
+        const bool sheet = o.kind == Draw::kPicture && o.texture != kNoSlot;
+        if (sheet)
+            o.kind = Draw::kSheet;
+        for (const gs::Prim& p : prims) {
+            const gs::Vertex &a = p.v[0], &b = p.v[1];
+            if (p.kind != 1 || a.x == b.x || a.y == b.y)
+                continue;
+            const float qa = a.q == 0 ? 1 : 1 / a.q, qb = b.q == 0 ? 1 : 1 / b.q;
+            struct Side {
+                float p[2], t[2], lo, hi;
+            };
+            const auto side = [](float scale, float shift, int from, int upto, float ta, float tb, float times, float off, Side& s) {
+                const int n0 = (std::min(from, upto) + 15) >> 4, n1 = (std::max(from, upto) + 15) >> 4;
+                const float slope = (tb - ta) / float(upto - from);
+                const auto at = [&](float n) { return (ta + slope * (n * 16 - float(from))) * times - off; };
+                s.p[0] = std::floor(float(n0) * scale + shift + 0.5f), s.p[1] = std::floor(float(n1) * scale + shift + 0.5f);
+                s.t[0] = at((s.p[0] - shift) / scale - 0.5f), s.t[1] = at((s.p[1] - shift) / scale - 0.5f);
+                const float e0 = at(float(n0)), e1 = at(float(n1 - 1));
+                s.lo = std::min(e0, e1), s.hi = std::max(e0, e1);
+                return n1 > n0;
+            };
+            Side h, v;
+            if (!side(scale_x_ * d.narrow, d.aside * scale_x_, a.x, b.x, a.s * qa, b.s * qb, su, ou, h) || !side(scale_y_, 0, a.y, b.y, a.t * qa, b.t * qb, sv, ov, v))
+                continue;
+            u32 rgba;
+            std::memcpy(&rgba, b.rgba, 4);
+            const float z = float(std::min(b.z, zmax)) * per_z;
+            // Unfiltered, a limit is its texel's middle.
+            const auto edge = [&](float x, float one) {
+                if (!o.linear && one > 0)
+                    x = (std::floor(x / one + 1 / 256.0f) + 0.5f) * one;
+                return u16(std::clamp(x, 0.0f, 1.0f) * 65535.0f + 0.5f);
+            };
+            const u16 limit[4] = {edge(h.lo, limit_u), edge(v.lo, limit_v), edge(h.hi, limit_u), edge(v.hi, limit_v)};
+            for (const auto [x, y] : {std::pair{0, 0}, {1, 0}, {0, 1}, {0, 1}, {1, 0}, {1, 1}}) {
+                if (sheet) {
+                    SheetCorner c{h.p[x], v.p[y], z, rgba, h.t[x], v.t[y], {limit[0], limit[1], limit[2], limit[3]}};
+                    std::memcpy(static_cast<void*>(to++), &c, sizeof c);
+                } else {
+                    *to++ = {h.p[x], v.p[y], z, rgba, h.t[x], v.t[y], 1, b.fog};
+                }
+            }
+        }
+    }
+    const u32 count = u32(to - f.corners) - first;
+    if (!count)
+        return;
+    f.used += count;
+
+    // One paint is up to two draws over the same corners; a run of paints alike keeps them together.
+    Draw now[2];
+    size_t n = 0;
+    const auto add = [&](u8 write, bool z, u8 test) {
+        Draw& w = now[n++] = o;
+        w.first = first, w.count = count, w.test = test, w.ref = test == 1 ? 0 : float(d.aref) / 128;
+        w.mask = u8(mask & write & (w.fixed_alpha || w.lift ? 7 : 15)), w.depth_write = z && w.depth_write;
+        if (!w.mask && !w.depth_write)
+            n--;
+    };
+    static constexpr u8 kNot[8] = {1, 0, 5, 6, 7, 2, 3, 4}; // what fails a test passes this one
+    const bool both = passes && fails;
+    if (passes)
+        add(15, true, both ? u8(d.atst) : 1);
+    if (fails && d.afail != 0)
+        add(d.afail == 1 ? 15 : d.afail == 2 ? 0 : 7, d.afail == 2, both ? kNot[d.atst] : 1);
+    // Two draws over a run are the two of each only when one doesn't cover the other's: what is hard first, then the soft edges.
+    bool goes_on = n > 0 && f.draws.size() >= n;
+    for (size_t k = 0; goes_on && k < n; k++) {
+        const Draw& was = f.draws[f.draws.size() - n + k];
+        goes_on = was.same(now[k]) && was.first + was.count == first;
+    }
+    for (size_t k = 0; k < n; k++)
+        if (goes_on)
+            f.draws[f.draws.size() - n + k].count += count;
+        else
+            f.draws.push_back(now[k]);
+}
+
+void Recorder::end(const float fade[3], float amount, bool last_again) {
+    Frame& f = *to_;
+    f.targets = targets_;
+    const u16 now = target(Canvas::kScreen + 2 * u32(turn_), 640, 448, false);
+    u16 last = kNoSlot;
+    for (u16 k = 0; k < targets_.size(); k++)
+        if (targets_[k].key == Canvas::kScreen + 2 * u32(1 - turn_))
+            last = k;
+    if (last_again && last != kNoSlot) {
+        f.shown = last;
+    } else {
+        f.shown = now;
+        turn_ = 1 - turn_;
+    }
+    for (int k = 0; k < 3; k++)
+        f.fade[k] = fade[k];
+    f.fade[3] = amount;
+    f.shape = look.shape;
+    to_ = nullptr;
+}
+
+} // namespace t4r

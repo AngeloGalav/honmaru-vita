@@ -1,0 +1,140 @@
+// The console's drawing (vita/source/render) on a PC, with OpenGL ES 2 and no window: pictures of a scripted game as PNGs.
+//   view <disc image | data file> --frames N --shots 300,700-760/10 [--pad "560:cross"] [--mode 2] [--out DIR] [--shape 4:3|16:9] [--half] [--height 544]
+// Prints what the drawing costs at each picture saved.
+
+#define EGL_EGLEXT_PROTOTYPES
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <GLES2/gl2.h>
+
+#include <cstdarg>
+#include <cstring>
+#include <set>
+
+#include "common/files.h"
+#include "common/png.h"
+#include "common/threads.h"
+#include "game/game.h"
+#include "pack/pack.h"
+#include "render/screen.h"
+#include "tools/script.h"
+
+namespace t4r {
+void say(const char* format, ...) {
+    va_list a;
+    va_start(a, format);
+    std::vfprintf(stderr, format, a);
+    va_end(a);
+    std::fputc('\n', stderr);
+}
+} // namespace t4r
+using namespace honmaru;
+
+namespace {
+class Eyes final : public Platform {
+public:
+    explicit Eyes(const std::string& saves) : saves_(saves) {}
+    gs::Painter* painter() override { return &recorder; }
+    Workers& workers() override { return alone_; }
+    SaveStore& saves() override { return saves_; }
+    std::unique_ptr<FilmDecoder> film() override { return {}; }
+    void film_sound(const s16*, size_t, int) override {}
+    void film_sound_stop() override {}
+    float shape() const override { return recorder.look.shape; }
+    Recorder recorder;
+
+private:
+    FolderSaves saves_;
+    NoWorkers alone_;
+};
+
+bool context(std::string& err) {
+    const auto of = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(eglGetProcAddress("eglGetPlatformDisplayEXT"));
+    EGLDisplay on = of ? of(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr) : EGL_NO_DISPLAY;
+    const EGLint want[] = {EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE};
+    const EGLint size[] = {EGL_WIDTH, Screen::kWidth, EGL_HEIGHT, Screen::kHeight, EGL_NONE}, two[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
+    EGLConfig config;
+    EGLint n = 0;
+    if (on == EGL_NO_DISPLAY || !eglInitialize(on, nullptr, nullptr) || !eglBindAPI(EGL_OPENGL_ES_API) || !eglChooseConfig(on, want, &config, 1, &n) || n < 1)
+        return err = "no EGL", false;
+    const EGLSurface to = eglCreatePbufferSurface(on, config, size);
+    const EGLContext c = eglCreateContext(on, config, EGL_NO_CONTEXT, two);
+    return eglMakeCurrent(on, to, to, c) || (err = "no OpenGL ES", false);
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    std::string from, pad, saves = "/tmp/view-saves", out = "build/view", shots;
+    int frames = 600, mode = 2;
+    Recorder::Look look;
+    for (int i = 1; i < argc; i++) {
+        const std::string a = argv[i];
+        const auto next = [&] { return i + 1 < argc ? argv[++i] : ""; };
+        if (a == "--frames") frames = std::atoi(next());
+        else if (a == "--pad") pad = next();
+        else if (a == "--mode") mode = std::atoi(next());
+        else if (a == "--saves") saves = next();
+        else if (a == "--out") out = next();
+        else if (a == "--shots") shots = next();
+        else if (a == "--half") look.half_textures = true;
+        else if (a == "--height") look.height = std::atoi(next());
+        else if (a == "--shape") look.shape = std::strcmp(next(), "4:3") == 0 ? 4.0f / 3 : 16.0f / 9;
+        else from = a;
+    }
+    std::set<int> wanted;
+    for (size_t at = 0; at < shots.size();) {
+        const size_t end = std::min(shots.find(',', at), shots.size());
+        int a = 0, b = 0, step = 1;
+        const int n = std::sscanf(shots.substr(at, end - at).c_str(), "%d-%d/%d", &a, &b, &step);
+        for (int f = a; f <= (n > 1 ? b : a); f += std::max(step, 1))
+            wanted.insert(f);
+        at = end + 1;
+    }
+    std::string err;
+    std::shared_ptr<ByteSource> source = FileSource::open(from, err);
+    if (u32 magic = 0; source && source->read_at(0, &magic, 4) && magic == kPackMagic)
+        source = PackSource::open(source, err);
+    Disc disc;
+    Screen screen;
+    Frame frame;
+    if (!source || !disc.open(source, err) || !context(err) || !screen.open("", err) || !screen.room(&frame, 1, 100000))
+        return std::fprintf(stderr, "%s\n", err.c_str()), 1;
+    std::filesystem::create_directories(out);
+    Eyes eyes(saves);
+    eyes.recorder.look = look;
+    Game game(eyes, disc);
+    if (!game.start(err, u32(mode)))
+        return std::fprintf(stderr, "%s\n", err.c_str()), 1;
+    std::vector<s16> pcm(2 * 801);
+    std::vector<u32> px(size_t(Screen::kWidth) * Screen::kHeight), rows(px.size());
+    for (int f = 0; f < frames; f++) {
+        eyes.recorder.begin(frame);
+        const Game::Shown shown = game.frame(scripted(pad, f));
+        eyes.recorder.end(shown.fade, shown.fade_amount, shown.again);
+        if (shown.painted)
+            screen.draw(frame);
+        else
+            screen.draw_pixels(shown.pixels, Game::kWidth, Game::kHeight, 4.0f / 3, false);
+        game.sound().end_field();
+        while (game.sound().serve_disc()) {
+        }
+        game.sound().render(pcm.data(), f % 5 < 4 ? 801 : 800);
+        if (const unsigned e = glGetError())
+            std::fprintf(stderr, "%d: GL error %X\n", f, e);
+        if (!wanted.count(f))
+            continue;
+        glReadPixels(0, 0, Screen::kWidth, Screen::kHeight, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+        for (int y = 0; y < Screen::kHeight; y++)
+            std::memcpy(&rows[size_t(y) * Screen::kWidth], &px[size_t(Screen::kHeight - 1 - y) * Screen::kWidth], size_t(Screen::kWidth) * 4);
+        size_t clear = 0; // a display that looks at the alpha would show what is behind
+        for (u32& p : rows)
+            clear += p >> 24 != 255, p |= 0xFF000000;
+        if (clear)
+            std::printf("%d: %zu pixels are not opaque\n", f, clear);
+        char name[32];
+        std::snprintf(name, sizeof name, "/f%05d.png", f);
+        write_png(out + name, Screen::kWidth, Screen::kHeight, rows.data());
+        std::printf("%d: prims %u corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u\n", f, frame.stats.prims, screen.stats.corners, screen.stats.draws, screen.stats.tests,
+                    screen.stats.scenes, screen.stats.programs, eyes.recorder.texture_bytes() / 1024, frame.stats.texels, frame.stats.lost);
+    }
+}

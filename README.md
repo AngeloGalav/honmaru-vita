@@ -14,4 +14,7 @@ It is at its beginning: [docs/HANDOFF.md](docs/HANDOFF.md) says what works and w
 | `vita/` | what the console gives the game: picture, sound, films, pads, saves |
 | `tools/` | the tests and the script that reaches the console |
 
+**To play**: `./pack.sh "<your disc image>"`, copy `build/card/honmaru` to `ux0:data/`, install `honmaru.vpk` (`vita/build.sh` makes it). The console needs
+`ur0:data/libshacccg.suprx`, Sony's shader compiler.
+
 Everything is built in Docker: `docker/host.sh` runs the PC's tools, `docker/vita.sh` the Vita's.

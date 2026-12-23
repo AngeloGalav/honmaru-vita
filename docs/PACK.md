@@ -6,6 +6,8 @@ keeps reading "the disc", and `PackSource` answers from the pack.
 - **Kept:** the file system, `SYSTEM.CNF`, the program, every record of `DATA.BIN` but those below.
 - **Left out:** the padding between the files; the I/O processor's modules (the sound is the port's own); record 0, 38.9 MB of noise
   (7.9998 bits a byte; inferred to be filling: no read of it was seen, and one would be named in the log); the films, which get files of their own.
+- **The films**: `honmaru-films` takes them off the disc and `packer/films.sh` makes `films/NN.mp4`: H.264 High 3.1 at 640 by 448, 29.97 a second, and AAC; only the
+  pictures the game shows. 2,105 MB become about 200.
 - 64 KB chunks, each packed by zstd (level 19) and kept once: 96.5 MB of the records are there twice or more.
 
 | | |
