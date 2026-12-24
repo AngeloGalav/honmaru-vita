@@ -2,6 +2,24 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24, 03:00: the core with native drawing
+
+Built, `eboot.bin` `6078c7be...` in `build/ready`, with the core's `b50b301`. **Not on the console.** It takes the place of `fdfa3c5a...` (now in `build/ready-fdfa3c5a`), and
+needs `backdrop.bin` too. The pack stays as it is.
+
+- **What is new**: a fight's stages, fighters, cloth, people, shadows, effects and fog come from the core as meshes and triangles with materials; no display lists' geometry, VU1 or GS memory for them
+  (the core's `docs/specs/native_scene.md`). Everything of the two entries below is in it as well, none of it seen on a console: `-pthread`, the lists at 32 bytes, vitaGL's pool at 64, the select's film.
+- **Instructions of a fight's frame** (**verified**, ARM build under qemu, the whole game, frames 1100 to 1120 of the story fight): MESHES 18.3 to 16.1 million. STRIPS, now every model placed by the processor,
+  35.4 (1.7 of it the test's own). Instructions are not times: the console's log says those.
+- **MODELS' STRIPS** no longer goes through VU1: it is the native way, placed by the processor.
+- **Pictures** (PC, stages 0, 6, 9, five frames each, pixels of 522,240 off by more than 24 from the old core's STRIPS): STRIPS at most 20, 12 and 289; MESHES 1,255, 304 and 3,863.
+- **The ARM build** gives the PC's sums of RAM, picture and sound in three games (24 points each).
+- **Threads**: the thread checker runs now (`play --beside`) and has no report in seven games, after two mended in the core. It covers the game's and the drawing's threads as `play` has them, not the picture's, the sound's
+  or the films' on the console.
+- `play --measure` with `--stage` ran every frame twice (98f35d5 only); mended in a55a488.
+- **Where the instructions are now** (millions a frame): `ee::v4::rows` 2.8 (the game's matrices), `place_part` 1.2, the reverb 0.7, `place_posed` 0.6. **Next**, whatever the console says: the story's painting sent every
+  frame (276 KB), the fight's meshes and textures made in its first frame.
+
 ## 2026-12-24: native steps for the PS2's, one at a time; the first: all of the fighters
 
 **Angelo's plan** (2026-12-24): the PS2's steps go one by one, each checked against the way it is now; the fight's results stay exact.

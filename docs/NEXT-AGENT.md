@@ -10,7 +10,7 @@ Where this file and a later entry of HANDOFF.md disagree, the later one wins.
 | The Vita port (this repository, branch `main`) | `/mnt/DATA2_LINUX/big_projects/honmaru-vita` |
 | The game's core, work goes here (branch `integrate/qwen`) | `/mnt/DATA2_LINUX/big_projects/tekken4-decomp-integrate` |
 | The core's main checkout; follows by fast-forward | `/mnt/DATA2_LINUX/big_projects/tekken4-decomp`, its `CLAUDE.md` has the rules for both repositories |
-| The core as this port builds it | the submodule `honmaru`, at `604ffd2` |
+| The core as this port builds it | the submodule `honmaru`, at `b50b301` |
 | Other ports to read | `sh2-vita` with its `useful_resources/`, `Jet2` (GPL: ideas only); in the main checkout's `external-tools/`: `kh1-vita` (MIT: with a notice), `PS2RC-Vita` (ideas only), `coregs` (not looked at) |
 
 Everything is committed and pushed. `assets/` here is untracked on purpose: Angelo commits it. Add files by name, never `git add -A`.
@@ -43,7 +43,7 @@ A fight's frame on the console, from the log of 5fe901e (the aim is 16.7 ms for 
 
 ## What to do next
 
-1. **Try `build/ready`** (`fdfa3c5a...`, HANDOFF.md, 2026-12-24, with Angelo's plan): with Angelo's yes, `tools/console.sh upload build/ready` and
+1. **Try `build/ready`** (`6078c7be...`, HANDOFF.md, 2026-12-24, 03:00): with Angelo's yes, `tools/console.sh upload build/ready` and
    `tools/console.sh put build/card/honmaru/backdrop.bin ux0:/data/honmaru/backdrop.bin`. Are the models whole, is the select quick, does it crash?
 2. **Models still wrong?** MODELS in the display options says which part: MESHES, STAGE ONLY, FIGHTERS ONLY, STRIPS (the old way).
    - Only the stage: the clipping. At frame 1100, 121 of its triangles cross the camera's plane and 540 are behind it, none of the fighters'. The GS's

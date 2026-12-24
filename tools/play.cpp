@@ -240,7 +240,8 @@ int main(int argc, char** argv) {
         if (beside)
             other = std::thread([&] { head.queue[1].play(); });
         setup.before(game.ram(), f);
-        head.sums.dump = f == dump;
+        if (dump >= 0)
+            head.sums.dump = f == dump;
         if (f == measure)
             CALLGRIND_START_INSTRUMENTATION;
         if (measure >= 0 && f >= measure)
