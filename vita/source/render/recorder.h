@@ -61,6 +61,12 @@ struct Draw {
     u8 away = 0; // of a mesh: the side VU1 leaves out, as the GS would never get it: 0 none, 1 OpenGL's back, 2 its front
     bool skin = false, mirror = false; // a fighter's
     bool joint = false; // of two bones a corner, each with a place of its own (gs::MeshPair): `hold` is in Frame::joints
+    bool flat = false;  // of those: a silhouette
+    // Of a part that is lit or mirrors (gs::MeshShade): `hold` is in Frame::lamps.
+    u8 env = 0;    // the texture's place: 0 its own, 1 a mirror's, 2 by the normal as it is seen, 3 round a sphere
+    u8 thrown = 0; // gs::MeshShade::thrown
+    bool lamp = false; // lit
+    bool shaded() const { return env || thrown || lamp; }
     u8 shine = 0; // gs::MeshPart::shine
     u16 hold = 0; // in Frame::skins
     float power[2] = {}; // of the shine, and its strength
@@ -105,6 +111,10 @@ struct NewTexture {
     bool smooth; // of the 2D layers
 };
 
+// What lights a model and what it mirrors: gs::ModelAt's, the colours in the colours' scale.
+struct Lamps {
+    float world[4][4], view[4][4], lamps[3][4], lights[4][4];
+};
 // The bones of a thing of two a corner: seven rows each, as the game has them, and its light in the colours' scale.
 struct Joint {
     float row[gs::MeshJoints::kBones * gs::MeshJoints::kRows][4];
@@ -124,6 +134,7 @@ struct Frame {
     std::vector<Place> places;
     std::vector<Skin> skins;
     std::vector<Joint> joints;
+    std::vector<Lamps> lamps;
     std::vector<TargetSize> targets; // by their slots; they stay from frame to frame
     std::vector<NewTexture> made;
     std::vector<u16> dropped; // before `made`
@@ -154,6 +165,8 @@ public:
     void paint(const gs::DrawState& state, std::span<const gs::Prim> prims) override;
     bool strip(const gs::DrawState& state, const Strip& s) override;
     bool takes(const std::shared_ptr<const gs::Mesh>& mesh) override;
+    bool shades(const gs::MeshShade& shade) override;
+    bool silhouettes() override { return true; }
     void mesh(const gs::DrawState& state, const gs::Mesh& mesh, const gs::MeshPart& part, const gs::MeshPlace& place) override;
     Meshes meshes; // the room there is for them; none: they come as strips
     size_t texture_bytes() const { return bytes_; }
@@ -208,7 +221,9 @@ private:
     int full_ = 0; // frames until the meshes' memory is begun again: the chip may still draw from it
     float over_[4][4] = {}; // where the last mesh was put, and how many see-through layers have left their depth there
     u32 layers_ = 0, over_id_ = 0;
-    u32 joint_id_ = ~0u; // the last of `joints`: whose
+    u64 over_key_ = 0; // of over_
+    std::unordered_map<u64, u32> surfaces_; // how often a see-through layer has left its depth on one, in this frame
+    u32 joint_id_ = ~0u, lamps_id_ = ~0u; // the last of `joints` and of `lamps`: whose
     const gs::MeshSkin* skin_ = nullptr; // the last of `skins`
     u64 skin_mesh_ = 0;
     Frame* to_ = nullptr;

@@ -29,7 +29,9 @@ namespace {
 // The programs are written once, in Cg's words, which OpenGL's language is given by names.
 #ifdef __vita__
 constexpr const char* kWords = "#define flat_tex(s, p) tex2D(s, p)\n#define over_q(s, p) tex2Dproj(s, p)\n";
+constexpr const char* kSteps = "";
 #else
+constexpr const char* kSteps = "#extension GL_OES_standard_derivatives : enable\n";
 constexpr const char* kWords = R"(#define float2 vec2
 #define float3 vec3
 #define float4 vec4
@@ -37,6 +39,9 @@ constexpr const char* kWords = R"(#define float2 vec2
 #define half3 vec3
 #define half float
 #define lerp mix
+#define atan2(y, x) atan(y, x)
+#define ddx(v) dFdx(v)
+#define ddy(v) dFdy(v)
 #define flat_tex(s, p) texture2D(s, p)
 #define over_q(s, p) texture2DProj(s, p)
 )";
@@ -59,7 +64,7 @@ std::string program_text(bool fragment, std::initializer_list<Name> in, std::ini
     t += fragment ? "  out half4 o_colour : COLOR)\n" : "  out float4 o_place : POSITION)\n";
     return t + "{\n" + body + "}\n";
 #else
-    std::string t = fragment ? "precision highp float;\n" : "";
+    std::string t = fragment ? std::string(body.find("ddx(") != std::string::npos ? kSteps : "") + "precision highp float;\n" : "";
     t += kWords;
     for (const Name& n : in)
         t += std::string(fragment ? "varying " : "attribute ") + n.type + " " + n.name + ";\n";
@@ -84,13 +89,13 @@ unsigned gl_factor(Draw::Factor f) {
     }
 }
 u32 program_key(const Draw& d) {
-    return u32(d.kind) | u32(d.tfx) << 2 | u32(d.own_alpha) << 4 | u32(d.fog) << 5 | u32(d.test) << 6 | u32(d.half) << 9 | u32(d.fixed_alpha) << 10 | u32(d.lift) << 11 | u32(d.blend) << 12 | u32(d.gs_alpha) << 13 | u32(d.mesh) << 14 | u32(d.mesh && d.backdrop) << 15 | u32(d.skin) << 16 | u32(d.skin && d.mirror) << 17 | u32(d.skin ? d.shine : 0) << 18 | u32(d.joint) << 20;
+    return u32(d.kind) | u32(d.tfx) << 2 | u32(d.own_alpha) << 4 | u32(d.fog) << 5 | u32(d.test) << 6 | u32(d.half) << 9 | u32(d.fixed_alpha) << 10 | u32(d.lift) << 11 | u32(d.blend) << 12 | u32(d.gs_alpha) << 13 | u32(d.mesh) << 14 | u32(d.mesh && d.backdrop) << 15 | u32(d.skin) << 16 | u32(d.skin && d.mirror) << 17 | u32(d.skin ? d.shine : 0) << 18 | u32(d.joint) << 20 | u32(d.env) << 21 | u32(d.thrown) << 23 | u32(d.lamp) << 25 | u32(d.flat) << 26;
 }
 Draw drawn_by(u32 key) { // a draw that has it
     Draw d;
     const auto bits = [&](u32 at, u32 n) { return u8(key >> at & ((1u << n) - 1)); };
     d.kind = Draw::Kind(bits(0, 2)), d.tfx = bits(2, 2), d.own_alpha = bits(4, 1), d.fog = bits(5, 1), d.test = bits(6, 3), d.half = bits(9, 1), d.fixed_alpha = bits(10, 1), d.lift = bits(11, 1);
-    d.blend = bits(12, 1), d.gs_alpha = bits(13, 1), d.mesh = bits(14, 1), d.backdrop = bits(15, 1), d.skin = bits(16, 1), d.mirror = bits(17, 1), d.shine = bits(18, 2), d.joint = bits(20, 1);
+    d.blend = bits(12, 1), d.gs_alpha = bits(13, 1), d.mesh = bits(14, 1), d.backdrop = bits(15, 1), d.skin = bits(16, 1), d.mirror = bits(17, 1), d.shine = bits(18, 2), d.joint = bits(20, 1), d.env = bits(21, 2), d.thrown = bits(23, 2), d.lamp = bits(25, 1), d.flat = bits(26, 1);
     return d;
 }
 constexpr u32 kProgramList = 0x32475250; // "PRG2": another when a key's bits mean something else
@@ -175,7 +180,7 @@ const Screen::Program& Screen::program(const Draw& d) {
     if (!first)
         return p;
     const bool tex = d.kind != Draw::kPlain, sheet = d.kind == Draw::kSheet;
-    const std::string_view texel = d.mesh ? "  half4 t = flat_tex(picture, uv);\n" : "  half4 t = over_q(picture, uv);\n";
+    const std::string_view texel = d.env == 3 ? "  float2 seen = float2(abs(ddx(uv.x)) + abs(ddy(uv.x)) > 1.01 * (abs(ddx(uv.z)) + abs(ddy(uv.z))) + 0.000001 ? uv.z : uv.x, uv.y);\n  half4 t = flat_tex(picture, seen);\n" : d.mesh ? "  half4 t = flat_tex(picture, uv);\n" : "  half4 t = over_q(picture, uv);\n";
     // A fighter's place and normal by its bones, then its three lights (docs/specs/character_render.md §3 and 4 of honmaru).
     std::string held;
     if (d.skin) {
@@ -207,15 +212,46 @@ const Screen::Program& Screen::program(const Draw& d) {
                 "  colour = float4(clamp(c, float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0)), ambient.w) * tint;\n"
                 "  float4 p = row0 * g.x + row1 * g.y + row2 * g.z + row3 * g.w;\n  o_place = p;\n";
     }
-    std::string v = d.joint ? tied : d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = (0.5 * lit.w - 1.0) * p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") +
+    if (d.flat) // a silhouette: seen from the light, all of it at one depth
+        tied = tied.substr(0, tied.find("  l = max")) + "  colour = float4(0.50196, 0.50196, 0.50196, 0.50196) * tint;\n  float4 p = row0 * g.x + row1 * g.y + row3;\n  p.z = 0.0;\n  o_place = p;\n";
+    // What is lit or mirrors, as gs/mesh.cpp's shade() has it.
+    std::string shone, where = "stq.xy";
+    if (d.shaded()) {
+        shone = "  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n";
+        shone += d.backdrop ? "  p.z = (0.5 * lit.w - 1.0) * p.w;\n" : d.thrown ? "" : "  p.z += stq.z * lit.w * p.w;\n";
+        shone += "  o_place = p;\n";
+        if (d.env || d.lamp)
+            shone += "  float3 n = float3(oct.x, oct.y, 1.0 - abs(oct.x) - abs(oct.y));\n  float under = max(-n.z, 0.0);\n"
+                     "  n.x += n.x >= 0.0 ? -under : under;\n  n.y += n.y >= 0.0 ? -under : under;\n  n = normalize(n);\n";
+        if (d.env == 1 || d.env == 3) {
+            shone += "  float3 v = view[3].xyz - (world[0].xyz * at.x + world[1].xyz * at.y + world[2].xyz * at.z + world[3].xyz);\n";
+            shone += d.env == 1 ? "  v.y = v.y * 3.0;\n" : "";
+            shone += "  v = normalize(v);\n  float3 m = world[0].xyz * n.x + world[1].xyz * n.y + world[2].xyz * n.z;\n  float3 r = m * (2.0 * dot(v, m)) - v;\n";
+            if (d.env == 1)
+                where = "float2((1.0 + r.x) * 0.5, (1.0 + r.z) * 0.5)";
+            else // the turn, and the same a turn farther where it is under half: a triangle over the seam is right in one of them
+                shone += "  float turn = atan2(r.z, r.x) * 0.15915494 + 0.5;\n  float next = turn < 0.5 ? turn + 1.0 : turn;\n";
+        } else if (d.env == 2) {
+            shone += "  float3 r = view[0].xyz * n.x + view[1].xyz * n.y + view[2].xyz * n.z;\n", where = "float2((1.0 + r.x) * 0.5, (1.0 + r.y) * 0.5)";
+        }
+        if (d.thrown)
+            shone += std::string("  float4 r = view[0] * at.x + view[1] * at.y + view[2] * at.z + view[3];\n  colour = float4(0.50196, 0.50196, 0.50196, ") + (d.thrown == 1 ? "0.50196" : "0.0") + ") * tint;\n", where = "r.xy";
+        else if (d.lamp)
+            shone += "  float3 l = max(lamps[0].xyz * n.x + lamps[1].xyz * n.y + lamps[2].xyz * n.z, float3(0.0, 0.0, 0.0));\n"
+                     "  float3 c = lights[3].xyz + (lights[0].xyz * l.x + lights[1].xyz * l.y + lights[2].xyz * l.z) * rgba.xyz;\n"
+                     "  colour = float4(min(c, float3(1.0, 1.0, 1.0)), rgba.w * lit.z) * tint;\n";
+        else
+            shone += "  colour = float4(rgba.xyz, rgba.w * lit.z) * tint;\n";
+    }
+    std::string v = d.joint ? tied : d.shaded() ? shone : d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = (0.5 * lit.w - 1.0) * p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") +
                                  "  o_place = p;\n  colour = float4(rgba.xyz, rgba.w * lit.z) * tint;\n"
                            : "  o_place = float4(at.x * size.x - 1.0, at.y * size.y - 1.0, at.z * 2.0 - 1.0, 1.0);\n  colour = rgba * tint;\n";
     if (sheet)
         v += "  uv = st;\n  edge = limit;\n";
     else if (tex)
-        v += d.joint ? "  uv = st * map.xy + map.zw;\n" : d.mirror ? "  uv = (float2(1.0, 1.0) + n.xy + float2(ambient.w, towards.w)) * 0.5 * map.xy + map.zw;\n" : d.mesh ? "  uv = stq.xy * map.xy + map.zw;\n" : "  uv = stq;\n";
+        v += d.joint ? "  uv = st * map.xy + map.zw;\n" : d.mirror ? "  uv = (float2(1.0, 1.0) + n.xy + float2(ambient.w, towards.w)) * 0.5 * map.xy + map.zw;\n" : d.env == 3 ? "  uv = float3(turn * map.x + map.z, -(r.y * 0.5 + 0.5) * map.y + map.w, next * map.x + map.z);\n" : d.mesh ? "  uv = " + where + " * map.xy + map.zw;\n" : "  uv = stq;\n";
     if (d.fog)
-        v += d.mesh ? "  far = clamp(lit.x + lit.y * p.w, 0.0, 1.0);\n" : "  far = misc.x;\n";
+        v += d.thrown ? "  far = 0.0;\n" : d.mesh ? "  far = clamp(lit.x + lit.y * p.w, 0.0, 1.0);\n" : "  far = misc.x;\n";
     std::string f;
     if (tex) {
         f += sheet ? "  half4 t = flat_tex(picture, clamp(uv, edge.xy, edge.zw));\n" : std::string(texel);
@@ -267,8 +303,10 @@ const Screen::Program& Screen::program(const Draw& d) {
             in.push_back({"float3", "nrm", ""}), in.push_back({"float4", "bones", ""}), in.push_back({"float4", "weights", ""}), names[n++] = "nrm", names[n++] = "bones", names[n++] = "weights";
         if (tex || d.mesh)
             in.push_back({"float3", "stq", ""}), names[n++] = "stq";
+        if (d.shaded())
+            in.push_back({"float2", "oct", ""}), names[n++] = "oct";
         if (tex)
-            across.push_back({d.mesh ? "float2" : "float3", "uv", "TEXCOORD1"});
+            across.push_back({d.mesh && d.env != 3 ? "float2" : "float3", "uv", "TEXCOORD1"});
         if (d.fog && !d.mesh)
             in.push_back({"float4", "misc", ""}), names[n++] = "misc";
         if (d.fog)
@@ -302,6 +340,9 @@ const Screen::Program& Screen::program(const Draw& d) {
         if (d.joint)
             return program_text(false, i, a, {{"float4", "tint", ""}, {"float4", "row0", ""}, {"float4", "row1", ""}, {"float4", "row2", ""}, {"float4", "row3", ""}, {"float4", "lit", ""}, {"float4", "map", ""},
                                               {"float4", "joint[126]", ""}, {"float4", "hue[3]", ""}, {"float4", "ambient", ""}}, v);
+        if (d.shaded())
+            return program_text(false, i, a, {{"float4", "tint", ""}, {"float4", "row0", ""}, {"float4", "row1", ""}, {"float4", "row2", ""}, {"float4", "row3", ""}, {"float4", "lit", ""}, {"float4", "map", ""},
+                                              {"float4", "world[4]", ""}, {"float4", "view[4]", ""}, {"float4", "lamps[3]", ""}, {"float4", "lights[4]", ""}}, v);
         if (d.skin)
             return program_text(false, i, a, {{"float4", "tint", ""}, {"float4", "row0", ""}, {"float4", "row1", ""}, {"float4", "row2", ""}, {"float4", "row3", ""}, {"float4", "lit", ""}, {"float4", "map", ""},
                                               {"float4", "bone[60]", ""}, {"float4", "light[3]", ""}, {"float4", "hue[3]", ""}, {"float4", "ambient", ""}, {"float4", "towards", ""}, {"float2", "power", ""}}, v);
@@ -324,6 +365,8 @@ const Screen::Program& Screen::program(const Draw& d) {
         for (int k = 0; k < 4; k++)
             p.row[k] = glGetUniformLocation(p.id, kRows[k]);
         p.lit = glGetUniformLocation(p.id, "lit"), p.map = glGetUniformLocation(p.id, "map");
+        if (d.shaded())
+            p.world = glGetUniformLocation(p.id, "world"), p.view = glGetUniformLocation(p.id, "view"), p.light = glGetUniformLocation(p.id, "lamps"), p.hue = glGetUniformLocation(p.id, "lights");
         if (d.joint)
             p.bone = glGetUniformLocation(p.id, "joint"), p.hue = glGetUniformLocation(p.id, "hue"), p.ambient = glGetUniformLocation(p.id, "ambient");
         if (d.skin) {
@@ -702,7 +745,7 @@ void Screen::draw(const Frame& f) {
                 glUniform2f(on->size, 2.0f / float(t.w), 2.0f / float(t.h));
             layout = -1;
         }
-        const int want = d.joint ? 96 + d.part : d.mesh ? 64 + 2 * d.part + d.skin : d.kind == Draw::kSheet ? 2 : (d.kind != Draw::kPlain ? 1 : 0) | (d.fog ? 4 : 0);
+        const int want = d.joint ? 96 + d.part : d.shaded() ? 128 + d.part : d.mesh ? 64 + 2 * d.part + d.skin : d.kind == Draw::kSheet ? 2 : (d.kind != Draw::kPlain ? 1 : 0) | (d.fog ? 4 : 0);
         if (layout != want) {
             layout = want;
             glBindBuffer(GL_ARRAY_BUFFER, d.mesh ? mesh_[d.part] : corners_);
@@ -734,6 +777,8 @@ void Screen::draw(const Frame& f) {
             } else {
                 if (d.kind != Draw::kPlain || d.mesh)
                     glEnableVertexAttribArray(n), glVertexAttribPointer(n++, 3, GL_FLOAT, GL_FALSE, 32, at(16));
+                if (d.shaded())
+                    glEnableVertexAttribArray(n), glVertexAttribPointer(n++, 2, GL_SHORT, GL_TRUE, 32, at(28));
                 if (d.fog && !d.mesh)
                     glEnableVertexAttribArray(n), glVertexAttribPointer(n++, 4, GL_UNSIGNED_BYTE, GL_TRUE, 32, at(28));
             }
@@ -803,6 +848,17 @@ void Screen::draw(const Frame& f) {
                 for (int k = 0; k < 4; k++)
                     glUniform4fv(on->row[k], 1, p.row[k]);
                 glUniform4fv(on->lit, 1, p.lit);
+            }
+            if (d.shaded() && (!was || was->hold != d.hold)) {
+                const Lamps& s = f.lamps[d.hold];
+                if (on->world != -1)
+                    glUniform4fv(on->world, 4, s.world[0]);
+                if (on->view != -1)
+                    glUniform4fv(on->view, 4, s.view[0]);
+                if (on->light != -1)
+                    glUniform4fv(on->light, 3, s.lamps[0]);
+                if (on->hue != -1)
+                    glUniform4fv(on->hue, 4, s.lights[0]);
             }
             if (d.joint && (!was || was->hold != d.hold)) {
                 const Joint& s = f.joints[d.hold];

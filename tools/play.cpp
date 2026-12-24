@@ -112,6 +112,8 @@ private:
     void paint(const gs::DrawState&, std::span<const gs::Prim>) override {}
     bool strip(const gs::DrawState&, const Strip&) override { return meshes; }
     bool takes(const std::shared_ptr<const gs::Mesh>&) override { return meshes; }
+    bool shades(const gs::MeshShade& s) override { return meshes && (s.thrown || s.mirror || ((s.look <= 3 || s.look == 7) && (s.light == 0 || s.light == 2))); }
+    bool silhouettes() override { return meshes; }
 };
 
 // A film made up here, of so many pictures: to see that the game shows each of them, by its fields or by a clock of the film's own.

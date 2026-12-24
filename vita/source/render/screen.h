@@ -43,7 +43,7 @@ private:
     };
     struct Program {
         unsigned id = 0;
-        int size = -1, tint = -1, times = -1, more = -1, fog = -1, alphas = -1, picture = -1, row[4] = {-1, -1, -1, -1}, lit = -1, map = -1, bone = -1, light = -1, hue = -1, ambient = -1, towards = -1, power = -1;
+        int size = -1, tint = -1, times = -1, more = -1, fog = -1, alphas = -1, picture = -1, row[4] = {-1, -1, -1, -1}, lit = -1, map = -1, bone = -1, light = -1, hue = -1, ambient = -1, towards = -1, power = -1, world = -1, view = -1;
     };
     struct Texture {
         unsigned id = 0;

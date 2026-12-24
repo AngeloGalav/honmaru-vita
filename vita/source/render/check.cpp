@@ -152,7 +152,7 @@ u32 Screen::check(const Frame& f, const std::function<void(const char*, int, int
     for (int skin = 0; skin < 2; skin++) {
         std::vector<u32> these;
         for (u32 k = 0; k < f.draws.size(); k++)
-            if (const Draw& d = f.draws[k]; d.mesh && !d.joint && d.skin == bool(skin) && !d.copy && d.count >= 12 && d.count <= kMost && f.targets[d.target].w >= 640)
+            if (const Draw& d = f.draws[k]; d.mesh && !d.joint && !d.shaded() && d.skin == bool(skin) && !d.copy && d.count >= 12 && d.count <= kMost && f.targets[d.target].w >= 640)
                 these.push_back(k);
         // First what passes the eye's plane: that is where cutting matters.
         const auto passes = [&](u32 k) {

@@ -2,6 +2,15 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: the chip lights, mirrors and throws the parts too
+
+- Programs for what is lit (light 2), mirrors (looks 1, 2, 3 and 7), thrown shadows and silhouettes; normals in the corners' spare words, `Frame::lamps` for the rows. Still by the processor: the moving lit ones and parts cut near the eye.
+- **Verified (PC)**: the fight of stage 0, frames 800 to 820: 26.0 to 22.2 million ARM instructions; corners placed by the processor in frame 900: 5,847 to 492. `check`: 48 of 48 clean.
+- **Compare with `view --no-meshes` (the exact drawing), not with the build before**: stage 9's floor slots were dark in `06a7edcf...` and ought to shine; stage 0's runway had white dots. Pixels more than 24 off at frame 800, stage 9: 4,258 to 1,047.
+- **Verified (PC)**: a count of layers up to three left two of stage 9's at the very same depth; with a console's rounding put in, 2,516 pixels changed, 4 now that repeats of one surface are counted by themselves. Layers closer than a step (0.25) broke stage 4.
+- 44 programs more: the first start has to compile them. **Unknown**: whether the Vita's compiler takes them all, and what they cost the chip.
+- Built as `3a10379e...` in `build/ready`. **Not on the console**: it needs Angelo's yes.
+
 ## 2026-12-24: where the GS's time was, and the first of it gone to the chip
 
 - **Verified (console, `d721ecb4...`, started with Angelo's yes; it runs)**, a fight on stage 0: of the GS thread's 59 to 63 ms, some 40 are 180 parts **placed by the processor**, 15 to 19 the 950 whole meshes. The sound takes 12 of all that in between.

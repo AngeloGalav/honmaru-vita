@@ -69,7 +69,7 @@ void blend_of(const gs::DrawState& d, Draw& o) {
 } // namespace
 
 bool Draw::same(const Draw& o) const {
-    return mesh == o.mesh && (!mesh || (backdrop == o.backdrop && away == o.away && place == o.place && part == o.part && std::equal(map, map + 4, o.map) && skin == o.skin && (skin == o.skin && joint == o.joint && (!joint || hold == o.hold)) && (!skin || (mirror == o.mirror && shine == o.shine && hold == o.hold && power[0] == o.power[0] && power[1] == o.power[1])))) && kind == o.kind && texture == o.texture && source == o.source && target == o.target && tfx == o.tfx && own_alpha == o.own_alpha && fog == o.fog && test == o.test && half == o.half &&
+    return mesh == o.mesh && (!mesh || (backdrop == o.backdrop && away == o.away && place == o.place && part == o.part && std::equal(map, map + 4, o.map) && skin == o.skin && (skin == o.skin && joint == o.joint && (!(joint || shaded()) || hold == o.hold) && flat == o.flat && env == o.env && thrown == o.thrown && lamp == o.lamp) && (!skin || (mirror == o.mirror && shine == o.shine && hold == o.hold && power[0] == o.power[0] && power[1] == o.power[1])))) && kind == o.kind && texture == o.texture && source == o.source && target == o.target && tfx == o.tfx && own_alpha == o.own_alpha && fog == o.fog && test == o.test && half == o.half &&
            fixed_alpha == o.fixed_alpha && lift == o.lift && blend == o.blend && subtract == o.subtract && linear == o.linear && src == o.src && dst == o.dst && mask == o.mask &&
            depth == o.depth && depth_write == o.depth_write && wrap == o.wrap && !copy && !o.copy && std::equal(clip, clip + 4, o.clip) && times[0] == o.times[0] && times[1] == o.times[1] &&
            ref == o.ref && fix == o.fix && alphas[0] == o.alphas[0] && alphas[1] == o.alphas[1] && std::equal(fog_colour, fog_colour + 3, o.fog_colour);
@@ -79,7 +79,7 @@ void Recorder::begin(Frame& to) {
     to_ = &to;
     to.number = ++number_;
     to.used = to.order_used = 0, to.stats = {};
-    to.draws.clear(), to.places.clear(), to.skins.clear(), to.joints.clear(), joint_id_ = ~0u, to.made.clear(), to.dropped.clear();
+    to.draws.clear(), to.places.clear(), to.skins.clear(), to.joints.clear(), to.lamps.clear(), surfaces_.clear(), joint_id_ = lamps_id_ = ~0u, to.made.clear(), to.dropped.clear();
     const float x = float(std::lround(float(look.height) * look.shape)) / 640, y = float(look.height) / 448;
     if (x != scale_x_ || y != scale_y_) {
         scale_x_ = x, scale_y_ = y;
@@ -491,6 +491,18 @@ bool Recorder::takes(const std::shared_ptr<const gs::Mesh>& m) {
     }
     std::memcpy(meshes.corners + at, m->corners.data(), n * sizeof(gs::MeshCorner));
     last_put_ = m->id;
+    // The normals of what is lit or mirrors, in the corners' spare words: on an octahedron, by two numbers of 16 bits.
+    for (u32 k = 0; k < n && k < m->normals.size() && !wide; k++) {
+        const auto& v = m->normals[k];
+        const float all = std::max(std::abs(v[0]) + std::abs(v[1]) + std::abs(v[2]), 1e-9f);
+        float x = v[0] / all, y = v[1] / all;
+        if (v[2] < 0) {
+            const float a = (1 - std::abs(y)) * (x < 0 ? -1.0f : 1.0f), b = (1 - std::abs(x)) * (y < 0 ? -1.0f : 1.0f);
+            x = a, y = b;
+        }
+        const s16 to[2] = {s16(std::lround(x * 32767)), s16(std::lround(y * 32767))};
+        std::memcpy(&meshes.corners[at + k].spare, to, 4);
+    }
     u32 bones = 0;
     for (u32 k = 0; m->pairs && k + 1 < n; k += 2) {
         gs::MeshPair c;
@@ -504,6 +516,14 @@ bool Recorder::takes(const std::shared_ptr<const gs::Mesh>& m) {
     return true;
 }
 
+// What the programs can do: the game's stages have nearly nothing else.
+bool Recorder::shades(const gs::MeshShade& s) {
+    if (s.thrown)
+        return true;
+    const bool looks = s.mirror || s.look == 0 || s.look == 1 || s.look == 2 || s.look == 3 || s.look == 7;
+    return looks && (s.mirror || s.light == 0 || s.light == 2);
+}
+
 void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place) {
     if (!to_ || !d.fb || d.ztst == 0)
         return;
@@ -512,7 +532,9 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     const auto alpha = [&](u8 a) { return int(std::clamp(float(a) * place.alpha, 0.0f, 255.0f)); };
     const gs::MeshJoints* const joints = m.pairs ? place.joints : nullptr;
     const int a0 = joints ? int(std::clamp(joints->ambient[3] * 128, 0.0f, 255.0f)) : alpha(part.low), a1 = joints ? a0 : alpha(part.high);
-    const Ready* const known = noted(d, std::min(a0, a1), std::max(a0, a1));
+    const gs::MeshShade* const shade = part.shade >= 0 && place.lit ? &m.shades[size_t(part.shade)] : nullptr;
+    const int one = m.pairs == 2 ? 128 : shade && shade->thrown ? (shade->thrown == 1 ? 128 : 0) : -1; // the same for all of it
+    const Ready* const known = noted(d, one >= 0 ? one : std::min(a0, a1), one >= 0 ? one : std::max(a0, a1));
     if (!known)
         return;
     Ready r = *known;
@@ -525,9 +547,25 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     const float sx = scale_x_ * d.narrow * 2 / float(on.w), tx = (d.aside * scale_x_ + 0.5f) * 2 / float(on.w) - 1, sy = scale_y_ * 2 / float(on.h), ty = 1.0f / float(on.h) - 1;
     // The chip's own rounding is not the same for every program (a sixteenth of a step): one layer over another that has left its depth goes a
     // little nearer still. Without it they come and go on the console.
-    if (const u32 whose = joints ? place.id : 0; over_id_ != whose || std::memcmp(over_, place.clip, sizeof over_) != 0)
+    if (const u32 whose = joints ? place.id : 0; over_id_ != whose || std::memcmp(over_, place.clip, sizeof over_) != 0) {
         std::memcpy(over_, place.clip, sizeof over_), over_id_ = whose, layers_ = 0;
-    const float step = d.abe ? 1.0f + 0.25f * float(std::min(layers_, 3u)) : -1.0f;
+        u32 words[16];
+        std::memcpy(words, place.clip, sizeof words);
+        over_key_ = whose;
+        for (const u32 w : words)
+            over_key_ = (over_key_ ^ w) * 0x9E3779B97F4A7C15ull, over_key_ ^= over_key_ >> 29;
+    }
+    // Three are not enough for a model of twenty (stage 9's floor): what comes again on the very same surface goes higher by itself.
+    u32 again = 0;
+    if (d.abe && o.depth_write && part.count) {
+        u32 words[3];
+        std::memcpy(words, &m.corners[m.order[part.first]].x, sizeof words);
+        u64 key = over_key_ + part.count;
+        for (const u32 w : words)
+            key = (key ^ w) * 0x9E3779B97F4A7C15ull, key ^= key >> 29;
+        again = surfaces_[key]++;
+    }
+    const float step = d.abe ? 1.0f + 0.25f * float(std::min(layers_, 3u) + std::min(again, 3u)) : -1.0f;
     layers_ += d.abe && o.depth_write;
     const float deep = d.zmax == 0xFFFF ? 65536.0f : d.zmax == 0xFFFFFF ? 16777216.0f : 4294967296.0f;
     Place p;
@@ -576,7 +614,22 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
             }
             to.ambient[3] = std::clamp(joints->ambient[3] * 128, 0.0f, 255.0f) / 255;
         }
-        o.joint = true, o.hold = u16(f.joints.size() - 1);
+        o.joint = true, o.hold = u16(f.joints.size() - 1), o.flat = m.pairs == 2;
+    }
+    if (shade) {
+        if (lamps_id_ != place.id || f.lamps.empty()) {
+            lamps_id_ = place.id;
+            Lamps& to = f.lamps.emplace_back();
+            const gs::ModelAt& at = *place.lit;
+            std::memcpy(to.world, at.world, sizeof to.world), std::memcpy(to.view, at.view, sizeof to.view), std::memcpy(to.lamps, at.lamps, sizeof to.lamps), std::memcpy(to.lights, at.lights, sizeof to.lights);
+            for (float& k : to.lights[3]) // what there is without the lamps
+                k /= 255;
+        }
+        o.hold = u16(f.lamps.size() - 1), o.thrown = shade->thrown;
+        if (!shade->thrown) {
+            o.env = shade->mirror || shade->look == 1 ? 1 : shade->look == 2 || shade->look == 3 ? 2 : shade->look == 7 ? 3 : 0;
+            o.lamp = !shade->mirror && shade->light == 2;
+        }
     }
     const auto& t = r.map;
     o.map[0] = t.su, o.map[1] = t.sv, o.map[2] = (part.scrolls ? place.scroll[0] * t.su : 0) - t.ou, o.map[3] = (part.scrolls ? place.scroll[1] * t.sv : 0) - t.ov;
