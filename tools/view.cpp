@@ -75,7 +75,7 @@ int main(int argc, char** argv) {
     bool meshes = true, times = false;
     std::string programs;
     std::string from, pad, saves = "/tmp/view-saves", out = "build/view", shots;
-    int frames = 600, mode = 2, check = -1, cost = -1, loose = 0, heap = 0;
+    int frames = 600, mode = 2, check = -1, cost = -1, loose = 0, heap = 0, draws = 1, unseen = 0;
     Setup setup;
     Recorder::Look look;
     bool software = false;
@@ -102,6 +102,7 @@ int main(int argc, char** argv) {
             if (!film || !read_backdrop(*film))
                 return std::fprintf(stderr, "no backdrop\n"), 1;
         }
+        else if (a == "--draw") draws = std::max(1, std::atoi(next())); // one frame of so many, as the 30 fps lock does
         else if (a == "--no-meshes") meshes = false;
         else if (a == "--software") software = true;
         else if (a == "--half") look.half_textures = true;
@@ -143,8 +144,11 @@ int main(int argc, char** argv) {
         game.time_picture = times && f % 50 == 0;
         eyes.recorder.begin(frame);
         setup.before(game.ram(), f);
-        const Game::Shown shown = game.frame(scripted(pad, f), setup.second(f));
-        eyes.recorder.end(shown.fade, shown.fade_amount, shown.again);
+        const Game::Shown shown = game.frame(scripted(pad, f), setup.second(f), f % draws == 0);
+        if (shown.unseen)
+            unseen++;
+        else
+            eyes.recorder.end(shown.fade, shown.fade_amount, shown.again);
         if (const u32 one_by_one = frame.stats.prims - frame.stats.meshes - frame.stats.strips; loose && int(one_by_one) >= loose)
             std::printf("%d: %u triangles one by one, %u of meshes, part %u begun\n", f, one_by_one, frame.stats.meshes, eyes.recorder.meshes.begun);
         if (heap && f % heap == 0) {
@@ -155,7 +159,9 @@ int main(int argc, char** argv) {
             screen.cost(frame);
         if (f == check)
             screen.check(frame, [](const char*, int, int, const u32*) {});
-        if (shown.painted)
+        if (shown.unseen) // the picture before stays
+            ;
+        else if (shown.painted)
             screen.draw(frame);
         else
             screen.draw_pixels(shown.pixels, Game::kWidth, Game::kHeight, 4.0f / 3, false);
@@ -187,4 +193,6 @@ int main(int argc, char** argv) {
         std::printf("%d: prims %u (%u of meshes, %u by the strip; %u corners in part %u) corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u; program changes %u, scissors %u\n", f, frame.stats.prims, frame.stats.meshes, frame.stats.strips, eyes.recorder.meshes.used, eyes.recorder.meshes.begun, screen.stats.corners, screen.stats.draws, screen.stats.tests,
                     screen.stats.scenes, screen.stats.programs, eyes.recorder.texture_bytes() / 1024, frame.stats.texels, frame.stats.lost, screen.stats.turns, screen.stats.clips);
     }
+    if (draws > 1)
+        std::printf("%d of %d frames not drawn\n", unseen, frames);
 }

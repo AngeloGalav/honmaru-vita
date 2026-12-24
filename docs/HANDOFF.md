@@ -2,6 +2,16 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: core `3a58837` is in, and a 30 fps lock in the display options; not yet on the console
+
+The core agent asked for the merge (its suite has passed, by its word), and the user allowed it. It has the sprites, the flocks and the fighters' drawing on the helper, and `Game::frame(pad, second, false)`.
+
+- **The lock**: DISPLAY, FRAME RATE, 60 FPS or 30 FPS, off by default (`lock` in `settings.txt`). With it every other frame of a fight and its entrances is not drawn; when the game is more than a field late, two of three are not, never more (`vita/source/pace.h`). It catches up on three fields at most. Where the core draws anyway (menus, films, the VS screen, story scenes) all is as without it.
+  A picture's display list is in the game's RAM for one field more, so after an undrawn field the GS's thread must be done before the next step. The fighters' files are read only after a drawn frame, as `Game::ram()` would wait for the cloth.
+- **Verified on a PC**: `pace_test` (made-up times: full speed with 24 and 13 ms, and what 30 and 20 ms give); `view`, six fights, 62 pictures each: the same with core `8a71fcf` and `3a58837`, with the helper and without, and with one frame of two or of three drawn (`--draw 2`, `--draw 3`). The page's nine lines fit.
+- **In Vita3K**: a fight with the lock off and on, 60 steps a second both, 30 of them drawn with it. Its times say nothing about the console. **Unknown**: whether 56 and 28 keep full speed on the console.
+- Builds: `build/fifth/ready` = `02297b37` (normal, with the left line's fix), `build/sixth/ready` = `bf895083` (for timing: each kind of the helper's work, `lock.txt` on the card for the lock; `build/sixth/run.sh` plays 56/28 in story and 57/64 on the beach, lock off and on). **Neither has been on the console.**
+
 ## 2026-12-24: the line on the left at 368 lines; a build made with a fight's profile; a 30 fps lock asked for
 
 - **The line** (the user, at 368 lines, 649 columns): the picture's left edge lay on the middle of the first column, and the rounding of 2 / 649 puts it 0.0000025 of a pixel to the right of it: the column is not drawn. At 960 and 791 columns it falls to the left (**worked out**, not seen: a PC doesn't show the line). `4f97c1a` moves everything a sixteenth of a pixel to the left and up at 448 and 368 lines; at 544 the pictures on a PC are the same as before. **Not yet on the console.**

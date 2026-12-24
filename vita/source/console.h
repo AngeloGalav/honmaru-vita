@@ -30,6 +30,7 @@ struct Settings {
     int textures = 0; // full, half
     int filter = 0;   // smooth, the console's, sharp
     int models = 0;   // Recorder::Look::models
+    int lock = 0;     // 60 fps, 30
     int endless = 0;
     void load(const std::string& path);
     bool save(const std::string& path) const;

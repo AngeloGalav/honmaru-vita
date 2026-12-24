@@ -38,6 +38,8 @@ else()
   add_executable(texels_test tools/texels_test.cpp vita/source/render/texels.cpp)
   target_include_directories(texels_test PRIVATE vita/source)
   target_link_libraries(texels_test PRIVATE t4r_base)
+  add_executable(pace_test tools/pace_test.cpp)
+  target_include_directories(pace_test PRIVATE vita/source)
   add_executable(play tools/play.cpp)
   target_link_libraries(play PRIVATE pack t4r_common t4r_game)
   # The console's own drawing, seen on a PC.

@@ -20,6 +20,7 @@
 #include "pack/backdrop.h"
 #include "pack/pack.h"
 #include "pack/waves.h"
+#include "pace.h"
 #include "pad.h"
 #include "tools/script.h"
 
@@ -41,7 +42,7 @@ struct Kept {
     int most;
 };
 constexpr Kept kKept[] = {{"shape", &Settings::shape, 1}, {"bars", &Settings::bars, 1}, {"films", &Settings::films, 2}, {"stories", &Settings::stories, 1}, {"height", &Settings::height, 2},
-                          {"textures", &Settings::textures, 1}, {"filter", &Settings::filter, 2}, {"models", &Settings::models, 3}, {"endless_select", &Settings::endless, 1}};
+                          {"textures", &Settings::textures, 1}, {"filter", &Settings::filter, 2}, {"models", &Settings::models, 3}, {"endless_select", &Settings::endless, 1}, {"lock", &Settings::lock, 1}};
 
 u32 now_us() { return sceKernelGetProcessTimeLow(); }
 } // namespace
@@ -85,11 +86,12 @@ std::vector<Setting> Console::display() {
             {"RESOLUTION", "How finely the picture is drawn. Fewer lines are\nless work for the graphics chip.", {"544 LINES", "448 LINES", "368 LINES"}, settings_.height},
             {"TEXTURES", "Half takes a quarter of the memory and is\nquicker to draw.", {"FULL", "HALF"}, settings_.textures},
             {"TEXTURE FILTER", "Smooth filters everything, Console what the game\nfiltered, Sharp nothing.", {"SMOOTH", "CONSOLE", "SHARP"}, settings_.filter},
-            {"MODELS", "For testing. Meshes is the quick way, Strips the old\none; or only the stage or the fighters as meshes.", {"MESHES", "STAGE ONLY", "FIGHTERS ONLY", "STRIPS"}, settings_.models}};
+            {"MODELS", "For testing. Meshes is the quick way, Strips the old\none; or only the stage or the fighters as meshes.", {"MESHES", "STAGE ONLY", "FIGHTERS ONLY", "STRIPS"}, settings_.models},
+            {"FRAME RATE", "30 draws only every other frame of a fight, so that it\nkeeps its speed where 60 are too many.", {"60 FPS", "30 FPS"}, settings_.lock}};
 }
 
 void Console::set_display(size_t line, int value) {
-    int Settings::* const lines[] = {&Settings::shape, &Settings::bars, &Settings::films, &Settings::stories, &Settings::height, &Settings::textures, &Settings::filter, &Settings::models};
+    int Settings::* const lines[] = {&Settings::shape, &Settings::bars, &Settings::films, &Settings::stories, &Settings::height, &Settings::textures, &Settings::filter, &Settings::models, &Settings::lock};
     if (line >= std::size(lines))
         return;
     settings_.*lines[line] = value;
@@ -339,9 +341,8 @@ void Console::draw_pictures() {
 }
 
 void Console::run() {
-    // The console's 59.94 fields a second. A late field starts the next one at once, without catching up on more than a few.
-    constexpr u64 kField = 1001000000ull / 60; // in ns
-    u64 next = u64(sceKernelGetProcessTimeWide()) * 1000 + kField;
+    const auto now_ns = [] { return u64(sceKernelGetProcessTimeWide()) * 1000; };
+    Pace pace(now_ns());
     int turn = 0; // of jobs_
     std::string script; // for the tests: buttons by the field (tools/script.h) from pad.txt, on top of the pad's
     if (Bytes text; read_file(kData + "/pad.txt", text))
@@ -351,7 +352,7 @@ void Console::run() {
     Counters counters("the game");
     honmaru::Fighters fighters(game_->ram());
     bool fight = false;
-    u32 fields = 0, told = 0, game_us = 0, game_most = 0, waited_us = 0, since = now_us(), sound_told = sound_.spent;
+    u32 fields = 0, told = 0, unseen = 0, game_us = 0, game_most = 0, waited_us = 0, since = now_us(), sound_told = sound_.spent;
     for (;;) {
         if (fields % 64 == 0)
             sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DEFAULT);
@@ -359,21 +360,30 @@ void Console::run() {
             film_up_ = film, apply_look();
         const u32 t0 = now_us();
         slots_.wait();
+        // What a job draws is in the game's RAM for the field after it, no longer: with a field between that was not drawn, it must be done.
+        if (pace.skipped())
+            slots_.wait(), slots_.raise();
+        const bool seen = pace.draws(settings_.lock == 1, now_ns());
         const u32 t1 = now_us();
         counters.begin();
         Job& job = jobs_[turn];
         job.look = look_;
         setup_.before(game_->ram(), int(fields));
-        job.shown = game_->frame(pad_word() | (script.empty() ? 0 : honmaru::scripted(script, int(fields))));
-        job.drawn.swap(now_);
+        job.shown = game_->frame(pad_word() | (script.empty() ? 0 : honmaru::scripted(script, int(fields))), {}, seen);
+        if (!job.shown.unseen)
+            job.drawn.swap(now_);
         game_->sound().end_field();
         counters.end();
         const u32 t2 = now_us();
-        turn ^= 1;
-        work_.raise();
+        if (job.shown.unseen)
+            slots_.raise(), ++unseen; // the picture before stays
+        else
+            turn ^= 1, work_.raise();
         game_us += t2 - t1, waited_us += t1 - t0, game_most = std::max(game_most, t2 - t1);
         ++fields, ++told;
-        if (const honmaru::Fighters now(game_->ram()); (game_->mode() == 4) != fight || !(now == fighters)) {
+        // (Not after a field that was not drawn: ram() would wait for the cloth, which has until the next.)
+        if (job.shown.unseen) {
+        } else if (const honmaru::Fighters now(game_->ram()); (game_->mode() == 4) != fight || !(now == fighters)) {
             fight = game_->mode() == 4, fighters = now;
             if (fight)
                 say("fight: the files of the fighters %d and %d, stage %u", now.files[0], now.files[1], unsigned(rd32(game_->ram(), 0x36C578)));
@@ -384,13 +394,12 @@ void Console::run() {
                 unsigned(told * 1000000ull / all), unsigned(told * 10000000ull / all % 10), game_us / told, game_most, writing_us_.exchange(0) / told, writing_most_.exchange(0), picture_us_.exchange(0) / n, picture_most_.exchange(0), chip_us_.exchange(0) / n, waited_us / told, draws_.load(), scenes_.load(), used_.load(), prims_.load(), meshes_.load(), strips_.load(),
                 texture_kb_.load(), lost_.load(), u32(sound_.spent - sound_told) / told, sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024);
             const Game::Spent s = game_->spent();
-            say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u)", s.step / told, s.draw / told, s.lists / told, s.geometry / told);
-            told = game_us = game_most = waited_us = 0, since = now_us(), sound_told = sound_.spent;
+            say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u); %u fields not drawn", s.step / told, s.draw / told, s.lists / told, s.geometry / told, unseen);
+            told = unseen = game_us = game_most = waited_us = 0, since = now_us(), sound_told = sound_.spent;
         }
-        const u64 now = u64(sceKernelGetProcessTimeWide()) * 1000;
-        if (now < next)
+        const u64 now = now_ns();
+        if (const u64 next = pace.over(!job.shown.unseen, now); now < next)
             sceKernelDelayThread(SceUInt((next - now) / 1000));
-        next = std::max(now, next) + kField;
     }
 }
 
