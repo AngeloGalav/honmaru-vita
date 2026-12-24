@@ -27,7 +27,7 @@ What Angelo reported of 5fe901e, and where each stands:
 | --- | --- |
 | "the bug is clearly a verex explosion/offset" (models) | A likely fix is in the waiting build: vitaGL with `SAFE_DRAW=1`, bones' numbers as 0 to 1. **Unproven.** The data given to the chip is right (compared, ARM and PC) |
 | "background music stopped playing" | Fix in the waiting build: the reader's priority 170 -> 80. **Unproven** |
-| "culling is still there" | The drawing has none (`GL_CULL_FACE` off). The game's own tests of what is in view are there, as on Linux. Missing pieces are perhaps the models' bug: **inferred** |
+| "culling is still there" | Two kinds are there, both the original's (read in the source): the game leaves out a stage object whose sphere is out of view (`stage_object_update`), and the chip leaves out triangles turned away, but for two-sided ones (`Draw::away`, `leave_out` in `screen.cpp`). None of our own is added. Missing pieces are perhaps the models' bug: **inferred** |
 | Fights at 6 to 10 pictures a second | **Open**, see below |
 | Films stutter, with their sound | Changed after the waiting build (HANDOFF.md, 20:45). **Unproven** |
 | See-through select screen, line at the right, long wait before a fight | Fixed, confirmed by Angelo |
