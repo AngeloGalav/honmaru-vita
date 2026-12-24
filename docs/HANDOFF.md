@@ -2,6 +2,27 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: the fourth core works, and is worth no more than core 1
+
+Build `1f8a42b5` (core `17c0930`), with the user's CapUnlocker plugin; the helper at priority 92 on either core. Averages in ms, **verified**, one run of each fight (`build/console/run-fourth-heavy`, `run-fourth-light`):
+
+| | heavy: none | fourth core | core 1 | light: none | fourth core | core 1 |
+| --- | --- | --- | --- | --- | --- | --- |
+| whole field | 30.31 | 26.71 | 26.60 | 23.62 | 22.51 | 22.39 |
+| `Game::step` | 19.93 | 17.84 | 17.32 | 13.87 | 13.68 | 13.67 |
+| `draw_frame` | 8.07 | 6.57 | 6.37 | 6.27 | 5.15 | 4.57 |
+| helper, a job | | 3.19 | 2.41 | | 2.61 | 2.18 |
+| from asked to begun | | 0.32 | 0.04 | | 0.32 | 0.05 |
+| the game waits, a field | | 1.22 | 0.35 | | 0.74 | 0.19 |
+| picture thread, giving | 13.91 | 13.40 | 15.87 | 16.43 | 16.41 | 18.52 |
+
+- On the fourth core a job begins later (up to 3.8 ms) and takes longer; why is **unknown** (the system's own threads are there: a guess). In return the picture thread is left alone. In the whole field the two are the same.
+- **So**: the helper goes to core 1, above the picture thread, which needs no plugin. The fourth core is for a second helper, if the core has more work to give; without the plugin the change of core is refused and can be seen.
+- Not merged; the submodule waits for the core's agent.
+
+**The textures' build `e94611be`, played by the user** (`build/console/run-e94611be`): a fight's first picture 135 textures in 41 ms and 266 in 47 (112 in 97 ms before, `6894d119`); no other picture over 60 ms in two fights.
+**The two intros**: the game's routines go from 13 to 28 ms a frame between them, the drawing from 10 to 13: `docs/CORE-REQUESTS.md`, 3.
+
 ## 2026-12-24: the core's helper thread, timed on the console: above the picture thread
 
 Build `3276b8c6` (core `17c0930`, helper on core 1). Averages in ms; logs `build/console/run-helper-heavy` and `run-helper-light`. **Verified**, one run of each fight:

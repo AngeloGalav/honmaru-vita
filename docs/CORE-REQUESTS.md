@@ -29,3 +29,11 @@ A number to test against: the run above stays under some 80 MB however long it i
   ids). Some at a time would be best, while the VS screen is up. A painter that doesn't want it does nothing.
 - **Besides**: the game's thread stands still for up to 224 ms in a fight's first frame, where the meshes and materials are made at once. The same call's place would be one for that work too.
 - The renderer has a way around the worst of it (HANDOFF.md, "a new view's textures without the pause"), so this is not urgent.
+
+## 3. `Game::step` doubles between the two fighters' entrances
+
+- **Measured** (console, build `e94611be`, core `64530df`, a story fight, a line a second): the game's routines 13.0 to 13.5 ms a frame in the first entrance, 27.7 to 28.0 in the second, 31 to 34 in the fight. The drawing: 10 to 10.5, then 13 to 14. A second fight: 16, then 25 to 27.
+  The fighters are not in the log.
+- **With `17c0930`** (Kazuya against Yoshimitsu, `run-helper-light`): 9.1 to 10.6 ms in the first seconds of the fight's pictures, 13 to 14 after. Another fight, maybe other fighters: not to be compared with the one above.
+- Counted on the PC (core `64530df`, the same two fighters), the ARM instructions of a frame do **not** double: 7.3 to 7.8 M in Kazuya's entrance, 6.5 to 7.1 in Yoshimitsu's, 8.6 to 8.8 in the fight. So either other fighters cost far more, or it is time not spent on instructions (the memory: a guess).
+- **Asked for**: what the second entrance does that the first doesn't, if it is known.
