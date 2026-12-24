@@ -39,6 +39,10 @@ public:
     gs::Painter* painter() override { return software ? nullptr : &recorder; }
     Workers& workers() override { return alone_; }
     Reader* reader() override { return honmaru::LateReader::asked(); }
+    Reader* helper() override { // HELPER=1 in the environment: as on the console
+        static OneThread* const one = std::getenv("HELPER") ? new OneThread : nullptr;
+        return one;
+    }
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override { return {}; }
     void film_sound(const s16*, size_t, int) override {}

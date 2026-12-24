@@ -2,6 +2,15 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: core `17c0930` is in, with the helper thread
+
+- Angelo's yes for `17c0930`, and for nothing newer (`c4d2e9f`'s VS screen preparation waits for its suite). `integrate/qwen` and `main` were moved forward to it; the submodule is there.
+- `Helper` in `vita/source/console.h`: core 1, priority 92, before the picture thread's 96, as measured below. `HELPER=1` gives `tools/play` and `tools/view` one too.
+- The log names the fighters' files and the stage when a fight begins (`honmaru::Fighters`, `tools/script.h`), for `docs/CORE-REQUESTS.md`, 3.
+- **Verified on the PC**: ten stages, five pictures each, the same with the helper and without. **In Vita3K**: a fight runs, the files 9 and 65 are named as asked for. **Not verified**: this build on the console (its timing copy ran there).
+- Built as `8ad94ece` in `build/merged`. On the console: `e94611be`.
+- Next: the times of the two entrances with this build, and the files, to the core's agent.
+
 ## 2026-12-24: the VS screen's textures on the console: they work, half of them come too late
 
 Build `aaaeccb7` (core `c4d2e9f`, helper on core 1), the light fight, one run each (`build/console/run-prep-on`, `run-prep-off`; off: the renderer passes `prepare` over, the core still makes its meshes). **Verified**:

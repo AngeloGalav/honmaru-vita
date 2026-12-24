@@ -141,6 +141,8 @@ bool Console::open(std::string& err) {
     say("data: open");
     if (!reader_.open())
         say("loads: no thread for them");
+    if (!helper_.open())
+        say("helper: no thread for it");
     game_ = std::make_unique<Game>(*this, disc_);
     apply_look();
     // For the tests: straight into a fight. fight.txt on the card: the kind of game (1: the computer against itself), the stage, the two fighters' files.
@@ -345,6 +347,8 @@ void Console::run() {
             if (c > ' ')
                 script += char(c);
     Counters counters("the game");
+    honmaru::Fighters fighters(game_->ram());
+    bool fight = false;
     u32 fields = 0, told = 0, game_us = 0, game_most = 0, waited_us = 0, since = now_us(), sound_told = sound_.spent;
     for (;;) {
         if (fields % 64 == 0)
@@ -367,6 +371,11 @@ void Console::run() {
         work_.raise();
         game_us += t2 - t1, waited_us += t1 - t0, game_most = std::max(game_most, t2 - t1);
         ++fields, ++told;
+        if (const honmaru::Fighters now(game_->ram()); (game_->mode() == 4) != fight || !(now == fighters)) {
+            fight = game_->mode() == 4, fighters = now;
+            if (fight)
+                say("fight: the files of the fighters %d and %d, stage %u", now.files[0], now.files[1], unsigned(rd32(game_->ram(), 0x36C578)));
+        }
         if (const u32 all = now_us() - since; all >= (game_->mode() == 4 ? 1000000u : 5000000u)) { // a fight changes fast
             const u32 n = std::max<u32>(1, shown_.exchange(0));
             say("mode %u: %u.%u fields a second; the game %u us, at most %u; the GS %u us, at most %u; the picture %u us, at most %u; then the chip %u us; waiting %u us; %u draws in %u scenes, %u corners, of %u triangles %u meshes' and %u by the strip, %u KB of textures, %u lost; sound %u us, late %u; heap %u KB", game_->mode(),

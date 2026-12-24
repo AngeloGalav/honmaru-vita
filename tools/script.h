@@ -71,6 +71,17 @@ private:
     int late_ = 0, left_ = 0, from_ = 0;
 };
 
+// The two fighters' files (character and costume) in a fight, -1 for one that isn't there: each record is found at 0x2A9420, its file at +0x48.
+struct Fighters {
+    int files[2] = {-1, -1};
+    explicit Fighters(std::span<const t4r::u8> ram) {
+        for (t4r::u32 k = 0; k < 2; k++)
+            if (const t4r::u32 at = t4r::rd32(ram, 0x2A9420 + 4 * k); at >= 0x1000 && at < ram.size() - 0x100)
+                files[k] = t4r::s16(t4r::rd16(ram, at + 0x48));
+    }
+    bool operator==(const Fighters&) const = default;
+};
+
 // A game set up from outside, for tests: call `before` ahead of every frame.
 struct Setup {
     int stage = -1;           // of every fight of the ladder: 0 to 16

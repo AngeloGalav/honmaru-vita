@@ -67,6 +67,41 @@ private:
     bool open_ = false;
 };
 
+// Works out a part of the game's frame beside it. On the picture thread's core and before it: behind it, it was held up in the middle of a
+// part and the game waited (docs/HANDOFF.md, 2026-12-24).
+class Helper final : public Reader {
+public:
+    ~Helper() override { close(); }
+    bool open() {
+        return open_ = thread_.start("honmaru helper", 92, 1, 256 << 10, [this] {
+            for (go_.wait(); !quit_; go_.wait())
+                job_(), over_ = true, ended_.raise();
+        });
+    }
+    void close() {
+        if (open_)
+            quit_ = true, go_.raise(), thread_.join();
+        open_ = false;
+    }
+    bool is_open() const { return open_; }
+    void start(std::function<void()> job) override {
+        while (ended_.try_wait()) {} // of those nobody waited for
+        job_ = std::move(job), over_ = false, go_.raise();
+    }
+    bool done() override { return over_; }
+    void wait() override {
+        while (!over_)
+            ended_.wait();
+    }
+
+private:
+    Thread thread_;
+    Signal go_{"honmaru help"}, ended_{"honmaru has helped"};
+    std::function<void()> job_;
+    std::atomic<bool> over_{true}, quit_{false};
+    bool open_ = false;
+};
+
 class Console final : public Platform {
 public:
     Console();
@@ -85,6 +120,7 @@ public:
     gs::Painter* painter() override { return &now_; }
     Workers& workers() override { return alone_; }
     Reader* reader() override { return &reader_; }
+    Reader* helper() override { return helper_.is_open() ? &helper_ : nullptr; }
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override;
     void film_sound(const s16* pcm, size_t frames, int rate) override { sound_.film(pcm, frames, rate); }
@@ -116,6 +152,7 @@ private:
     SoundOut sound_;
     Disc disc_;
     CardReader reader_; // (after the disc, before the game)
+    Helper helper_; // (before the game, which it works for)
     std::unique_ptr<Game> game_;
     bool film_up_ = false, profile_ = false;
     bool flash_ = false; // flash.txt: pictures with something black for one of them alone are kept

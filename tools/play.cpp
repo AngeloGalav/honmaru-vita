@@ -152,6 +152,10 @@ public:
     gs::Painter* painter() override { return late ? static_cast<gs::Painter*>(&queue[0]) : paint_ ? static_cast<gs::Painter*>(&sums) : &none_; }
     Workers& workers() override { return alone_; }
     Reader* reader() override { return honmaru::LateReader::asked(); }
+    Reader* helper() override { // HELPER=1 in the environment: as on the console
+        static OneThread* const one = std::getenv("HELPER") ? new OneThread : nullptr;
+        return one;
+    }
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override { return films ? std::make_unique<MadeUpFilm>(films, films_by_time) : nullptr; }
     int films = 0; // pictures of a made-up one; none: they are passed over
