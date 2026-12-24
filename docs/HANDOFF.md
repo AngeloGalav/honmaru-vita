@@ -9,9 +9,10 @@
   All of the sky is at depth 0 and see-through layers lie at one depth; the chip's rounding, another for each program, lets one or the other win (**inferred**).
 - **Verified (PC)**: with such a rounding put in (`build/t/noise.sh`, six stages, seven pictures each), up to 265,741 pixels of a picture were wrong; now at most 958. Without it, at most 1,772 differ from before.
 - **The change**: the sky leaves no depth and lies half a step before nothing; a see-through layer over one that has left its depth goes a quarter of a step nearer.
-- Built as `46a0720b...` in `build/ready`. **Not on the console**, so not proven there.
+- **On the console** (`46a0720b...`, copied and started with Angelo's yes, 2026-12-24): "flicker is fixed" (Angelo). The program before is in `build/console/before-46a0720b/`.
 - **The console's times** (`04e51052`, stage 0): 15.7 to 17.2 fields a second; the game 58 to 63 ms (routines 33 to 37, drawing 23 to 28), the GS 33 to 58 (almost all of it "geometry"), the picture 12 to 23. 16.1 million instructions a frame
   don't explain that by themselves.
+- **No Vita3K** unless Angelo says so (Angelo, 2026-12-24).
 - **Another agent** works on the core's speed in `../tekken4-decomp-speed`, branch `speed/core`. The GS and mesh side stays here.
 
 ## 2026-12-24, later: only the fighters are torn; the bones' numbers
