@@ -2,6 +2,14 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: a build that times the core's helper thread (speed/core `17c0930`), not on the console yet
+
+- **Not merged**: the submodule stays at `64530df` until the core's agent says so. The timing copy is `build/helper/src` (not in git), its build `build/helper/ready`.
+- **`Platform::helper()`**: a thread of its own on core 1, 256 KB of stack, priority 100 (below the picture thread's 96) or 92 (above it). The card's reader can't serve: it may be at a read.
+- **The timing**: one fight, by turns of 60 fields without a helper, with it below, with it above, 8 or 9 turns of each, so that the three see the same fight. `Game::step`, `draw_frame`, the helper's jobs, how late they begin, the game's waits, by job (stage, cloth).
+- **Verified on the PC**: nine pictures of the heavy fight and eight of the light one the same with a helper thread and without; the thread sanitizer finds no race in either, with `T4R_ONE_GAME` (one state for all threads, as on the console).
+- **Verified in Vita3K**: both fights run to the end and write their tables. In the light fight only the stage's job comes, no cloth. Its times say nothing of the console's.
+
 ## 2026-12-24: a new view's textures without the pause
 
 - **What is seen of the pause**: a fight's first five pictures are black (PC, story's fight, frames 976 to 980), so the 112 textures of the first hardly show. The 61 some seconds later, with a new view, do.
