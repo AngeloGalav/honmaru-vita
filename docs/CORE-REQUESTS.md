@@ -34,6 +34,8 @@ A number to test against: the run above stays under some 80 MB however long it i
 - **More models a frame**: the disc's reads end later on the console, and `kPreparedAFrame` = 4 is not through when the VS screen is over: 112 of some 250 textures are told. On the PC with late reads (`LOADS=5 LOADS_FROM=765`, story, `--pad 230:cross,560:cross,760:start`) 4 a frame
   tell 110, 8 a frame all 255 (with 16 frames to spare or so), 16 a frame all of them even with `LOADS=10`. Eight or more, or as many as fit in some milliseconds, please. The VS screen has room on the console: the game's thread needs 9.9 ms a frame on average.
 - The game's thread still takes 170 ms in a fight's first frame.
+- **`65e1aaa` on the console**: 291 and 263 calls, 8 textures left, the first frame's game thread 170 to 75 ms. Done by frame 113 to 130 of 195; the frames with preparation in them take 7 ms of it on average, 29 at worst, and some 8 more fields are over 18 ms than before. A little less a frame, spread to the
+  end, would hide it. Not urgent.
 
 ## 3. `Game::step` doubles between the two fighters' entrances
 
@@ -51,3 +53,4 @@ A number to test against: the run above stays under some 80 MB however long it i
 - **Asked for**: wait for it only where the fighters are drawn, if nothing before that reads it. The stage's job would then come while the cloth's is still going, so there would have to be two helpers.
 - The console can give two: one on the fourth core (with the user's plugin), one on core 1. A second `Platform` call, null where there is none, would do.
 - And the cloth itself in less time, if the results can stay the same: 28 and 30 cost some three and a half times what 65 does.
+- **Measured since**: with the helper on the fourth core, alone there, the same fight (56 and 28) has 21.4 to 23.4 ms of routines, as on core 1. So a better place for the helper is no help; waiting later, or less cloth to work out, is what is left.

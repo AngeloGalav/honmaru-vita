@@ -2,7 +2,40 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
-## 2026-12-24: the VS screen's preparation again, core `65e1aaa`, not on the console yet
+## 2026-12-24: core `65e1aaa` on the console: a fight's first picture in half the time; the fourth core in the entrances
+
+Build `9692b12a`, the helper on the fourth core (the log says so), one run of each fight (`build/console/run-prep2-light`, `run-prep2-yours`). **Verified**. The fight of `c4d2e9f`'s timing is the first column's:
+
+| ms | 57 and 17: `c4d2e9f`, helper on core 1 | `65e1aaa` | 56 and 28: `65e1aaa` |
+| --- | --- | --- | --- |
+| calls of `prepare` | 112 | 291 | 263 |
+| first picture: textures left | 72 in 22.1 | 8 in 1.0 | 8 in 1.1 |
+| first picture: game thread | 170.5 | **75.1** | 80.5 |
+| first picture: GS thread | 76.1 | 58.7 | 56.6 |
+| first picture: picture thread | 87.2 | 80.8 | 77.1 |
+| VS screen, 195 frames: game thread | 9.9, worst 75.6 | 11.3, worst 76.1 | 10.9, worst 76.7 |
+| VS screen: fields over 18 ms | 23 | 31 | 29 |
+| the core's preparation, all of it | | 375, worst frame 29.7 | 337, worst 28.7 |
+| the frames where it takes over 0.3 ms | | 53, of 7.0 | 51, of 6.6 |
+
+- It is through by frame 130 (57 and 17) and 113 (56 and 28) of 195, so it could take less a frame. The VS screen's longest frames (63, 76, 48 ms) are not its doing: they were there before.
+- The first picture's 80 ms on the picture thread are not textures any more; what they are is **unknown**.
+
+**The fourth core, files 56 and 28**, against the same fight played with `8ad94ece` (core `17c0930`, helper on core 1), averages of a second:
+
+| | first entrance | second entrance | the fight |
+| --- | --- | --- | --- |
+| fields a second, core 1 | 46 to 47 | 31 | 31 to 34 |
+| fields a second, fourth core | 50 to 56, one second 37.5 | 35 | 31 to 33 |
+| picture thread, core 1 | 21.1 to 21.4 | 31.3 to 31.5 | 9 to 17 |
+| picture thread, fourth core | 17.7 to 17.8 | 18.1 to 18.3 | 8.4 to 15.5 |
+| routines, core 1 | 10.5 to 11.3 | 15.9 | 19.4 to 24.1 |
+| routines, fourth core | 9.9 to 11.7 | 18.0 to 18.1 | 21.4 to 23.4 |
+
+- The picture thread is free of the cloth, as expected. **The fight gains nothing**: the game's thread is what takes the time, 31 of 31 ms, and it likely waits for the cloth (**inferred**; `docs/CORE-REQUESTS.md`, 4).
+- On the console now: `1b084bc3` (`build/fourth`, core `17c0930`), helper on the fourth core, no test files.
+
+## 2026-12-24: the VS screen's preparation again, core `65e1aaa`
 
 - **Not merged**: the submodule stays at `17c0930`. Timing copy `build/prep2/src`, build `build/prep2/ready` (`9692b12a`), with the helper on the fourth core; as `aaaeccb7` below, and the core's own preparation is timed by the frame.
 - **Verified on the PC**: 18 pictures the same with `prepare` and without. **In Vita3K**: 291 calls (story's first fight, which is files 57 and 17) and 263 (56 and 28); 8 textures left for the first picture in both. Its times say nothing of the console's.
