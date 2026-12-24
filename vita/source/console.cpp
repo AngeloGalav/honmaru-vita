@@ -116,6 +116,8 @@ bool Console::open(std::string& err) {
     sceIoMkdir(kData.c_str(), 0777);
     sceIoMkdir((kData + "/programs").c_str(), 0777);
     settings_.load(kSettings);
+    if (Bytes any; read_file(kData + "/check.txt", any))
+        check_ = true;
     if (Bytes any; read_file(kData + "/profile.txt", any))
         profile_ = true;
     pad_open();
@@ -272,9 +274,10 @@ void Console::draw_pictures() {
             glReadPixels(0, 0, Screen::kWidth, Screen::kHeight, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
             write_file(kData + "/shot" + std::to_string(number++ % 8) + ".rgba", {reinterpret_cast<const u8*>(px.data()), px.size() * 4});
         }
-        // Once, two seconds into the first fight with models of both kinds: what the chip makes of them.
+        // For testing (check.txt on the card), once, in the first fight with models of both kinds: what the chip makes of them. The picture stands
+        // still for some seconds.
         static int seen = 0;
-        if (const Frame& f = frames_[turn]; seen >= 0 && (seen = f.skins.size() > 8 && f.places.size() > 20 ? seen + 1 : 0) > 40) {
+        if (const Frame& f = frames_[turn]; check_ && seen >= 0 && (seen = f.skins.size() > 8 && f.places.size() > 20 ? seen + 1 : 0) > 40) {
             seen = -1;
             say("check: begins; the picture stands still for some seconds");
             const u32 wrong = screen_.check(f, [](const char* name, int w, int h, const u32* px) { write_file(kData + "/" + name + ".rgba", {reinterpret_cast<const u8*>(px), size_t(w) * size_t(h) * 4}); });

@@ -81,6 +81,7 @@ private:
     Disc disc_;
     std::unique_ptr<Game> game_;
     bool film_up_ = false, profile_ = false;
+    bool check_ = false; // check.txt: the models one by one, once
 
     Frame frames_[kFrames];
     Thread pictures_, writer_, waves_, film_reader_;

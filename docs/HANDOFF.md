@@ -12,7 +12,8 @@
 - **Shadows** (ztst 3) are thrown twice on the same ground and count on the second one failing there: always the same step, or they come out too dark (the exact drawing told; `3a10379e...` had it wrong).
 - **Vita3K** (Angelo, 2026-12-24: "you can use vita3k for now"; stages 0, 3, 4, 9 and 11, in folders of their own): all 99 programs compile, the check finds 0 wrong, the pictures are right. Its times say nothing about the console's.
   `profile.txt`'s pictures: every second one is black, in the builds before too; it is how they are read (**inferred**).
-- Built as `f8d86463...` in `build/ready`. **Not on the console**: it needs Angelo's yes.
+- **The freeze two seconds into the first fight** was the models' check (5.5 s on the console, 3.5 in Vita3K): only with `check.txt` on the card now. **Verified (Vita3K)**: no check in the log. Left there: one frame of 0.87 s of the game thread's as the fight is loaded.
+- Built as `8e6c9600...` in `build/ready` (`f8d86463...` is the same with the check). **Not on the console**: it needs Angelo's yes.
 
 ## 2026-12-24: where the GS's time was, and the first of it gone to the chip
 
