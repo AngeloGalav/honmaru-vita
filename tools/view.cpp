@@ -3,6 +3,7 @@
 // Prints what the drawing costs at each picture saved.
 
 #define EGL_EGLEXT_PROTOTYPES
+#include <malloc.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES2/gl2.h>
@@ -70,7 +71,7 @@ int main(int argc, char** argv) {
     bool meshes = true, times = false;
     std::string programs;
     std::string from, pad, saves = "/tmp/view-saves", out = "build/view", shots;
-    int frames = 600, mode = 2, check = -1;
+    int frames = 600, mode = 2, check = -1, cost = -1, heap = 0;
     Setup setup;
     Recorder::Look look;
     bool software = false;
@@ -85,6 +86,8 @@ int main(int argc, char** argv) {
         else if (a == "--out") out = next();
         else if (a == "--shots") shots = next();
         else if (a == "--time") times = true;
+        else if (a == "--heap") heap = std::atoi(next()), mallopt(M_ARENA_MAX, 1); // the memory in use, every so many frames
+        else if (a == "--cost") cost = std::atoi(next()); // what that frame's parts cost this machine's chip (render/chip.cpp)
         else if (a == "--check") check = std::atoi(next()); // that frame's models one by one (render/check.cpp)
         else if (a == "--models") look.models = std::atoi(next()); // recorder.h
         else if (a == "--programs") programs = next(); // a folder for list.txt: the programs met, for vita/programs.txt
@@ -135,6 +138,12 @@ int main(int argc, char** argv) {
         setup.before(game.ram(), f);
         const Game::Shown shown = game.frame(scripted(pad, f), setup.second(f));
         eyes.recorder.end(shown.fade, shown.fade_amount, shown.again);
+        if (heap && f % heap == 0) {
+            const struct mallinfo2 m = mallinfo2();
+            std::printf("%d: mode %u heap %zu KB, textures %zu KB, meshes %u corners\n", f, rd32(game.ram(), 0x357D38), (m.uordblks + m.hblkhd) / 1024, eyes.recorder.texture_bytes() / 1024, eyes.recorder.meshes.corners_used);
+        }
+        if (f == cost)
+            screen.cost(frame);
         if (f == check)
             screen.check(frame, [](const char*, int, int, const u32*) {});
         if (shown.painted)

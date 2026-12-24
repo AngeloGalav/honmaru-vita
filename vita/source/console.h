@@ -118,6 +118,7 @@ private:
     CardReader reader_; // (after the disc, before the game)
     std::unique_ptr<Game> game_;
     bool film_up_ = false, profile_ = false;
+    bool cost_ = false;  // chip.txt: what each fight's picture costs the chip, once a fight
     bool check_ = false; // check.txt: the models one by one, once
 
     Frame frames_[kFrames];

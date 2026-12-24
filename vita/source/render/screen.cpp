@@ -795,15 +795,27 @@ void Screen::draw(const Frame& f) {
                 tex = own->id;
             else if (!d.copy)
                 tex = targets_[d.source].tex;
+            if (one_texture_ && own) {
+                if (!small_) {
+                    static constexpr u32 kGrey[64] = {};
+                    glGenTextures(1, &small_), glBindTexture(GL_TEXTURE_2D, small_);
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 8, 8, 0, GL_RGBA, GL_UNSIGNED_BYTE, kGrey);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                    bound = small_;
+                }
+                tex = small_;
+            }
             if (!was || tex != bound)
                 glBindTexture(GL_TEXTURE_2D, bound = tex);
-            if (!own || own->linear != d.linear) {
+            if (one_texture_ && own) {
+                // its own, as it is
+            } else if (!own || own->linear != d.linear) {
                 const int how = d.linear ? GL_LINEAR : GL_NEAREST;
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, !own || !own->mips ? how : d.linear ? GL_LINEAR_MIPMAP_NEAREST : GL_NEAREST_MIPMAP_NEAREST), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, how);
                 if (own)
                     own->linear = d.linear;
             }
-            if (own && own->wrap != d.wrap) {
+            if (!one_texture_ && own && own->wrap != d.wrap) {
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, d.wrap & 1 ? GL_REPEAT : GL_CLAMP_TO_EDGE);
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, d.wrap & 2 ? GL_REPEAT : GL_CLAMP_TO_EDGE);
                 own->wrap = d.wrap;

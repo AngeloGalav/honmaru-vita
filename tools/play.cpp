@@ -3,6 +3,8 @@
 //   play <disc image | data file> --frames N [--pad "560:cross,700-720:down"] [--every N] [--mode 2] [--stage 0] [--kind 0] [--files 56,12] [--saves DIR] [--no-paint] [--quiet]
 // For tools/cost.sh, --measure N: from frame N on, the frames go through measured_frame(), which is all that callgrind counts.
 
+#include <malloc.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -286,7 +288,8 @@ int main(int argc, char** argv) {
                 if (!late || f + 1 == frames)
                     head.queue[1].play(), tell();
             }
-            std::fprintf(stderr, "%6d %.3f ms a frame, at most %.3f\n", f + 1, spent / every, most);
+            const struct mallinfo2 m = mallinfo2(); // of the first arena: MALLOC_ARENA_MAX=1 for all of it
+            std::fprintf(stderr, "%6d %.3f ms a frame, at most %.3f; mode %u, %zu KB of memory\n", f + 1, spent / every, most, unsigned(game.mode()), (m.uordblks + m.hblkhd) / 1024);
             spent = most = 0;
         }
     }

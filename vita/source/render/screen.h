@@ -26,6 +26,8 @@ public:
     void draw_pixels(const u32* px, int w, int h, float shape, bool cut);
     // For testing: what the chip makes of some of the picture's models, in the log (check.cpp). The number that came out wrong.
     u32 check(const Frame& frame, const std::function<void(const char* name, int w, int h, const u32* px)>& keep);
+    // For measuring: what the parts of the picture cost the chip, in the log (chip.cpp). It takes some ten seconds.
+    void cost(const Frame& frame);
     struct {
         u32 draws = 0, scenes = 0, corners = 0, programs = 0;
         u32 tests = 0; // draws whose program can throw pixels away, which costs the chip its hidden-surface removal
@@ -65,6 +67,8 @@ private:
     void show(unsigned tex, float shape, bool cut, const float* fade);
 
     bool one_by_one_ = false;
+    bool one_texture_ = false; // cost(): a small one in every texture's place
+    unsigned small_ = 0;
     std::string programs_;
     void beforehand();
     void remember();

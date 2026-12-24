@@ -2,6 +2,15 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: the memory grows in the core; a tool for the chip's time
+
+- **A second crash of bb15fee0** (console, the intro after the demos, 836 s): the same `std::bad_alloc` as a film starts, 174,598 KB of the heap in use. **The larger heap of the entry below only puts it off**: the heap grew all the way, 84 to 154 MB.
+- **Verified (PC, no renderer)**: the core's meshes and images stay for good, 43 to 141 MB in 55,000 frames of demos. Written down for the core's agent in `docs/CORE-REQUESTS.md`, 1.
+- **`chip.txt` on the card** (`render/chip.cpp`, `Screen::cost`): 200 pictures into each fight one picture is drawn again and again, each time with something left out, and by the first so many of its draws; the times are in the log ("cost:"). The picture stands
+  still for that long. `tools/view --cost N` is the same on a PC. **Verified** to run through in Vita3K, the fight going on after it. **Its numbers from the console are not there yet**; nothing of the chip's work is changed before them.
+- **The pauses** of up to 200 ms in the entry below: 60 to 165 s, in the character select (mode 6), a fight (4), the main menu (2) and the options (3). The times at 649x368 there were taken during them.
+- **Later (Angelo)**: the films smaller still.
+
 ## 2026-12-24: bb15fee0 on the console: faster, and out of memory at an epilogue
 
 - **Angelo's test**: the select and the VS screen are much smoother; fights at 22 to 25 fields a second, some 7 more at a lower resolution.
