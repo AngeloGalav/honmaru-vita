@@ -137,16 +137,21 @@ u16 Recorder::target(u32 key, int w, int h, bool depth) {
     return u16(targets_.size() - 1);
 }
 
-u16 Recorder::texture(const gs::DrawState& d) {
-    const gs::Texture& t = *d.tex;
+void Recorder::prepare(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal) {
+    if (tex && !tex->drawn && (tex->idx.empty() || pal))
+        texture(tex, pal, false);
+}
+
+u16 Recorder::texture(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal, bool smooth) {
+    const gs::Texture& t = *tex;
     if (t.w <= 0 || t.h <= 0 || t.w > 2048 || t.h > 2048)
         return kNoSlot;
-    const u64 key = mix(t.id, t.idx.empty() ? 0 : u64(reinterpret_cast<uintptr_t>(d.pal.get()))); // the palette is held, so its address is its own
+    const u64 key = mix(t.id, t.idx.empty() ? 0 : u64(reinterpret_cast<uintptr_t>(pal.get()))); // the palette is held, so its address is its own
     if (const auto it = by_key_.find(key); it != by_key_.end()) {
         kept_[it->second].last = number_;
         return it->second;
     }
-    Kept k{d.tex, t.idx.empty() ? nullptr : d.pal, key, 0, number_, 255, 0, true};
+    Kept k{tex, t.idx.empty() ? nullptr : pal, key, 0, number_, 255, 0, true};
     const auto alpha = [&](u32 c) { k.low = std::min(k.low, u8(c >> 24)), k.high = std::max(k.high, u8(c >> 24)); };
     if (!t.idx.empty()) {
         const auto [in, first] = indices_.try_emplace(t.id);
@@ -156,14 +161,14 @@ u16 Recorder::texture(const gs::DrawState& d) {
         in->second.last = number_;
         for (u32 i = 0; i < 256; i++)
             if (in->second.bits[i >> 6] >> (i & 63) & 1)
-                alpha((*d.pal)[i]);
+                alpha((*pal)[i]);
     } else if (t.opaque) { // a film's picture: not looked through
         k.low = k.high = 255;
     } else {
         for (const u32 c : t.rgba)
             alpha(c);
     }
-    const bool half = now_half_ && t.w >= 64 && t.h >= 64 && !d.smooth && !t.blocks;
+    const bool half = now_half_ && t.w >= 64 && t.h >= 64 && !smooth && !t.blocks;
     k.bytes = t.blocks ? size_t(t.w) * size_t(t.h) / 2 : size_t(t.w) * size_t(t.h) * 4 >> (half ? 2 : 0);
     bytes_ += k.bytes, to_->stats.texels += u32(k.bytes / 4);
     u16 slot;
@@ -171,7 +176,7 @@ u16 Recorder::texture(const gs::DrawState& d) {
         slot = u16(kept_.size()), kept_.emplace_back();
     else
         slot = free_.back(), free_.pop_back();
-    to_->made.push_back({slot, k.tex, k.pal, half, d.smooth});
+    to_->made.push_back({slot, k.tex, k.pal, half, smooth});
     kept_[slot] = std::move(k);
     by_key_[key] = slot;
     return slot;
@@ -207,7 +212,7 @@ bool Recorder::ready(const gs::DrawState& d, int low, int high, Ready& r) {
             if (d.copy)
                 o.tfx = 1, o.own_alpha = false;
         } else {
-            o.texture = texture(d), o.gs_alpha = d.tcc;
+            o.texture = texture(d.tex, d.pal, d.smooth), o.gs_alpha = d.tcc;
             if (o.texture == kNoSlot)
                 return false;
             const Kept& k = kept_[o.texture];

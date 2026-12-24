@@ -174,6 +174,8 @@ public:
     bool shades(const gs::MeshShade& shade) override;
     bool silhouettes() override { return true; }
     void mesh(const gs::DrawState& state, const gs::Mesh& mesh, const gs::MeshPart& part, const gs::MeshPlace& place) override;
+    // A coming fight's, during the VS screen: to the chip with the picture that is written now.
+    void prepare(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal) override;
     Meshes meshes; // the room there is for them; none: they come as strips
     size_t texture_bytes() const { return bytes_; }
 
@@ -214,7 +216,7 @@ private:
     u16 copied_to_ = kNoSlot;
     void write(const gs::DrawState& d, const Ready& r, u32 first, u32 count);
     u16 target(u32 key, int w, int h, bool depth);
-    u16 texture(const gs::DrawState& d);
+    u16 texture(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal, bool smooth);
     void shadows_first(Frame& f);
     std::vector<Draw> sorted_;
     void make_room();
