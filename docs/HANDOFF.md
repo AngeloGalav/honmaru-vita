@@ -2,6 +2,18 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: where the chip's time goes: a scissor nobody asked for
+
+- **Measured on the console** (c3d8920d, `chip.txt`, one fight, 868 draws, 960x544): the picture takes 72.7 ms when the chip is waited for. One small texture in place of all: 0.8 less. All of it in a corner of 32 by 32: 4.4 less. Nothing drawn: 8.8.
+  It goes by the draws, some 85 us each, but 43 of the same kind take 0.5 ms together.
+- **The cause (read in vitaGL's source; that it is most of the time is inferred)**: `glDisable(GL_SCISSOR_TEST)` was called after each change of program. vitaGL takes every such call for a change and draws a shape over the whole target.
+- **Changed**: the scissor is set when it is another. **Counted (PC, ten stages, frame 800)**: 7 to 9 times a frame; the program changes 254 to 1,161 times, and it was set at each of them. **The pictures are the same to the byte** (ten stages, frames 500 and 800).
+- **Not measured yet**: the gain on the console. In that fight the game's thread took 45 ms too (its routines 31, its drawing 14) and nobody waited for the chip: there the pictures a second will not rise by this alone. In the fight before (bb15fee0) the game had waited 9 to 18 ms a frame.
+- **An epilogue plays on the console** with the larger heap: films 21, 22 and 5 in that run, after a fight.
+- **Black shapes for one frame** (Angelo, the airport most, on the console): not on a PC in 222 pictures in a row of stage 0 (frames 330 to 440 and 560 to 670). Cause **unknown**. `flash.txt` on the card keeps such a picture (`flash<n>.rgba`, eight at most) and
+  logs what was drawn and which textures were new (`Screen::flashes`). That it catches them is not tested: there was none in Vita3K. It waits for the chip at each picture and reads it, so times taken with it do not count.
+- Built as `4233ae4a` in `build/clip`. Not on the console.
+
 ## 2026-12-24: the memory grows in the core; a tool for the chip's time
 
 - **A second crash of bb15fee0** (console, the intro after the demos, 836 s): the same `std::bad_alloc` as a film starts, 174,598 KB of the heap in use. **The larger heap of the entry below only puts it off**: the heap grew all the way, 84 to 154 MB.

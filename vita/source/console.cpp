@@ -118,6 +118,8 @@ bool Console::open(std::string& err) {
     settings_.load(kSettings);
     if (Bytes any; read_file(kData + "/check.txt", any))
         check_ = true;
+    if (Bytes any; read_file(kData + "/flash.txt", any))
+        flash_ = true;
     if (Bytes any; read_file(kData + "/chip.txt", any))
         cost_ = true;
     if (Bytes any; read_file(kData + "/profile.txt", any))
@@ -301,6 +303,8 @@ void Console::draw_pictures() {
             say("check: done in %u ms, %u wrong", unsigned((now_us() - t0) / 1000), wrong);
             screen_.draw(f);
         }
+        if (const Frame& f = frames_[turn]; flash_ && f.skins.size() > 8 && f.places.size() > 20)
+            screen_.flashes(f, [](const char* name, int w, int h, const u32* px) { write_file(kData + "/" + name + ".rgba", {reinterpret_cast<const u8*>(px), size_t(w) * size_t(h) * 4}); });
         // For measuring (chip.txt on the card): a fight's picture some seconds into it, and another after each pause without a fight.
         static int fought = 0, quiet = 0;
         if (const Frame& f = frames_[turn]; cost_) {

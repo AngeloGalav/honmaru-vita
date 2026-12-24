@@ -689,6 +689,9 @@ void Screen::draw(const Frame& f) {
     unsigned bound = 0;
     int layout = -1;
     u32 failed = 0;
+    u32 clipped = ~0u; // the target whose scissor is set, and to what
+    s16 clip[4] = {};
+    bool clip_all = false;
     u8 away = 0;
     const auto leave_out = [&](u8 side) {
         if (side == away)
@@ -710,11 +713,11 @@ void Screen::draw(const Frame& f) {
             bind(copy_);
             static constexpr float kNone[4] = {};
             quad(t.tex, false, -1, -1, 2, 2, 1, 1, kNone);
-            was = nullptr;
+            was = nullptr, clipped = ~0u;
             tex = copy_.tex;
         }
         if (!was || was->target != d.target) {
-            bind(t);
+            bind(t), clipped = ~0u;
             if (t.fresh) {
                 glDisable(GL_SCISSOR_TEST);
                 glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
@@ -737,7 +740,7 @@ void Screen::draw(const Frame& f) {
             }
             if (on->id)
                 glUseProgram(on->id);
-            was = nullptr; // its own numbers
+            was = nullptr, stats.turns++; // its own numbers
         }
         if (!on->id) {
             failed++;
@@ -842,9 +845,13 @@ void Screen::draw(const Frame& f) {
                 glDepthMask(GL_FALSE);
             }
         }
-        if (!was || !std::equal(d.clip, d.clip + 4, was->clip)) {
-            // vitaGL draws a scissor as a shape, which falls a column short of the right edge: none for the whole target.
-            if (d.clip[0] <= 0 && d.clip[1] <= 0 && d.clip[2] >= t.w && d.clip[3] >= t.h)
+        // Only when it is another: vitaGL draws a scissor as a shape over the whole target, and does so at every call, for the same one or for
+        // none too. Asked for again after each change of program, that was most of the chip's time (docs/HANDOFF.md, 2026-12-24).
+        // That shape falls a column short of the right edge: none for the whole target.
+        const bool all = d.clip[0] <= 0 && d.clip[1] <= 0 && d.clip[2] >= t.w && d.clip[3] >= t.h;
+        if (clipped != d.target || all != clip_all || (!all && !std::equal(d.clip, d.clip + 4, clip))) {
+            clipped = d.target, clip_all = all, std::copy(d.clip, d.clip + 4, clip), stats.clips++;
+            if (all)
                 glDisable(GL_SCISSOR_TEST);
             else
                 glEnable(GL_SCISSOR_TEST), glScissor(d.clip[0], d.clip[1], d.clip[2], d.clip[3]);

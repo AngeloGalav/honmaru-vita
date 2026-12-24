@@ -28,8 +28,11 @@ public:
     u32 check(const Frame& frame, const std::function<void(const char* name, int w, int h, const u32* px)>& keep);
     // For measuring: what the parts of the picture cost the chip, in the log (chip.cpp). It takes some ten seconds.
     void cost(const Frame& frame);
+    // For testing, after draw(): keeps a picture with something black that neither the one before nor the next has.
+    void flashes(const Frame& frame, const std::function<void(const char* name, int w, int h, const u32* px)>& keep);
     struct {
         u32 draws = 0, scenes = 0, corners = 0, programs = 0;
+        u32 clips = 0, turns = 0; // how often the scissor was set, and the program changed
         u32 tests = 0; // draws whose program can throw pixels away, which costs the chip its hidden-surface removal
     } stats;
     bool timed = false; // the next picture draw by draw, in the log

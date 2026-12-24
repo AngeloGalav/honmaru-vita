@@ -175,7 +175,7 @@ int main(int argc, char** argv) {
         char name[32];
         std::snprintf(name, sizeof name, "/f%05d.png", f);
         write_png(out + name, Screen::kWidth, Screen::kHeight, rows.data());
-        std::printf("%d: prims %u (%u of meshes, %u by the strip; %u corners and %zu of the order kept) corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u\n", f, frame.stats.prims, frame.stats.meshes, frame.stats.strips, eyes.recorder.meshes.corners_used, eyes.recorder.meshes.order.size(), screen.stats.corners, screen.stats.draws, screen.stats.tests,
-                    screen.stats.scenes, screen.stats.programs, eyes.recorder.texture_bytes() / 1024, frame.stats.texels, frame.stats.lost);
+        std::printf("%d: prims %u (%u of meshes, %u by the strip; %u corners and %zu of the order kept) corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u; program changes %u, scissors %u\n", f, frame.stats.prims, frame.stats.meshes, frame.stats.strips, eyes.recorder.meshes.corners_used, eyes.recorder.meshes.order.size(), screen.stats.corners, screen.stats.draws, screen.stats.tests,
+                    screen.stats.scenes, screen.stats.programs, eyes.recorder.texture_bytes() / 1024, frame.stats.texels, frame.stats.lost, screen.stats.turns, screen.stats.clips);
     }
 }

@@ -3,6 +3,7 @@
 // chip.txt on the card asks for it; a PC's numbers say nothing about the console's.
 
 #include <algorithm>
+#include <cstdlib>
 #include <functional>
 
 #ifdef __vita__
@@ -79,7 +80,7 @@ void Screen::cost(const Frame& f) {
 #endif
 
     const Time whole = time(6);
-    say("cost: everything: %u us, of which %u to give it", whole.all, whole.given);
+    say("cost: everything: %u us, of which %u to give it; the program changed %u times, the scissor %u", whole.all, whole.given, stats.turns, stats.clips);
     using Keep = std::function<bool(const Draw&)>;
     using Change = std::function<void(Draw&)>;
     const auto part = [&](const char* name, const Keep& keep, const Change& change = {}) {
@@ -142,6 +143,69 @@ void Screen::cost(const Frame& f) {
     draw(t); // as it was
     glFinish();
     say("cost: done");
+}
+
+// What is black in one picture alone, and neither in the one before nor in the next: seen on the console, not on a PC. The game's picture
+// goes from one buffer to the other, so the one before is still whole when the next tells.
+void Screen::flashes(const Frame& f, const std::function<void(const char*, int, int, const u32*)>& keep) {
+#ifdef __vita__
+    constexpr int kStep = 8;
+    struct Seen {
+        std::vector<u8> light;
+        int w = 0, h = 0, number = 0;
+        u16 shown = kNoSlot;
+        u32 draws = 0, made = 0, dropped = 0, bytes = 0;
+    };
+    static Seen seen[3]; // the last is this one
+    static int kept = 0, since = 0;
+    glFinish();
+    const auto pixels = [&](u16 slot, int& across) {
+        glBindTexture(GL_TEXTURE_2D, targets_[slot].tex);
+        across = (targets_[slot].w + 7) & ~7;
+        return static_cast<const u32*>(vglGetTexDataPointer(GL_TEXTURE_2D));
+    };
+    std::swap(seen[0], seen[1]), std::swap(seen[1], seen[2]);
+    Seen& now = seen[2];
+    now.w = targets_[f.shown].w, now.h = targets_[f.shown].h, now.number = f.number, now.shown = f.shown;
+    now.draws = u32(f.draws.size()), now.made = u32(f.made.size()), now.dropped = u32(f.dropped.size()), now.bytes = 0;
+    for (const NewTexture& n : f.made)
+        now.bytes += u32(n.tex->w * n.tex->h);
+    now.light.clear();
+    int across = 0;
+    const u32* const px = pixels(f.shown, across);
+    if (!px)
+        return;
+    for (int y = kStep / 2; y < now.h; y += kStep)
+        for (int x = kStep / 2; x < now.w; x += kStep) {
+            const u32 c = px[y * across + x];
+            now.light.push_back(u8(((c & 255) + (c >> 8 & 255) + (c >> 16 & 255)) / 3));
+        }
+    since++;
+    const Seen &a = seen[0], &b = seen[1];
+    if (kept >= 8 || since < 30 || a.light.size() != now.light.size() || b.light.size() != now.light.size() || b.shown == now.shown || b.shown == kNoSlot)
+        return;
+    u32 n = 0, x0 = ~0u, y0 = ~0u, x1 = 0, y1 = 0;
+    const u32 wide = u32((now.w - kStep / 2 + kStep - 1) / kStep);
+    for (u32 k = 0; k < now.light.size(); k++)
+        if (b.light[k] < 10 && a.light[k] > 30 && now.light[k] > 30 && std::abs(int(a.light[k]) - int(now.light[k])) < 20)
+            n++, x0 = std::min(x0, k % wide), x1 = std::max(x1, k % wide), y0 = std::min(y0, k / wide), y1 = std::max(y1, k / wide);
+    if (n < 12)
+        return;
+    since = 0;
+    int stride = 0;
+    std::vector<u32> whole;
+    if (const u32* const from = pixels(b.shown, stride)) {
+        whole.reserve(size_t(b.w) * size_t(b.h));
+        for (int y = 0; y < b.h; y++)
+            whole.insert(whole.end(), from + y * stride, from + y * stride + b.w);
+        const char name[] = {'f', 'l', 'a', 's', 'h', char('0' + kept++), 0};
+        keep(name, b.w, b.h, whole.data());
+    }
+    say("flash: picture %d of %dx%d: %u places black in it alone, within %u,%u to %u,%u; %u draws, %u textures made (%u texels), %u dropped; before it %u draws, %u made, %u dropped; %u KB of video memory free", b.number, b.w, b.h, n, x0 * kStep, y0 * kStep, x1 * kStep, y1 * kStep,
+        b.draws, b.made, b.bytes, b.dropped, a.draws, a.made, a.dropped, unsigned(vglMemFree(VGL_MEM_VRAM) / 1024));
+#else
+    (void)f, (void)keep;
+#endif
 }
 
 } // namespace t4r
