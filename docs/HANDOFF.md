@@ -10,7 +10,8 @@
 - **Things of two bones are drawn by the chip now**: 64 bytes a corner as they are (`gs::MeshPair`), a program with 126 rows. **Verified (PC)**: six stages, seven pictures each: at most 174 pixels clearly others, none where there are no such things.
   The same fight, frames 800 to 820: 29.1 to 26.0 million ARM instructions.
 - **Next**: the mirrors (looks 1 and 7), the lit parts of stages, the silhouettes.
-- Built as `06a7edcf...` in `build/ready`. **Not on the console**: it needs Angelo's yes.
+- **On the console** (`06a7edcf...`, copied and started with Angelo's yes, `build/console/run-06a7edcf/`), the same fight: the GS thread 42 to 44 ms where it took 57 to 60; what is placed by the processor 21 to 24 where it took 37 to 42 (**verified**, the log).
+  Still 15.7 to 17.2 fields a second: the game thread's 58 to 63 ms hold it (routines 34, drawing 24 to 28). How the fighters look there: not yet said by Angelo.
 
 ## 2026-12-24: asking the console where its time goes
 
