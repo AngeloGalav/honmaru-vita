@@ -2,6 +2,26 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: core `8a71fcf` is in, and timed on the console: 56 and 28 from 31-33 to 40 fps
+
+The user said yes to the merge; both core branches and this port have it. The normal build is `965fedfe` (no second helper), installed and started. The timing build `4eb51f5c` ran four fights by itself (`build/console/run-third-{story,beach}-{one,two}`), the first helper on the fourth core. **Verified**; ms a frame, averages of the fight's seconds:
+
+| | 56 and 28, story | with a second helper on core 1 | 57 and 64, beach | with a second |
+| --- | --- | --- | --- | --- |
+| fps, and the worst second | **39.5**, 34.0 | 40.2, 35.7 | 40.1, 32.3 | 40.1, 32.5 |
+| the game's routines | 14.1 | 14.2 | 13.3 | 13.3 |
+| its drawing | 10.9 | 10.3 | 11.4 | 11.3 |
+| first helper at work | 13.6 | 13.4 | 4.0 | 4.1 |
+| second helper at work | | 2.7 | | 0 |
+| the game waits: bones, cloth, stage | 0.41, 0.97, 0.49 | 0.39, 1.61, 0.21 | 0.79, 0, 0.01 | 0.82, 0, 0.01 |
+| the game does itself: bones, cloth, stage | 0.13, 0.01, 1.83 | 0.13, 0.01, 0.01 | 0.17, 0, 0.02 | 0.14, 0, 0.02 |
+
+- The same fight (56 and 28, by itself) with `65e1aaa` had 31 to 33 fps and some 23 ms of routines. The second entrance: 40 to 47 fps, 35 before.
+- The second helper is worth 0.7 fps at best (one run each), and nothing without cloth. Left out.
+- **The beach**: the seconds with splashes still go down to 32 to 37 fps, the drawing up to 13 to 15.7 ms from 10 to 11. The user's own fight had 20 to 25 ms and 25 to 30 fps; the two are not the same fight, so that is no measure of the gain. The highest drawing times don't fall in the seconds with the most flat corners.
+- The VS screen: 27 to 33 of its 195 fields over 18 ms, as before.
+- The game's thread is still the limit: routines and drawing, 25 ms, where 60 fps leave 16.7.
+
 ## 2026-12-24: core `8a71fcf` tried, not merged
 
 The core agent asks for its merge (it replaces `65e1aaa` and `6b971c6`; its suite has passed, by its word). It waits for the user's own yes. Two builds of this port at `760746b` with it and the port's `Recorder::prepare`:
