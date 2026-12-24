@@ -2,6 +2,38 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: the core of `7d22a5d` timed on the console
+
+For the core's agent, asked for and allowed by Angelo. A throwaway build (`bc4ac461...`, in `build/timing`, not in git): this repository at `c94e641`, the core at `7d22a5d` of `speed/core` with timers around three calls. Nothing is merged.
+**Nothing here had to be adapted** for it to build and run.
+
+- **Settings**: processor 444, its bus 222, chip 222, its bus 166; 960x544, wide, whole textures, MODELS on meshes (`models 0`), no `profile.txt`, `chip.txt` or `flash.txt`, `HONMARU_PROBES` off.
+- **The heavy fight**: started in mode 2, kind 1 at field 230, stage 0, files 9 and 65, cross held. Fields 800 to 1800, 1,000 of them, mode 4 all the while; log in `build/console/run-timing-heavy`. ms a field:
+
+| | average | worst (field) |
+| --- | --- | --- |
+| 1. `Game::step` | 21.84 | 25.42 (1360) |
+| 2. `fight::draw_frame` | 9.23 | 12.45 (923) |
+| 3. `chain`, both lists, on the GS thread | 15.96 | 32.12 (828) |
+| 4. GS thread, all, 3 in it | 17.64 | 33.52 (828) |
+| 4. the same without the sound that interrupts it | 15.00 | 28.80 (828) |
+| 5. Sound | 5.31 | 7.81 (830) |
+| Picture thread, giving the draws | 15.79 | 26.21 (1082) |
+| Picture thread, waiting for the chip | 18.62 | 25.16 (1553) |
+| 6. Game thread at work, 1 and 2 in it | 33.50 | 42.12 (1379) |
+| 6. Game thread waiting for the others | 1.68 | 13.58 (829) |
+| 6. Whole field | 35.28 | 49.28 (830) |
+
+- 28.34 fields a second. 3 may have some of the sound's time in it, as it runs on the same core. By 200 fields: step 21.3 to 22.8, `draw_frame` 10.5 falling to 7.9, `chain` 21.0 falling to 11.1.
+- **Threads**: the game on core 0; the picture and the readers on core 1; the GS and the sound on core 2, the sound first.
+- **Memory**: heap in use 122,603 KB at field 800, 125,448 at 1800; 71,680 KB nobody's at both. No block of sound late, no crash. How the picture looked on the console: nobody has said yet.
+- **Not comparable with the log of `5fe901e`**: another fight, and another renderer. Nor with 4233ae4a's: played by hand, with `flash.txt` on.
+- **Free time** (the kernel's idle clock, the same 1,000 fields): core 0 5 %, **core 1 51 % (18.3 ms a field)**, core 2 40 % (14.4 ms), core 3 76 %, but that one is the system's.
+  For a small worker core 1 is the place, behind the picture thread (its priority is 96: a larger number). Where in the field the free time lies was not measured.
+- **What it would bring (inferred)**: at best some 4.6 ms of the game thread, half of `draw_frame`. But the picture thread with its wait for the chip takes 34.4 ms of the field's 35.3: until that is shorter, a faster game thread gives about one ms.
+  `Game::step` alone is over the 16.7 ms of 60 a second.
+- **The light fight** (a story's): not measured. The buttons from `pad.txt` came at the wrong moment and the game stood in the character select: 59.8 fields a second there, the game's thread 7.8 ms.
+
 ## 2026-12-24: 4233ae4a on the console; depth without its rounding
 
 - **Black polygons** (Angelo): still in the airport with 4233ae4a, none in the jungle. So the scissor was not the cause. `flash.txt` kept two pictures (pictures 6904 and 7886), 14 places each: neither shows one, they look like moving fighters.
@@ -9,7 +41,7 @@
 - **Counted (PC, a grid of 120 by 68 places)**: the airport has 4 to 221 places a picture where two solid surfaces are less than 2 of the GS's depth steps apart, the jungle 0 to 5. **Calculated**: our depth was off by 0.4 steps on average and
   2.0 at most, as it went through OpenGL's -1 to 1. That the console's polygons come of this is **inferred**.
 - **Changed**: z over w is the depth itself (`Screen::plain_depth`): off by 0.006 to 0.26 steps on average, by how near it is. **PC**: as near to the exact picture as before (stages 0, 1 and 5), ten stages differ in 108 pixels at most.
-  A PC never showed the black polygons, so it can't show them cured. **Not built for the Vita, not tried there.**
+  A PC never showed the black polygons, so it can't show them cured. In the timing build of the entry above; whether the polygons are gone there is not known yet.
 - **The chip's time on the console** (4233ae4a, "cost:"): the airport 40.4 ms with 849 draws, nothing drawn 4.6; a second fight 54.4 ms with 941. The run before had 72.7 with 868, in another scene: the scissor's gain can't be read from these exactly.
   In the second one all in a small corner takes 17.8 less and nothing tested 11.1 less. One group of 43 to 47 draws takes 15.5 and 16.5 ms: the one with the shadow maps, 9.7 to 11.5 without them. That is the next thing to look at.
 - The fights ran at 17 to 21 pictures a second with `flash.txt` on, which waits for the chip each time: not a speed to compare.
