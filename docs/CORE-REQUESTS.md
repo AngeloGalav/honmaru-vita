@@ -30,6 +30,11 @@ A number to test against: the run above stays under some 80 MB however long it i
 - **Besides**: the game's thread stands still for up to 224 ms in a fight's first frame, where the meshes and materials are made at once. The same call's place would be one for that work too.
 - The renderer has a way around the worst of it (HANDOFF.md, "a new view's textures without the pause"), so this is not urgent.
 
+**Answered by `c4d2e9f`, and timed on the console** (HANDOFF.md, "the VS screen's textures on the console"). What is left:
+- **More models a frame**: the disc's reads end later on the console, and `kPreparedAFrame` = 4 is not through when the VS screen is over: 112 of some 250 textures are told. On the PC with late reads (`LOADS=5 LOADS_FROM=765`, story, `--pad 230:cross,560:cross,760:start`) 4 a frame
+  tell 110, 8 a frame all 255 (with 16 frames to spare or so), 16 a frame all of them even with `LOADS=10`. Eight or more, or as many as fit in some milliseconds, please. The VS screen has room on the console: the game's thread needs 9.9 ms a frame on average.
+- The game's thread still takes 170 ms in a fight's first frame.
+
 ## 3. `Game::step` doubles between the two fighters' entrances
 
 - **Measured** (console, build `e94611be`, core `64530df`, a story fight, a line a second): the game's routines 13.0 to 13.5 ms a frame in the first entrance, 27.7 to 28.0 in the second, 31 to 34 in the fight. The drawing: 10 to 10.5, then 13 to 14. A second fight: 16, then 25 to 27.

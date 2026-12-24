@@ -2,7 +2,26 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
-## 2026-12-24: a fight's textures during the VS screen (`Painter::prepare`, speed/core `c4d2e9f`), not on the console yet
+## 2026-12-24: the VS screen's textures on the console: they work, half of them come too late
+
+Build `aaaeccb7` (core `c4d2e9f`, helper on core 1), the light fight, one run each (`build/console/run-prep-on`, `run-prep-off`; off: the renderer passes `prepare` over, the core still makes its meshes). **Verified**:
+
+| | `prepare` on | off | `17c0930`, without any of it |
+| --- | --- | --- | --- |
+| a fight's first picture, textures | 72 in 22.1 ms | 144 in 43.4 | not logged |
+| that picture, picture thread | 87.2 ms | 104.2 | 100.3 (worst of its second) |
+| the same, GS thread | 76.1 | 112.5 | 114.2 (as above) |
+| the same, game thread | 170.5 | 169.8 | 242.5 (as above) |
+| VS screen, 195 frames: picture thread | 1.14 ms, worst 9.8 | 0.69, worst 10.3 | |
+| VS screen: game thread | 9.87, worst 75.6 | 9.97, worst 75.8 | |
+| VS screen: fields over 18 ms | 23 | 24 | |
+
+- So the textures cost the VS screen nothing that is seen. Its long frames (63, 55, 76 and 48 ms of the game's thread) are there either way.
+- **Only 112 calls came, against 246 in Vita3K.** Cause, **verified on the PC** by letting reads end later (`LOADS=5`, 110 calls): the VS screen is over before four models a frame are through; no fighter is passed over. With eight a frame all 255 come, with those late reads too. `docs/CORE-REQUESTS.md`, 2.
+- What the other 65 ms of the first picture are is **unknown**.
+- On the console now: `e94611be`, without test files.
+
+## 2026-12-24: a fight's textures during the VS screen (`Painter::prepare`, speed/core `c4d2e9f`)
 
 - **Not merged.** The port's own part waits in `build/prep/port.py` (not in git; it changes a tree of this repository): `Recorder::prepare`, which enters a texture as if it were drawn, and the helper on core 1 at priority 92.
 - Timing copy `build/prep/src`, build `build/prep/ready` (`aaaeccb7`): the frames of the VS screen and the first pictures of a fight, on the three threads; `prep.txt` with a 0 on the card makes the renderer pass over `prepare`.
