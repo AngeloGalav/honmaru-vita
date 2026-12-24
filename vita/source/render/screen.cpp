@@ -723,9 +723,12 @@ void Screen::draw(const Frame& f) {
     for (const Draw& d : f.draws) {
         Target& t = targets_[d.target];
         unsigned tex = 0;
-        if (d.copy || !was || was->target != d.target)
+        const bool copies = d.copy && !d.again;
+        if (copies || !was || was->target != d.target)
             leave_out(0); // not of what is cleared or copied
-        if (d.copy) { // the target as it is now
+        if (d.copy)
+            tex = copy_.tex;
+        if (copies) { // the target as it is now
             if (!copy_.fbo || copy_.w != t.w || copy_.h != t.h)
                 make(copy_, {~0u, t.w, t.h, false, false});
             bind(copy_);
@@ -940,7 +943,7 @@ void Screen::draw(const Frame& f) {
         if (one_by_one_)
             glFinish();
         stats.draws++, stats.tests += d.test != 1;
-        was = d.copy ? nullptr : &d;
+        was = &d;
     }
     leave_out(0);
 #ifdef __vita__

@@ -2,6 +2,18 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: Yoshimitsu's sword brought a fight to 0.3 pictures a second
+
+- **Angelo's report** (console, the timing build of the entry below, a story's fight against Yoshimitsu, played by hand): slower and slower, then 1 picture a second; "related to yoshimitsu sword". The log (`build/console/run-timing-light/one-fps.log`):
+  208 to 544 scenes a picture where there are 5 to 7, some 5 ms each.
+- **The cause (verified, PC)**: the sword's trail has the picture behind it for a texture. All its pieces see the picture from before the first (the core gives them one texture), but this renderer copied the whole screen again for each piece: 592 scenes at frame 1800
+  of that fight, with the core of `64530df` and of `7d22a5d` alike. Not the core's fault, and older than the timing build.
+- **Changed**: one copy for all that has the same texture (`Draw::again`), and such pieces go on in one draw. 592 scenes are 9 now.
+- **Verified (PC)**: the places that changed are nearer to the exact picture than before in each of the four frames where there were any (1880 to 2000); ten stages without a sword are the same to the byte. Built for the Vita: `e512dda5...` in `build/sword`,
+  with the core of `64530df` and the depth of two entries below. **Not verified**: the console.
+- That log also has pictures that took 527 to 768 ms from 60 to 79 s, as the fight began: **unexplained**; programs made for the first time are the likely reason (inferred).
+- From 80 to 89 s, in the same fight without the trail: 27.4 to 27.7 fields a second, the game's thread 25 ms.
+
 ## 2026-12-24: the core of `7d22a5d` timed on the console
 
 For the core's agent, asked for and allowed by Angelo. A throwaway build (`bc4ac461...`, in `build/timing`, not in git): this repository at `c94e641`, the core at `7d22a5d` of `speed/core` with timers around three calls. Nothing is merged.

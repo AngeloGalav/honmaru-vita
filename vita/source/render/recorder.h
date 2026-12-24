@@ -90,6 +90,7 @@ struct Draw {
     u8 wrap = 0;            // repeats: 1 along s, 2 along t
     u16 target = 0, source = kNoSlot, texture = kNoSlot; // `source`: a target as the texture
     bool copy = false;      // the source is the target itself: a copy of it as it is before the draw
+    bool again = false;     // no new one: the picture as the copy before had it. All pieces of a sword's trail see the same
     s16 clip[4] = {};       // x, y, w, h in the target's pixels
     float times[2] = {1, 0}; // the colour's factor: the first and the second times the alpha
     float ref = 0, fix = 0, alphas[2] = {};
@@ -205,6 +206,8 @@ private:
     const Ready* noted(const gs::DrawState& d, int low, int high);
     std::vector<Noted> noted_;
     u32 epoch_ = 1, noted_since_ = 1; // epoch_: another each time the targets or the textures' places change
+    std::shared_ptr<const gs::Texture> copied_; // what the last copy of a target was made for, and which target
+    u16 copied_to_ = kNoSlot;
     void write(const gs::DrawState& d, const Ready& r, u32 first, u32 count);
     u16 target(u32 key, int w, int h, bool depth);
     u16 texture(const gs::DrawState& d);

@@ -71,7 +71,7 @@ void blend_of(const gs::DrawState& d, Draw& o) {
 bool Draw::same(const Draw& o) const {
     return mesh == o.mesh && (!mesh || (backdrop == o.backdrop && away == o.away && place == o.place && part == o.part && std::equal(map, map + 4, o.map) && skin == o.skin && (skin == o.skin && joint == o.joint && (!(joint || shaded()) || hold == o.hold) && flat == o.flat && env == o.env && thrown == o.thrown && lamp == o.lamp) && (!skin || (mirror == o.mirror && shine == o.shine && hold == o.hold && power[0] == o.power[0] && power[1] == o.power[1])))) && kind == o.kind && texture == o.texture && source == o.source && target == o.target && tfx == o.tfx && own_alpha == o.own_alpha && fog == o.fog && test == o.test && half == o.half &&
            fixed_alpha == o.fixed_alpha && lift == o.lift && blend == o.blend && subtract == o.subtract && linear == o.linear && src == o.src && dst == o.dst && mask == o.mask &&
-           depth == o.depth && depth_write == o.depth_write && wrap == o.wrap && !copy && !o.copy && std::equal(clip, clip + 4, o.clip) && times[0] == o.times[0] && times[1] == o.times[1] &&
+           depth == o.depth && depth_write == o.depth_write && wrap == o.wrap && copy == o.copy && (!copy || o.again) && std::equal(clip, clip + 4, o.clip) && times[0] == o.times[0] && times[1] == o.times[1] &&
            ref == o.ref && fix == o.fix && alphas[0] == o.alphas[0] && alphas[1] == o.alphas[1] && std::equal(fog_colour, fog_colour + 3, o.fog_colour);
 }
 
@@ -97,6 +97,7 @@ void Recorder::begin(Frame& to) {
         by_key_.clear(), bytes_ = 0, epoch_++;
     }
     make_room();
+    copied_ = nullptr;
     target(Canvas::kScreen + 2 * u32(turn_), 640, 448, false);
     for (TargetSize& t : targets_)
         t.wipe = t.key == Canvas::kScreen + 2 * u32(turn_);
@@ -666,6 +667,7 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
     size_t n = 0;
     const auto add = [&](u8 write, bool z, u8 test) {
         Draw& w = now[n++] = o;
+        w.again = o.copy && (n > 1 || (copied_ == d.tex && copied_to_ == o.target));
         w.first = first, w.count = count, w.test = test, w.ref = test == 1 ? 0 : float(d.aref) / 128;
         w.mask = u8(mask & write & (w.fixed_alpha || w.lift ? 7 : 15)), w.depth_write = z && w.depth_write;
         if (!w.mask && !w.depth_write)
@@ -699,6 +701,8 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         for (size_t k = 0; k < n; k++)
             now[k].first = first;
     }
+    if (o.copy && n)
+        copied_ = d.tex, copied_to_ = o.target;
     for (size_t k = 0; k < n; k++)
         if (goes_on)
             f.draws[f.draws.size() - n + k].count += count;
