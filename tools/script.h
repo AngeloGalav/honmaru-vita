@@ -5,9 +5,11 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 
 #include "base/bytes.h"
+#include "fight/dispatch.h"
 
 namespace honmaru {
 
@@ -35,5 +37,70 @@ inline u32 scripted(const std::string& script, int frame) {
     }
     return bits;
 }
+
+// A game set up from outside, for tests: call `before` ahead of every frame.
+struct Setup {
+    int stage = -1;           // of every fight of the ladder: 0 to 16
+    int kind = -1, at = 230;  // the kind of game started from the main menu at that frame (0x1DD7F8), instead of by its buttons
+    int files[2] = {-1, -1};  // the fighters' files (character and costume)
+    std::string pad2;         // the second pad's buttons, when it is there
+
+    bool option(const std::string& a, const std::string& value) {
+        if (a == "--stage") stage = std::atoi(value.c_str());
+        else if (a == "--kind") kind = std::atoi(value.c_str());
+        else if (a == "--pad2") pad2 = value;
+        else if (a == "--files") return std::sscanf(value.c_str(), "%d,%d", &files[0], &files[1]) == 2;
+        else return false;
+        return true;
+    }
+    static bool takes(const std::string& a) { return a == "--stage" || a == "--kind" || a == "--files" || a == "--pad2"; }
+    std::optional<t4r::u32> second(int frame) const { return pad2.empty() ? std::nullopt : std::optional<t4r::u32>(scripted(pad2, frame)); }
+
+    void before(std::span<u8> ram, int frame) const {
+        using namespace t4r;
+        if (stage >= 0)
+            for (u32 k = 0; k < 9; k++)
+                wr32(ram, 0x36C578 + 4 * k, u32(stage));
+        if (kind >= 0 && frame == at) {
+            const u32 args[2] = {u32(kind), kind == 1 ? 0u : 1u};
+            fight::dispatch_set_sp(0x01FFFF00);
+            fight::dispatch(ram, 0x1DD7F8, args, 2);
+        }
+        if (kind == 1 && frame >= at) { // the attract fight, the computer on both sides, draws from what it has not shown yet
+            if (files[0] >= 0)
+                for (u32 k = 0; k < 21; k++)
+                    wr32(ram, 0x36C520 + 4 * k, ~0u);
+            for (const int file : files) {
+                if (file < 0)
+                    continue;
+                const u32 of = 0x30E100 + 0x1C * u32(file), slot = rd16(ram, of), costumes = 0x2BA620 + 12 * slot;
+                wr32(ram, 0x36C520 + 4 * slot, slot);
+                wr32(ram, 0x35789C, rd32(ram, 0x35789C) | 1u << slot);
+                if (frame == at) { // this costume only, unlocked
+                    wr32(ram, costumes, rd32(ram, costumes) + 4 * rd16(ram, of + 2));
+                    wr16(ram, costumes + 6, 1);
+                    wr32(ram, of + 0x18, 0x1E2C88);
+                }
+            }
+            for (u32 k = 0; stage >= 0 && k < 26; k++)
+                wr32(ram, 0x36C4B8 + 4 * k, k == u32(stage) ? k : ~0u);
+        }
+        const u32 mode = rd32(ram, 0x357D38);
+        for (u32 p = 0; p < 2; p++) {
+            if (files[p] < 0)
+                continue;
+            const u32 file = u32(files[p]), select = 0x36C340 + 0x68 * p;
+            if (mode == 6 || mode == 7) { // the select's records
+                wr32(ram, select + 0x10, file);
+                if (rd32(ram, select + 0x40) != ~0u)
+                    wr32(ram, select + 0x40, file);
+            }
+            if (p == 1) { // the first opponent
+                wr32(ram, 0x36C5A0, rd16(ram, 0x30E100 + 0x1C * file));
+                wr32(ram, 0x36C5A4, rd16(ram, 0x30E102 + 0x1C * file));
+            }
+        }
+    }
+};
 
 } // namespace honmaru
