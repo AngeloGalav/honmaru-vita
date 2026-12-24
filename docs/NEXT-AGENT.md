@@ -43,8 +43,8 @@ A fight's frame on the console, from the log of 5fe901e (the aim is 16.7 ms for 
 
 ## What to do next
 
-1. **Try `build/ready`** (`6078c7be...`, HANDOFF.md, 2026-12-24, 03:00): with Angelo's yes, `tools/console.sh upload build/ready` and
-   `tools/console.sh put build/card/honmaru/backdrop.bin ux0:/data/honmaru/backdrop.bin`. Are the models whole, is the select quick, does it crash?
+1. **`build/ready`** (`6078c7be...`, HANDOFF.md, 2026-12-24, 03:00) **is on the console**, with `backdrop.bin`; wait for what Angelo says, then read the log.
+   Are the models whole, is the select quick, does it crash?
 2. **Models still wrong?** MODELS in the display options says which part: MESHES, STAGE ONLY, FIGHTERS ONLY, STRIPS (the old way).
    - Only the stage: the clipping. At frame 1100, 121 of its triangles cross the camera's plane and 540 are behind it, none of the fighters'. The GS's
      depth is reversed, so that plane is at the clip space's far side (z = +w); a chip that cuts only at the near side would not cut them. To try: turn

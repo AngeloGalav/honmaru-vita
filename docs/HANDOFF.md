@@ -4,7 +4,8 @@
 
 ## 2026-12-24, 03:00: the core with native drawing
 
-Built, `eboot.bin` `6078c7be...` in `build/ready`, with the core's `b50b301`. **Not on the console.** It takes the place of `fdfa3c5a...` (now in `build/ready-fdfa3c5a`), and
+Built, `eboot.bin` `6078c7be...` in `build/ready`, with the core's `b50b301`. **On the console** since 2026-12-24, 02:51, with `backdrop.bin`, after Angelo's written yes (for this copy only); both read back the same,
+nothing started or closed. **Not played yet.** The program before it (`a35847f3...`), its log and settings are in `build/console/before-6078c7be/`. It takes the place of `fdfa3c5a...` (now in `build/ready-fdfa3c5a`), and
 needs `backdrop.bin` too. The pack stays as it is.
 
 - **What is new**: a fight's stages, fighters, cloth, people, shadows, effects and fog come from the core as meshes and triangles with materials; no display lists' geometry, VU1 or GS memory for them
