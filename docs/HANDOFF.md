@@ -2,6 +2,13 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: a fight's textures during the VS screen (`Painter::prepare`, speed/core `c4d2e9f`), not on the console yet
+
+- **Not merged.** The port's own part waits in `build/prep/port.py` (not in git; it changes a tree of this repository): `Recorder::prepare`, which enters a texture as if it were drawn, and the helper on core 1 at priority 92.
+- Timing copy `build/prep/src`, build `build/prep/ready` (`aaaeccb7`): the frames of the VS screen and the first pictures of a fight, on the three threads; `prep.txt` with a 0 on the card makes the renderer pass over `prepare`.
+- **Verified on the PC**: 18 pictures of the VS screen, the fight's beginning and the fight are the same with `prepare` and without.
+- **Verified in Vita3K** (its times say nothing of the console's): 246 calls in the VS screen; the first picture has 24 textures left to make, 144 without.
+
 ## 2026-12-24: the fourth core works, and is worth no more than core 1
 
 Build `1f8a42b5` (core `17c0930`), with the user's CapUnlocker plugin; the helper at priority 92 on either core. Averages in ms, **verified**, one run of each fight (`build/console/run-fourth-heavy`, `run-fourth-light`):
