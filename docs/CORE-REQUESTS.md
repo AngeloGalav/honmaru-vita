@@ -70,4 +70,12 @@ A number to test against: the run above stays under some 80 MB however long it i
 - **Asked for**: a way to say that a frame is not to be drawn, for example `Game::frame(pad, second, false)`. It steps the game, does whatever of the drawing the game itself needs, and gives nothing to the painter; `Shown` says so. **The RAM after it must be what it would have been with the drawing**, or as near as makes no difference to the fight, so that recorded fights and the computer's play stay the same.
 - It may refuse (and draw) wherever that is simpler: films, menus, the VS screen, story scenes, a change of mode. A fight with its entrances is what matters.
 - What it can give (**inferred** from item 5's and the last console run's averages): a step is some 14 ms and a drawing 11, so two steps and a drawing are 39 ms where 33.3 would be full speed: some 85 % of the speed instead of 67. With two frames of three undrawn, 53 of 50 ms. So every ms off the step counts double here.
-- **Answered by `3a58837`** and used: DISPLAY, FRAME RATE (HANDOFF.md). Not yet timed on the console.
+- **Answered by `3a58837`** and used: DISPLAY, FRAME RATE (HANDOFF.md). Timed: 56 and 28 go from 40 to 48 steps a second, not to 60 (HANDOFF.md).
+
+## 7. The game waits for all of the helper's work, not for the part it needs
+
+- **Measured** (console, core `3a58837`, 57 and 64 on stage 5, the fourth core's helper): the game waits 5.51 ms a frame in `over(kSprites)`, though the sprites take the helper 1.58, and 2.41 in `over(kRigs)`, which take it 1.48. The helper's stage and flocks are 2.51 and 3.23 ms.
+- **Read in the source** (`core/platform/side.h`): when a helper is in the middle of a part, `Side::over(which)` calls `helper_[h]->wait()`. That comes back when the helper's whole `Board::run` is over, which first takes everything else on the board. So the game stands still for work it does not need yet, and could be doing its own part.
+- **Asked for**: wait only until `which` has no busy bit left (the helper clears it after each part). A short spin, or a wake after each part. On the console a spin of up to some 0.1 ms is fine; for longer parts a sleep is better, as the sound's thread may want the core.
+- The cloth may be the same: 1.18 ms of waiting with 56 and 28, and 3.46 with the lock, where the next step comes sooner.
+- **A step still costs too much for the lock**: an undrawn field of 56 and 28 is about 19 ms with its waits, and full speed needs it and half of a drawing's extra (some 3 ms) below 16.7.

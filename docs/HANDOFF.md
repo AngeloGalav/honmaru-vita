@@ -2,6 +2,24 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: core `3a58837` and the lock timed on the console: no faster without the lock; the game waits for the wrong thing
+
+Timing build `bf895083`, four fights by themselves, the helper on the fourth core (`build/console/run-sixth-{story,beach}-{free,lock}`; one run each). The normal build `02297b37` is installed and started since. **Verified**; averages of the fight's seconds with its entrances, ms a field:
+
+| | 56 and 28, story | with the lock | 57 and 64, beach | with the lock |
+| --- | --- | --- | --- | --- |
+| steps a second, and the worst second | 40.0, 30.5 | **47.8**, 42.7 | 41.8, 30.9 | **51.8**, 40.5 |
+| pictures a second | 40.0 | 15.8 | 41.8 | 19.5 |
+| the game's routines | 13.6 | 12.0 | 12.4 | 10.7 |
+| its drawing | 11.3 | 5.6 | 11.2 | 7.0 |
+| helper at work | 13.7 | 12.3 | 10.2 | 6.6 |
+| the game waits: bones, cloth, sprites, fighters, stage | 0.44, 1.18, 0.05, 0.45, 0.39 | 0.33, 3.46, 0, 0.09, 0.09 | 0.77, 0, **5.51, 2.41**, 0 | 0.63, 0, 3.65, 0.80, 0.01 |
+| the helper did: bones, cloth, sprites, fighters, stage, flocks | 1.58, 10.83, 0.01, 0.17, 0.81, 0 | 1.47, 10.40, 0, 0.03, 0.17, 0 | 1.12, 0, 1.58, 1.48, 2.51, 3.23 | 0.94, 0.23, 1.27, 0.45, 1.26, 2.20 |
+
+- **Without the lock nothing is won against `8a71fcf`** (39.5 and 40.1 fps). On the beach the game waits 5.5 ms for sprites that take the helper 1.6: `Side::over` waits for the helper's whole job, not for its part, so for whatever else is on the board too (`CORE-REQUESTS.md` item 7; read in the source, the gain is **unknown**).
+- **With the lock** the cloth fight has some 80 % of its speed, 67 without; not full speed. An undrawn field takes about 19 ms (**worked out**: three fields are 62.8 ms, a drawn one 25), more than the 16.7 there are, so leaving out more pictures can't get there. Two of three are left out nearly all the time, for little: one of two would give some 45 to 46 steps and 23 pictures a second instead of 48 and 16 (**worked out**, not run).
+- The last 15 seconds of the story run go down to 30 to 33 fps without the lock: helper, GS and picture threads all have more to do there too. Why is **unknown**.
+
 ## 2026-12-24: core `3a58837` is in, and a 30 fps lock in the display options; not yet on the console
 
 The core agent asked for the merge (its suite has passed, by its word), and the user allowed it. It has the sprites, the flocks and the fighters' drawing on the helper, and `Game::frame(pad, second, false)`.
