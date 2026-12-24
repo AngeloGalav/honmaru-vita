@@ -7,6 +7,7 @@
 #include <psp2/power.h>
 #include <vitaGL.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 
@@ -37,6 +38,14 @@ static void measure() {
     for (u32 k = 0; k < 100000; k++) // the same in 16 KB
         at = (at * 1664525 + 1013904223 + *static_cast<volatile u32*>(&far[at & 0xFFF]));
     const u32 t4 = now();
+    for (u32 k = 0; k < 100000; k++) // in 256 KB: the second cache
+        at = (at * 1664525 + 1013904223 + *static_cast<volatile u32*>(&far[at & 0xFFFF]));
+    const u32 t5 = now();
+    static std::atomic<int> one;
+    for (u32 k = 0; k < 100000; k++) // what every copy of a shared_ptr does
+        one.fetch_add(1);
+    const u32 t6 = now();
+    say("measure: 100,000 reads in the second cache %u us; 100,000 counts shared by threads %u us", t5 - t4, t6 - t5);
     say("measure: a million turns %u us; 4 MB written %u us; 100,000 reads far %u us, near %u us (%u)", t1 - t0, t2 - t1, t3 - t2, t4 - t3, unsigned(at & 1));
 }
 

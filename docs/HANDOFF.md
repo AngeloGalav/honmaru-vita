@@ -4,9 +4,12 @@
 
 ## 2026-12-24: asking the console where its time goes
 
-- `vita/source/counters.h`: the processor's own counters (ScePerf) around each frame of the game, GS and picture threads, a line every 40 frames: cycles, instructions, waits for data, code, writes and `dmb`. At the start: the clocks, and how long known work takes.
-- The core's timers now cover the models' way through the GS, where some 45 of 57 ms were in no part.
-- Built as `a3f4b54e...` in `build/ready`. **Not on the console**: it needs Angelo's yes. Whether the console gives the counters to a program is **unknown** until then.
+- **Crash, the agent's fault** (`a3f4b54e...`, started with Angelo's yes): ScePerf, the processor's own counters. The dump has the game thread at address 0, called from the counters' first use (**verified**): its calls lead nowhere on
+  this console, and whether the module had loaded was not looked at. ScePerf is out again.
+- **Verified (console)**, before that: the processor is at 444 MHz; a read from the far memory takes 0.28 us (some 120 cycles), one in 16 KB 0.016; 4 MB are written in 7.6 ms.
+- `vita/source/counters.h` now: each thread's time at work against the clock, by `sceKernelGetThreadInfo`, a line every 60 frames. At the start also the second cache's reads and what a count shared by threads costs.
+- The core's timers cover the models' way through the GS, where some 45 of 57 ms were in no part.
+- Built as `d721ecb4...` in `build/ready`, without ScePerf in it (**verified**, its symbols). **Not on the console**, where the one that crashes still is (`a3f4b54e...`): it needs Angelo's yes. `46a0720b...`, the one that ran, is in `build/ready-46a0720b`.
 
 ## 2026-12-24: the models are whole, and why the stages flickered
 
