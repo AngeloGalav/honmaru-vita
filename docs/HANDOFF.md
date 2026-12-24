@@ -2,7 +2,27 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
-## 2026-12-24: a build that times the core's helper thread (speed/core `17c0930`), not on the console yet
+## 2026-12-24: the core's helper thread, timed on the console: above the picture thread
+
+Build `3276b8c6` (core `17c0930`, helper on core 1). Averages in ms; logs `build/console/run-helper-heavy` and `run-helper-light`. **Verified**, one run of each fight:
+
+| | heavy: none | below | above | light: none | below | above |
+| --- | --- | --- | --- | --- | --- | --- |
+| whole field | 30.36 | 30.26 | **26.60** | 23.39 | 23.66 | **22.92** |
+| `Game::step` | 19.89 | 20.08 | 17.35 | 13.40 | 13.24 | 13.50 |
+| `draw_frame` | 8.10 | 7.98 | 6.36 | 6.06 | 6.66 | 4.87 |
+| helper, a job (two a field in the heavy fight, one in the light) | | 4.28 | 2.42 | | 1.13 | 2.00 |
+| from asked to begun | | 3.47 | 0.04 | | 8.29 | 0.05 |
+| the game waits, a field | | 3.27 | 0.36 | | 0.70 | 0.18 |
+| picture thread, giving | 13.77 | 12.95 | 15.77 | 14.15 | 14.05 | 16.17 |
+
+- **Below is no use**: the picture thread holds the helper up in the middle of a part, and the game waits 5 to 13 ms when that happens. Above, the picture thread gives up some 2 ms, which it has.
+- The light fight has no cloth for the helper, so `Game::step` gains nothing there.
+- Core 3 is idle for 23 of 30 ms (heavy) and 18 of 23 (light). The user has the CapUnlocker plugin, said to open it to games. Build `1f8a42b5` (`build/helper/ready4`) compares none, the fourth core and above. In Vita3K, without the plugin, the system refuses
+  the core (0x80028025) and the helper stays on core 1: so a port can try it and fall back. **Not verified**: the fourth core on the console.
+- On the console now: `e94611be` (the textures' build), without test files.
+
+## 2026-12-24: a build that times the core's helper thread (speed/core `17c0930`)
 
 - **Not merged**: the submodule stays at `64530df` until the core's agent says so. The timing copy is `build/helper/src` (not in git), its build `build/helper/ready`.
 - **`Platform::helper()`**: a thread of its own on core 1, 256 KB of stack, priority 100 (below the picture thread's 96) or 92 (above it). The card's reader can't serve: it may be at a read.
