@@ -62,3 +62,11 @@ A number to test against: the run above stays under some 80 MB however long it i
   Of the 656 us of `sprite_or_older`, `Models::add_flat` is 225 (607 calls) and `Images::material` 164 (607 calls), 93 of those in `Images::lies` (1,214 calls); `send` grows from 122 to 186 us. The stage (`draw_stage`) and the flocks stay the same.
 - Nearly all of them have the same picture: 596 of 829 triangles of a frame are of one texture. They come in 624 to 647 calls of the painter.
 - **Asked for**: look the material up once for sprites of the same words one after the other, and give them on as one run of flat corners in one call, in the same order. The painter takes any number of triangles in a call.
+
+## 6. A frame without its drawing (a 30 fps lock at full speed)
+
+- **The user wants**: an option in the display menu, for now, that draws every other frame of a fight, so that the game keeps its speed where the console can't draw 60. Now a fight at 40 fps runs at two thirds of its speed.
+- The console's part (the option, the pace, what is sent on to the chip) is the port's. But `Game::frame` always steps and draws, and the drawing also empties lists, takes flags away (`0x2D6C40`, the story scene's) and maybe moves things on in the RAM (the flocks, the effects): only the core can say what of it has to happen in a frame nobody sees.
+- **Asked for**: a way to say that a frame is not to be drawn, for example `Game::frame(pad, second, false)`. It steps the game, does whatever of the drawing the game itself needs, and gives nothing to the painter; `Shown` says so. **The RAM after it must be what it would have been with the drawing**, or as near as makes no difference to the fight, so that recorded fights and the computer's play stay the same.
+- It may refuse (and draw) wherever that is simpler: films, menus, the VS screen, story scenes, a change of mode. A fight with its entrances is what matters.
+- What it can give (**inferred** from item 5's and the last console run's averages): a step is some 14 ms and a drawing 11, so two steps and a drawing are 39 ms where 33.3 would be full speed: some 85 % of the speed instead of 67. With two frames of three undrawn, 53 of 50 ms. So every ms off the step counts double here.

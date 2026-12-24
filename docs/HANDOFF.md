@@ -2,6 +2,13 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: the line on the left at 368 lines; a build made with a fight's profile; a 30 fps lock asked for
+
+- **The line** (the user, at 368 lines, 649 columns): the picture's left edge lay on the middle of the first column, and the rounding of 2 / 649 puts it 0.0000025 of a pixel to the right of it: the column is not drawn. At 960 and 791 columns it falls to the left (**worked out**, not seen: a PC doesn't show the line). `4f97c1a` moves everything a sixteenth of a pixel to the left and up at 448 and 368 lines; at 544 the pictures on a PC are the same as before. **Not yet on the console.**
+- **Profile-guided build** (not in the repository's build yet; `build/pgo`): the compiler gets the branch counts of four fights played in Vita3K (57/64 on 5, 9/65 on 3, 56/28 in story, 57/30 on 0). The toolchain's libgcov has no files and no value counters, so it is `-fprofile-arcs -fprofile-info-section`, written out by the program itself, and `-fprofile-use -fprofile-partial-training`; `gcov-tool merge` writes nothing unless its folders are there already.
+  `build/pgo/ready-u` = `2ab0b9aa` has the profile, `build/pgo/ready-n` = `6af15a85` is the same source without (both with the line's fix). Both run in Vita3K, where they take the same time, which says nothing about the console. **Whether it is faster is unknown until both have run there.** Before it becomes the normal build: the same fight must leave the same RAM in both.
+- **A 30 fps lock with the drawing left out** (the user, "just for now", in the options): needs `CORE-REQUESTS.md` item 6. The port's part comes when the core has it.
+
 ## 2026-12-24: core `8a71fcf` is in, and timed on the console: 56 and 28 from 31-33 to 40 fps
 
 The user said yes to the merge; both core branches and this port have it. The normal build is `965fedfe` (no second helper), installed and started. The timing build `4eb51f5c` ran four fights by itself (`build/console/run-third-{story,beach}-{one,two}`), the first helper on the fourth core. **Verified**; ms a frame, averages of the fight's seconds:
