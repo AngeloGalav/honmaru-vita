@@ -165,6 +165,7 @@ public:
     void paint(const gs::DrawState& state, std::span<const gs::Prim> prims) override;
     bool strip(const gs::DrawState& state, const Strip& s) override;
     bool takes(const std::shared_ptr<const gs::Mesh>& mesh) override;
+    bool blocks() override { return true; }
     bool shades(const gs::MeshShade& shade) override;
     bool silhouettes() override { return true; }
     void mesh(const gs::DrawState& state, const gs::Mesh& mesh, const gs::MeshPart& part, const gs::MeshPlace& place) override;

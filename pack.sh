@@ -16,7 +16,7 @@ if [ ! -s $OUT/tekken4.pak ]; then
     mv $OUT/tekken4.part $OUT/tekken4.pak
 fi
 [ -s $OUT/waves.bin ] || docker/host.sh build/pack/honmaru-waves "$DISC" $OUT/waves.bin
-[ -s $OUT/backdrop.bin ] || docker/host.sh build/pack/honmaru-backdrop "$DISC" $OUT/backdrop.bin
+[ -s $OUT/backdrop.bin ] && [ -s $OUT/title.bin ] && [ -s $OUT/title2.bin ] || docker/host.sh build/pack/honmaru-backdrop "$DISC" $OUT
 echo "the films..."
 [ -s $WORK/films.txt ] || docker/host.sh build/pack/honmaru-films "$DISC" $WORK
 docker/host.sh env JOBS=$(($(nproc) / 4 + 1)) sh packer/films.sh $WORK $OUT/films

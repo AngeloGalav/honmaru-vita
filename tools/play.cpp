@@ -25,6 +25,7 @@
 #include "pack/pack.h"
 #include "pack/backdrop.h"
 #include "pack/waves.h"
+#include "fight/round_start.h"
 #include "tools/script.h"
 
 using namespace honmaru;
@@ -112,6 +113,7 @@ private:
     void paint(const gs::DrawState&, std::span<const gs::Prim>) override {}
     bool strip(const gs::DrawState&, const Strip&) override { return meshes; }
     bool takes(const std::shared_ptr<const gs::Mesh>&) override { return meshes; }
+    bool blocks() override { return true; }
     bool shades(const gs::MeshShade& s) override { return meshes && (s.thrown || s.mirror || ((s.look <= 3 || s.look == 7) && (s.light == 0 || s.light == 2))); }
     bool silhouettes() override { return meshes; }
 };
@@ -179,6 +181,7 @@ __attribute__((noinline)) void measured_frame(Game& game, u32 pad) {
 int main(int argc, char** argv) {
     std::string from, pad, saves = "/tmp/play-saves";
     int slow = 0;
+    bool poses_now = false;
     int frames = 600, every = 60, mode = 2, measure = -1, dump = -1;
     Setup setup;
     std::string ram_to;
@@ -219,6 +222,7 @@ int main(int argc, char** argv) {
         else if (a == "--beside") beside = true; // the pictures on a thread of their own, for the thread sanitizer
         else if (a == "--meshes") paint = false, meshes = true;
         else if (a == "--quiet") quiet = true;
+        else if (a == "--poses-now") poses_now = true; // the motions' first poses all at once, as the original
         else if (a == "--slow") slow = std::atoi(next()); // names the frames whose game took longer, in microseconds
         else from = a;
     }
@@ -245,6 +249,8 @@ int main(int argc, char** argv) {
         if (beside)
             other = std::thread([&] { head.queue[1].play(); });
         setup.before(game.ram(), f);
+        if (poses_now)
+            t4r::fight::first_poses_finish(game.ram(), t4r::fight::hook_call_f);
         if (dump >= 0)
             head.sums.dump = f == dump;
         if (f == measure)

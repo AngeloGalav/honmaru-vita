@@ -159,14 +159,25 @@ bool Console::open(std::string& err) {
         work();
         say("waves: ready after %u ms", unsigned(now_us() - t0) / 1000);
     });
-    // The select's film, decoded by the packer: read once, after everything else.
-    film_reader_.start("honmaru backdrop", 180, 1, 64 << 10, [] {
-        const u32 t0 = now_us();
-        const std::shared_ptr<CardFile> file = CardFile::open(kData + "/backdrop.bin");
-        if (file && honmaru::read_backdrop(*file))
-            say("the select's film: from the PC, read in %u ms", unsigned(now_us() - t0) / 1000);
-        else
-            say("the select's film: no backdrop.bin, decoded here");
+    // The films behind the title and the select, decoded by the packer: read once, the title's first, as it comes first. The other title's is
+    // for who has everything (video_request in the core), and is read when it is met.
+    film_reader_.start("honmaru backdrop", 180, 1, 64 << 10, [this] {
+        const auto get = [](const char* name) {
+            const u32 t0 = now_us();
+            const std::shared_ptr<CardFile> file = CardFile::open(kData + "/" + name);
+            if (file && honmaru::read_backdrop(*file))
+                say("%s: read in %u ms", name, unsigned(now_us() - t0) / 1000);
+            else
+                say("%s: not there, its film is decoded here", name);
+        };
+        get("title.bin"), get("backdrop.bin");
+        honmaru::BackdropHead other;
+        if (const std::shared_ptr<CardFile> file = CardFile::open(kData + "/title2.bin"); !file || !file->read_at(0, &other, sizeof other))
+            return;
+        while (!quit_ && BackdropVideo::last() != other.sum)
+            sceKernelDelayThread(200000);
+        if (!quit_)
+            get("title2.bin");
     });
     if (!sound_.open(game_->sound()))
         say("sound: no thread for it");

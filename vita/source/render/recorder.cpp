@@ -163,8 +163,8 @@ u16 Recorder::texture(const gs::DrawState& d) {
         for (const u32 c : t.rgba)
             alpha(c);
     }
-    const bool half = now_half_ && t.w >= 64 && t.h >= 64 && !d.smooth;
-    k.bytes = size_t(t.w) * size_t(t.h) * 4 >> (half ? 2 : 0);
+    const bool half = now_half_ && t.w >= 64 && t.h >= 64 && !d.smooth && !t.blocks;
+    k.bytes = t.blocks ? size_t(t.w) * size_t(t.h) / 2 : size_t(t.w) * size_t(t.h) * 4 >> (half ? 2 : 0);
     bytes_ += k.bytes, to_->stats.texels += u32(k.bytes / 4);
     u16 slot;
     if (free_.empty())
