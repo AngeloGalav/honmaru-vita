@@ -245,6 +245,9 @@ private:
     Frame* to_ = nullptr;
     int number_ = 0;
     float scale_x_ = 1.5f, scale_y_ = 544.0f / 448; // pixels to one of the GS's
+    // A GS pixel is lit where its corner is in, the chip's where its middle is: all goes on by half a pixel. Then the picture's own edges lie
+    // on the middles of the first ones, and the rounding of 2 / 649 left the first column out. A little less, where the picture is scaled anyway.
+    float mid_x_ = 0.5f, mid_y_ = 0.5f;
     int turn_ = 0; // which of the two screens is drawn
     bool now_half_ = false;
     int now_filter_ = -1;

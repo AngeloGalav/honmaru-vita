@@ -83,6 +83,7 @@ void Recorder::begin(Frame& to) {
     const float x = float(std::lround(float(look.height) * look.shape)) / 640, y = float(look.height) / 448;
     if (x != scale_x_ || y != scale_y_) {
         scale_x_ = x, scale_y_ = y;
+        mid_x_ = look.height == 544 ? 0.5f : 0.4375f, mid_y_ = mid_x_;
         targets_.clear(), epoch_++; // made again at the new size
     }
     moved_ = 0, last_put_ = 0;
@@ -317,7 +318,7 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
     }
     Corner* to = f.corners + first;
     const float per_z = d.zmax == 0xFFFF ? 1 / 65536.0f : d.zmax == 0xFFFFFF ? 1 / 16777216.0f : 1 / 4294967296.0f;
-    const float px = scale_x_ / 16 * d.narrow, ax = d.aside * scale_x_ + 0.5f, py = scale_y_ / 16;
+    const float px = scale_x_ / 16 * d.narrow, ax = d.aside * scale_x_ + mid_x_, py = scale_y_ / 16;
     const u32 zmax = d.zmax;
     if (prims[0].kind == 0) {
         for (const gs::Prim& p : prims) {
@@ -326,7 +327,7 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
             for (int k = 0; k < 3; k++, to++) {
                 const gs::Vertex& v = p.v[k];
                 Corner c;
-                c.x = float(v.x) * px + ax, c.y = float(v.y) * py + 0.5f, c.z = float(std::min(v.z, zmax)) * per_z;
+                c.x = float(v.x) * px + ax, c.y = float(v.y) * py + mid_y_, c.z = float(std::min(v.z, zmax)) * per_z;
                 std::memcpy(&c.rgba, p.flat ? p.v[2].rgba : v.rgba, 4);
                 c.s = v.s * su - v.q * ou, c.t = v.t * sv - v.q * ov, c.q = v.q;
                 c.fog = v.fog;
@@ -339,7 +340,7 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
             const float dx = float(b.x - a.x), dy = float(b.y - a.y), len = std::max(1.0f, std::sqrt(dx * dx + dy * dy)), nx = -dy / len * 8, ny = dx / len * 8;
             const auto put = [&](const gs::Vertex& v, float ex, float ey) {
                 Corner c;
-                c.x = (float(v.x) + ex) * px + ax, c.y = (float(v.y) + ey) * py + 0.5f, c.z = float(std::min(v.z, zmax)) * per_z;
+                c.x = (float(v.x) + ex) * px + ax, c.y = (float(v.y) + ey) * py + mid_y_, c.z = float(std::min(v.z, zmax)) * per_z;
                 std::memcpy(&c.rgba, p.flat ? b.rgba : v.rgba, 4);
                 c.s = v.s * su - v.q * ou, c.t = v.t * sv - v.q * ov, c.q = v.q;
                 c.fog = v.fog;
@@ -436,14 +437,14 @@ bool Recorder::strip(const gs::DrawState& d, const Strip& s) {
     const auto& m = r.map;
     const float per_z = (d.zmax == 0xFFFF ? 1 / 65536.0f : d.zmax == 0xFFFFFF ? 1 / 16777216.0f : 1 / 4294967296.0f) / 16;
     const u32 deepest = std::min(d.zmax, 0xFFFFFFu) << 4; // the packet has it four bits up
-    const float px = scale_x_ / 16 * d.narrow, ax = d.aside * scale_x_ + 0.5f, py = scale_y_ / 16;
+    const float px = scale_x_ / 16 * d.narrow, ax = d.aside * scale_x_ + mid_x_, py = scale_y_ / 16;
     alignas(16) Corner made[kStrip];
     for (u32 k = s.last[0] - 2; k <= s.last.back(); k++) {
         const u8* const from = s.places + 48 * k;
 #ifdef __ARM_NEON
         const uint32x4_t at = vminq_u32(vandq_u32(vld1q_u32(reinterpret_cast<const u32*>(from + 32)), (uint32x4_t){0xFFFF, 0xFFFF, 0x0FFFFFF0, 0}), (uint32x4_t){0xFFFF, 0xFFFF, deepest, 0});
         const float32x4_t moved = vcvtq_f32_s32(vsubq_s32(vreinterpretq_s32_u32(at), (int32x4_t){s.ox, s.oy, 0, 0}));
-        const float32x4_t place = vmlaq_f32((float32x4_t){ax, 0.5f, 0, 0}, moved, (float32x4_t){px, py, per_z, 0});
+        const float32x4_t place = vmlaq_f32((float32x4_t){ax, mid_y_, 0, 0}, moved, (float32x4_t){px, py, per_z, 0});
         const uint8x8_t rgba = vmovn_u16(vcombine_u16(vmovn_u32(vld1q_u32(reinterpret_cast<const u32*>(from + 16))), vdup_n_u16(0)));
         const float32x4_t stq = vld1q_f32(reinterpret_cast<const float*>(from));
         const float32x4_t map = vmlsq_lane_f32(vmulq_f32(stq, (float32x4_t){m.su, m.sv, 1, 0}), (float32x4_t){m.ou, m.ov, 0, 0}, vget_high_f32(stq), 0);
@@ -463,7 +464,7 @@ bool Recorder::strip(const gs::DrawState& d, const Strip& s) {
             return v;
         };
         const float q = real(8);
-        made[k] = {float(s32(word(32) & 0xFFFF) - s.ox) * px + ax, float(s32(word(36) & 0xFFFF) - s.oy) * py + 0.5f, float(std::min(word(40) & 0x0FFFFFF0, deepest)) * per_z,
+        made[k] = {float(s32(word(32) & 0xFFFF) - s.ox) * px + ax, float(s32(word(36) & 0xFFFF) - s.oy) * py + mid_y_, float(std::min(word(40) & 0x0FFFFFF0, deepest)) * per_z,
                    u32(from[16]) | u32(from[20]) << 8 | u32(from[24]) << 16 | u32(from[28]) << 24, real(0) * m.su - q * m.ou, real(4) * m.sv - q * m.ov, q, word(44) >> 4 & 0xFF};
 #endif
     }
@@ -582,7 +583,7 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     // The GS's pixels to the target's space, from -1 to 1: x times one and w times another. The game draws
     // a place again for a layer over it, at the same depth: strips have it in whole steps, so what is under is put a step farther here
     // and what goes over it a step nearer.
-    const float sx = scale_x_ * d.narrow * 2 / float(on.w), tx = (d.aside * scale_x_ + 0.5f) * 2 / float(on.w) - 1, sy = scale_y_ * 2 / float(on.h), ty = 1.0f / float(on.h) - 1;
+    const float sx = scale_x_ * d.narrow * 2 / float(on.w), tx = (d.aside * scale_x_ + mid_x_) * 2 / float(on.w) - 1, sy = scale_y_ * 2 / float(on.h), ty = mid_y_ * 2 / float(on.h) - 1;
     // The chip's own rounding is not the same for every program (a sixteenth of a step): one layer over another that has left its depth goes a
     // little nearer still. Without it they come and go on the console.
     if (const u32 whose = joints ? place.id : 0; over_id_ != whose || std::memcmp(over_, place.clip, sizeof over_) != 0) {
