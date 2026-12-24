@@ -85,8 +85,7 @@ void Recorder::begin(Frame& to) {
         scale_x_ = x, scale_y_ = y;
         targets_.clear(), epoch_++; // made again at the new size
     }
-    if (full_ && --full_ == 0)
-        put_.clear(), last_put_ = 0, meshes.corners_used = 0, meshes.order.clear();
+    moved_ = 0, last_put_ = 0;
     if (look.filter != now_filter_)
         now_filter_ = look.filter, epoch_++;
     if (look.half_textures != now_half_) {
@@ -478,7 +477,7 @@ bool Recorder::strip(const gs::DrawState& d, const Strip& s) {
 }
 
 bool Recorder::takes(const std::shared_ptr<const gs::Mesh>& m) {
-    if (!meshes.corners || !to_ || full_)
+    if (!meshes.corners || !to_)
         return false;
     if (!m)
         return look.models != 3;
@@ -487,20 +486,44 @@ bool Recorder::takes(const std::shared_ptr<const gs::Mesh>& m) {
         return false;
     if (m->id == last_put_)
         return true;
-    if (const auto at = put_.find(m->id); at != put_.end()) {
-        last_put_ = m->id, last_ = at->second;
-        return true;
+    const auto at = put_.find(m->id);
+    const bool known = at != put_.end(), next = known && meshes.parts > 1 && at->second.part == (meshes.part + 1) % meshes.parts;
+    if (!known || (next && (full_ || moved_ < kMoved))) {
+        if (put(*m)) {
+            moved_ += next ? u32(m->corners.size()) : 0;
+        } else if (!known || full_) {
+            return false;
+        } else {
+            last_ = at->second;
+        }
+    } else {
+        last_ = at->second;
     }
-    const u32 n = u32(m->corners.size()), kPart = Meshes::kPart;
-    u32 at = (meshes.corners_used + 1) & ~1u; // pairs, some of them
-    if (at / kPart != (at + n - 1) / kPart) // all of one within its 65,536
-        at = (at / kPart + 1) * kPart;
-    if (at + n > meshes.parts * kPart) {
-        full_ = 4;
-        return false;
-    }
-    std::memcpy(meshes.corners + at, m->corners.data(), n * sizeof(gs::MeshCorner));
     last_put_ = m->id;
+    part_last_[last_.part] = number_;
+    return true;
+}
+
+// Copies a mesh into the part being filled, or into the next when that is full.
+bool Recorder::put(const gs::Mesh& mesh) {
+    const gs::Mesh* const m = &mesh;
+    const bool wide = m->bones || m->pairs;
+    const u32 n = u32(m->corners.size());
+    u32 in = (meshes.used + 1) & ~1u; // pairs, some of them
+    if (n > meshes.most)
+        return false;
+    if (in + n > meshes.most) { // all of one within its 65,536
+        const u32 next = (meshes.part + 1) % meshes.parts;
+        full_ = number_ - part_last_[next] < 4;
+        if (full_)
+            return false;
+        std::erase_if(put_, [&](const auto& e) { return e.second.part == next; });
+        meshes.part = next, meshes.used = in = 0, meshes.begun++;
+        meshes.order[next].clear();
+    }
+    const u32 at = meshes.part * Meshes::kPart + in;
+    std::vector<u16>& order = meshes.order[meshes.part];
+    std::memcpy(meshes.corners + at, m->corners.data(), n * sizeof(gs::MeshCorner));
     // The normals of what is lit or mirrors, in the corners' spare words: on an octahedron, by two numbers of 16 bits.
     for (u32 k = 0; k < n && k < m->normals.size() && !wide; k++) {
         const auto& v = m->normals[k];
@@ -519,10 +542,10 @@ bool Recorder::takes(const std::shared_ptr<const gs::Mesh>& m) {
         std::memcpy(static_cast<void*>(&c), &m->corners[k], sizeof c);
         bones = std::max({bones, c.bone[0] + 1u, c.bone[1] + 1u});
     }
-    put_[m->id] = last_ = {at / kPart, at % kPart, u32(meshes.order.size()), bones};
+    put_[m->id] = last_ = {meshes.part, in, u32(order.size()), bones};
     for (const u16 k : m->order)
-        meshes.order.push_back(u16(k + at % kPart / (wide ? 2 : 1)));
-    meshes.corners_used = at + n;
+        order.push_back(u16(k + in / (wide ? 2 : 1)));
+    meshes.used = in + n;
     return true;
 }
 
@@ -696,7 +719,7 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
             f.stats.lost += count / 3;
             return;
         }
-        std::memcpy(f.order + first, meshes.order.data() + kept, count * 2);
+        std::memcpy(f.order + first, meshes.order[o.part].data() + kept, count * 2);
         f.order_used = first + count;
         for (size_t k = 0; k < n; k++)
             now[k].first = first;

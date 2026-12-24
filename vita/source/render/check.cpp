@@ -127,8 +127,8 @@ u32 Screen::check(const Frame& f, const std::function<void(const char*, int, int
     own.parts = 1;
     // In what the picture leaves free: the console has no more of this memory to give.
     const u32 end = (f.order_used + Frame::kOrderStep - 1) & ~(Frame::kOrderStep - 1);
-    if (all.parts < 3 || all.corners_used > 2 * Meshes::kPart || end + kMost > f.order_room) {
-        say("check: no room (%u corners of meshes, %u of %u of the order)", all.corners_used, f.order_used, f.order_room);
+    if (all.parts < 3 || all.begun > 1 || end + kMost > f.order_room) {
+        say("check: no room (%u parts of meshes begun, %u of %u of the order)", all.begun, f.order_used, f.order_room);
         return 0;
     }
     own.corners = all.corners + 2 * Meshes::kPart;

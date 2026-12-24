@@ -75,7 +75,7 @@ int main(int argc, char** argv) {
     bool meshes = true, times = false;
     std::string programs;
     std::string from, pad, saves = "/tmp/view-saves", out = "build/view", shots;
-    int frames = 600, mode = 2, check = -1, cost = -1, heap = 0;
+    int frames = 600, mode = 2, check = -1, cost = -1, loose = 0, heap = 0;
     Setup setup;
     Recorder::Look look;
     bool software = false;
@@ -90,6 +90,7 @@ int main(int argc, char** argv) {
         else if (a == "--out") out = next();
         else if (a == "--shots") shots = next();
         else if (a == "--time") times = true;
+        else if (a == "--loose") loose = std::atoi(next()); // names the pictures with so many triangles or more outside the meshes
         else if (a == "--heap") heap = std::atoi(next()), mallopt(M_ARENA_MAX, 1); // the memory in use, every so many frames
         else if (a == "--cost") cost = std::atoi(next()); // what that frame's parts cost this machine's chip (render/chip.cpp)
         else if (a == "--check") check = std::atoi(next()); // that frame's models one by one (render/check.cpp)
@@ -129,6 +130,8 @@ int main(int argc, char** argv) {
     std::filesystem::create_directories(out);
     Eyes eyes(saves);
     eyes.recorder.look = look, eyes.software = software;
+    if (const char* most = std::getenv("MESH_ROOM")) // corners of a part to be used, to try its turns
+        eyes.recorder.meshes.most = std::min(u32(std::atoi(most)), Meshes::kPart);
     if (meshes && !screen.room(eyes.recorder.meshes, 3))
         return 1;
     Game game(eyes, disc);
@@ -142,9 +145,11 @@ int main(int argc, char** argv) {
         setup.before(game.ram(), f);
         const Game::Shown shown = game.frame(scripted(pad, f), setup.second(f));
         eyes.recorder.end(shown.fade, shown.fade_amount, shown.again);
+        if (const u32 one_by_one = frame.stats.prims - frame.stats.meshes - frame.stats.strips; loose && int(one_by_one) >= loose)
+            std::printf("%d: %u triangles one by one, %u of meshes, part %u begun\n", f, one_by_one, frame.stats.meshes, eyes.recorder.meshes.begun);
         if (heap && f % heap == 0) {
             const struct mallinfo2 m = mallinfo2();
-            std::printf("%d: mode %u heap %zu KB, textures %zu KB, meshes %u corners\n", f, rd32(game.ram(), 0x357D38), (m.uordblks + m.hblkhd) / 1024, eyes.recorder.texture_bytes() / 1024, eyes.recorder.meshes.corners_used);
+            std::printf("%d: mode %u heap %zu KB, textures %zu KB, meshes %u corners\n", f, rd32(game.ram(), 0x357D38), (m.uordblks + m.hblkhd) / 1024, eyes.recorder.texture_bytes() / 1024, eyes.recorder.meshes.begun * Meshes::kPart + eyes.recorder.meshes.used);
         }
         if (f == cost)
             screen.cost(frame);
@@ -179,7 +184,7 @@ int main(int argc, char** argv) {
         char name[32];
         std::snprintf(name, sizeof name, "/f%05d.png", f);
         write_png(out + name, Screen::kWidth, Screen::kHeight, rows.data());
-        std::printf("%d: prims %u (%u of meshes, %u by the strip; %u corners and %zu of the order kept) corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u; program changes %u, scissors %u\n", f, frame.stats.prims, frame.stats.meshes, frame.stats.strips, eyes.recorder.meshes.corners_used, eyes.recorder.meshes.order.size(), screen.stats.corners, screen.stats.draws, screen.stats.tests,
+        std::printf("%d: prims %u (%u of meshes, %u by the strip; %u corners in part %u) corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u; program changes %u, scissors %u\n", f, frame.stats.prims, frame.stats.meshes, frame.stats.strips, eyes.recorder.meshes.used, eyes.recorder.meshes.begun, screen.stats.corners, screen.stats.draws, screen.stats.tests,
                     screen.stats.scenes, screen.stats.programs, eyes.recorder.texture_bytes() / 1024, frame.stats.texels, frame.stats.lost, screen.stats.turns, screen.stats.clips);
     }
 }

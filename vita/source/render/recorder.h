@@ -36,9 +36,13 @@ constexpr u16 kNoSlot = 0xFFFF;
 struct Meshes {
     static constexpr u32 kPart = 65536;
     gs::MeshCorner* corners = nullptr;
-    std::vector<u16> order;
+    // The parts are filled in turn. What the game still draws of the next one is copied into the one being filled, a little
+    // a frame, and the next is begun again when the chip has done with it.
+    static constexpr u32 kParts = 4;
+    std::vector<u16> order[kParts];
     u32 parts = 0; // room: so many times 65,536 corners
-    u32 corners_used = 0;
+    u32 part = 0, used = 0, begun = 0; // the one being filled, its corners, and how many have been begun since the first
+    u32 most = kPart; // of a part, to be used: less to try the turns
 };
 // A fighter's batch: its bones, three rows each to be multiplied with a place and one, and its lights in the colours' scale.
 struct Skin {
@@ -224,7 +228,11 @@ private:
     std::unordered_map<u64, Put> put_;
     u64 last_put_ = 0; // the mesh asked for last, and where it is
     Put last_{};
-    int full_ = 0; // frames until the meshes' memory is begun again: the chip may still draw from it
+    static constexpr u32 kMoved = 4096; // corners copied out of the next part a frame, or one mesh
+    int part_last_[Meshes::kParts] = {-9, -9, -9, -9}; // the last picture that drew from each
+    u32 moved_ = 0; // in this frame
+    bool full_ = false; // no room, and the chip may still draw from the next part: nothing more is drawn from it
+    bool put(const gs::Mesh& m);
     float over_[4][4] = {}; // where the last mesh was put, and how many see-through layers have left their depth there
     u32 layers_ = 0, over_id_ = 0;
     u64 over_key_ = 0; // of over_

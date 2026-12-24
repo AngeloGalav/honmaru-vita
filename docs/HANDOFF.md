@@ -2,6 +2,19 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: the beach's sparkles, and the meshes' memory that ran out; a timing build of core `6b971c6`
+
+The user played `1b084bc3` (`build/console/run-1b084bc3`, three fights, the helper on the fourth core).
+
+- **The sparkles** (stage 5) cost the game thread's drawing: 12 to 14 ms become 20 to 25 (**verified**, the log). On a PC it is some 600 sprites, each with its own look at the material and its own flat model: `CORE-REQUESTS.md` item 5. It is the core's.
+- **A second at 21 fps with 37,044 flat corners and no meshes** (same log, 123.9 s; the GS's worst frame 150 ms) was ours. The memory of the meshes was never begun again but when it was full, and then everything was drawn triangle by triangle for four pictures. A PC's fights take some 80,000 to 110,000 corners each of its 196,608, so it came every second or third fight.
+  Now its three parts are filled in turn: what is still drawn of the next part is copied over, 4,096 corners a frame, and the next is begun again four pictures after the last that drew from it.
+  **Verified on a PC**: with parts of 33,000 and 40,000 corners (stage 0) and 24,000 (stage 3), 2 to 11 turns, 27 pictures are the same as without a turn; four runs of 5,001 frames at the real size never have 5,000 triangles outside the meshes (`view --loose 5000`). With parts hardly larger than what one picture draws (some 5,000 to 29,000 corners) it falls back to triangles now and then, and those pictures differ. `MESH_ROOM=n` for `view` makes the parts smaller. **Not yet on the console.**
+- **Two programs were compiled during that fight** (266 and 442 ms, the picture stood still). The console's three new ways of drawing are in `vita/programs.txt`.
+- One more slow picture at 177.1 s (224 ms, no texture, no program): **unknown**.
+
+**For timing only: core `6b971c6`** (not merged; `65e1aaa` neither, both wait for the core agent's word and the user's yes). The game waits for the cloth at the drawing's end, and there may be two helpers (`Platform::second_helper()`): ours are the fourth core and core 1. `build/second/ready` = `74eaea33`, from this port's `3d60d9c`; `second.txt` = `0` on the card leaves the second out. It runs in Vita3K; its times there mean nothing. **Not yet on the console.**
+
 ## 2026-12-24: core `65e1aaa` on the console: a fight's first picture in half the time; the fourth core in the entrances
 
 Build `9692b12a`, the helper on the fourth core (the log says so), one run of each fight (`build/console/run-prep2-light`, `run-prep2-yours`). **Verified**. The fight of `c4d2e9f`'s timing is the first column's:

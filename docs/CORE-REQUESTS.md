@@ -54,3 +54,11 @@ A number to test against: the run above stays under some 80 MB however long it i
 - The console can give two: one on the fourth core (with the user's plugin), one on core 1. A second `Platform` call, null where there is none, would do.
 - And the cloth itself in less time, if the results can stay the same: 28 and 30 cost some three and a half times what 65 does.
 - **Measured since**: with the helper on the fourth core, alone there, the same fight (56 and 28) has 21.4 to 23.4 ms of routines, as on core 1. So a better place for the helper is no help; waiting later, or less cloth to work out, is what is left.
+
+## 5. The beach's water: hundreds of sprites, each drawn alone
+
+- **Seen** (the user, on the console): heavy slowdowns with the water's sparkles on stage 5. In the log of `1b084bc3` (57 against 64) the game's drawing goes from 12 to 14 ms a frame to 20 to 25 in those seconds, the flat corners from about 1,000 to 3,700 to 4,900; 34 to 40 fps become 25 to 30. The routines stay at 13 to 14.5 ms.
+- **Measured on a PC** (core `17c0930`, `play --mode 2 --stage 5 --kind 1 --files 57,64 --pad 0-99999:cross --meshes`, the fastest of six runs a frame): with splashes some 600 sprites come through `sprite_or_older`, against 113 in a calm moment. `draw_sprites` is 590 to 700 us instead of 150.
+  Of the 656 us of `sprite_or_older`, `Models::add_flat` is 225 (607 calls) and `Images::material` 164 (607 calls), 93 of those in `Images::lies` (1,214 calls); `send` grows from 122 to 186 us. The stage (`draw_stage`) and the flocks stay the same.
+- Nearly all of them have the same picture: 596 of 829 triangles of a frame are of one texture. They come in 624 to 647 calls of the painter.
+- **Asked for**: look the material up once for sprites of the same words one after the other, and give them on as one run of flat corners in one call, in the same order. The painter takes any number of triangles in a call.
