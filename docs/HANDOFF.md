@@ -2,6 +2,16 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: e512dda5 on the console: no collapse, the game's thread is the limit
+
+- Installed and started with Angelo's yes, all test files deleted; played by hand, three fights in 220 s (`build/console/run-e512dda5`). No crash.
+- **The collapse did not come back**: 20 to 33 fields a second inside the fights, 5 to 7 scenes in every sample (one each 5 s). Which fighters played isn't in the log, so that the sword was among them is not verified.
+- **Black polygons: still there** (Angelo). So the depth's rounding was not the cause, or not all of it. **Put off by Angelo**: "for now let's just ignore them".
+- **The limit** (core `64530df`): the game's thread, 35 to 49 ms in most of the fights, of it routines 20 to 25 and drawing 15 to 18; it waited 0 to 7 ms for the others. The picture's thread with its wait for the chip came to 24 to 41 ms,
+  the GS's to 17 to 40. All three are over 16.7.
+- As fights begin single pictures still take 100 to 379 ms, in the second and third fight too: **unexplained**, and not only programs made for the first time.
+- The heap grew from 126 to 148 MB over the three fights (`docs/CORE-REQUESTS.md`, 1; the core of `7d22a5d` has a cure).
+
 ## 2026-12-24: Yoshimitsu's sword brought a fight to 0.3 pictures a second
 
 - **Angelo's report** (console, the timing build of the entry below, a story's fight against Yoshimitsu, played by hand): slower and slower, then 1 picture a second; "related to yoshimitsu sword". The log (`build/console/run-timing-light/one-fps.log`):
