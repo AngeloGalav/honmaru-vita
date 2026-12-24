@@ -41,6 +41,7 @@ private:
     std::unique_ptr<Player> player_;
     Thread thread_;
     std::atomic<bool> quit_{false}, over_{false}, playing_{false}; // playing_: the game has begun to show it
+    bool starved_ = false; // no memory for a picture: its thread's
     std::mutex lock_; // for the next three
     Picture ready_;
     int ready_at_ = 0;

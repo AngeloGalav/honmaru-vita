@@ -2,6 +2,17 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: bb15fee0 on the console: faster, and out of memory at an epilogue
+
+- **Angelo's test**: the select and the VS screen are much smoother; fights at 22 to 25 fields a second, some 7 more at a lower resolution.
+- **The crash** (console, `film 2` after 215 s; from the crash dump): `std::bad_alloc` in `CardFilm::take_picture`, 1.1 MB asked for, 25,662 KB free in the heap but in smaller pieces. The picture thread's fault in `sceGxmEndScene`, which the dump names, came of the
+  program giving up. The heap was at 162 MB of 176 just before. That the title's films (28 MB, in it since this build) brought it there is inferred.
+- **Changed**: the heap has 240 MB in place of 176 (the console had 161 MB outside it before the graphics took 24; the log now says what is left). A film without memory for a picture ends, and the game goes on.
+- **Verified (Vita3K)**: the first film plays with the new heap, 95 MB left over; with the failure forced at its 90th picture the film ends and the game reaches a fight. **Not verified**: an epilogue on the console with it.
+- **What limits a fight now** (console, 960x544, its last 70 seconds): the picture 13 ms, then the chip 29 to 33: some 45 ms, against 27 to 35 for the game and 14 to 15 for the GS. At 649x368 the chip has 4 to 11 ms left and the game is the limit.
+- **Unknown**: from 60 to 165 s of that log all threads stood still for up to 200 ms at a time, in the menus too; it stopped by itself. Whether the heap goes on growing over a long session.
+- The core's full suite at `64530df`: 1,592 of 1,594 pass, and the two known ones fail.
+
 ## 2026-12-24: who does what; the title, the fight's start, the fog
 
 - **Angelo's decision**: all of `core/` belongs to the agent on `speed/core` now; this side keeps honmaru-vita, its renderer, the packer and the title's film. Wishes for the core go to that agent; what this renderer relies on is in
@@ -13,7 +24,7 @@
 - **Two draws in one**: a tested surface was drawn for what passes and again for what fails; where both put out the same and leave no other depth it is one draw without a test now. Tested draws: stage 1, 92 to 62; 3, 792 to 754; 5, 368 to 312; 9, 146 to 102.
 - **Clouds and sparks with a whole picture each** have no limits for their texels any more, so the chip can fetch them before the program runs.
 - **Verified (PC)**: ten stages, frames 500 and 800: the same to the byte but for 12 pixels of stage 0, up to 80 of stage 6 (by 1) and 398 of stage 2, whose spray is nearer to the exact drawing now. Stages 1 and 6 run in Vita3K without an error.
-- Built as `bb15fee0...` in `build/ready`. **Not on the console**: it needs Angelo's yes.
+- Built as `bb15fee0`; on the console since the same day.
 - **Unknown**: the chip's time for all this on a real Vita. There is no log of stage 6 from it.
 - **Left**: the fog at a lower resolution, if a log says that it needs it; surfaces whose tested part alone leaves its depth (stage 3) are still two draws with a test.
 

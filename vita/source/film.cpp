@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 #include "log.h"
 
@@ -162,6 +163,8 @@ void CardFilm::work() {
     while (!quit_) {
         take_sound();
         const bool any = take_picture();
+        if (starved_)
+            break;
         // The end: the player says so, or nothing has come for three seconds.
         if (!any && pictures_ && (!sceAvPlayerIsActive(player_->at) || sceKernelGetProcessTimeLow() - last_us_ > 3000000))
             break;
@@ -183,7 +186,14 @@ bool CardFilm::take_picture() {
         return false;
     const u32 t0 = sceKernelGetProcessTimeLow();
     const size_t w = size_t(width), pitch = (w + 15) & ~size_t(15), rows = (size_t(height) + 15) & ~size_t(15);
-    made_.resize(w * size_t(height));
+    try {
+        made_.resize(w * size_t(height));
+    } catch (const std::bad_alloc&) { // the film ends; the game goes on
+        const struct mallinfo m = mallinfo();
+        say("film: no memory for a picture: %u KB of the heap in use, %u KB free in it", unsigned(m.uordblks) / 1024, unsigned(m.fordblks) / 1024);
+        starved_ = true;
+        return false;
+    }
     // Video memory is slow to read by pieces: a line at a time into the cache.
     alignas(16) static u8 luma[2][1280], chroma[1280];
     for (int y = 0; y < height; y += 2) {

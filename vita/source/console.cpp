@@ -212,7 +212,9 @@ bool Console::start_graphics(std::string& err) {
         return err = "no memory for the picture's corners", false;
     if (!screen_.room(recorder_.meshes, 3)) // 6 MB: a fight has 1
         say("graphics: no memory for the models' meshes: drawn the slow way");
-    say("graphics: ready");
+    free = {}, free.size = sizeof free;
+    sceKernelGetFreeMemorySize(&free);
+    say("graphics: ready; %d MB of memory are nobody's", int(free.size_user) >> 20);
     return true;
 }
 

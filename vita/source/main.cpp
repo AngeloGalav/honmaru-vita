@@ -16,7 +16,7 @@
 
 // The program's memory: the C library's heap, and one for Sony's shader compiler.
 extern "C" {
-int _newlib_heap_size_user = 176 * 1024 * 1024;
+int _newlib_heap_size_user = 240 * 1024 * 1024; // 176 were full after two fights and a film. Outside it: 24 for the graphics, 24 for the compiler, the console's players
 unsigned int sceLibcHeapSize = 24 * 1024 * 1024;
 }
 
