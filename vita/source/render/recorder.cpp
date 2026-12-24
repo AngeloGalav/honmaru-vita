@@ -557,7 +557,9 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     }
     // Three are not enough for a model of twenty (stage 9's floor): what comes again on the very same surface goes higher by itself.
     u32 again = 0;
-    if (d.abe && o.depth_write && part.count) {
+    // What must be nearer than what is there (ztst 3: thrown shadows) is not to darken a place twice: always the same step, and not counted.
+    const bool once = d.ztst == 3;
+    if (d.abe && !once && o.depth_write && part.count) {
         u32 words[3];
         std::memcpy(words, &m.corners[m.order[part.first]].x, sizeof words);
         u64 key = over_key_ + part.count;
@@ -565,8 +567,8 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
             key = (key ^ w) * 0x9E3779B97F4A7C15ull, key ^= key >> 29;
         again = surfaces_[key]++;
     }
-    const float step = d.abe ? 1.0f + 0.25f * float(std::min(layers_, 3u) + std::min(again, 3u)) : -1.0f;
-    layers_ += d.abe && o.depth_write;
+    const float step = !d.abe ? -1.0f : once ? 1.0f : 1.0f + 0.25f * float(std::min(layers_, 3u) + std::min(again, 3u));
+    layers_ += d.abe && !once && o.depth_write;
     const float deep = d.zmax == 0xFFFF ? 65536.0f : d.zmax == 0xFFFFFF ? 16777216.0f : 4294967296.0f;
     Place p;
     for (int k = 0; k < 4; k++) {

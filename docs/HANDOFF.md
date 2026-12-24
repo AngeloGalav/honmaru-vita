@@ -9,7 +9,10 @@
 - **Compare with `view --no-meshes` (the exact drawing), not with the build before**: stage 9's floor slots were dark in `06a7edcf...` and ought to shine; stage 0's runway had white dots. Pixels more than 24 off at frame 800, stage 9: 4,258 to 1,047.
 - **Verified (PC)**: a count of layers up to three left two of stage 9's at the very same depth; with a console's rounding put in, 2,516 pixels changed, 4 now that repeats of one surface are counted by themselves. Layers closer than a step (0.25) broke stage 4.
 - 44 programs more: the first start has to compile them. **Unknown**: whether the Vita's compiler takes them all, and what they cost the chip.
-- Built as `3a10379e...` in `build/ready`. **Not on the console**: it needs Angelo's yes.
+- **Shadows** (ztst 3) are thrown twice on the same ground and count on the second one failing there: always the same step, or they come out too dark (the exact drawing told; `3a10379e...` had it wrong).
+- **Vita3K** (Angelo, 2026-12-24: "you can use vita3k for now"; stages 0, 3, 4, 9 and 11, in folders of their own): all 99 programs compile, the check finds 0 wrong, the pictures are right. Its times say nothing about the console's.
+  `profile.txt`'s pictures: every second one is black, in the builds before too; it is how they are read (**inferred**).
+- Built as `f8d86463...` in `build/ready`. **Not on the console**: it needs Angelo's yes.
 
 ## 2026-12-24: where the GS's time was, and the first of it gone to the chip
 
@@ -41,7 +44,7 @@
 - **On the console** (`46a0720b...`, copied and started with Angelo's yes, 2026-12-24): "flicker is fixed" (Angelo). The program before is in `build/console/before-46a0720b/`.
 - **The console's times** (`04e51052`, stage 0): 15.7 to 17.2 fields a second; the game 58 to 63 ms (routines 33 to 37, drawing 23 to 28), the GS 33 to 58 (almost all of it "geometry"), the picture 12 to 23. 16.1 million instructions a frame
   don't explain that by themselves.
-- **No Vita3K** unless Angelo says so (Angelo, 2026-12-24).
+- **Vita3K** only when Angelo says so; allowed "for now" since 2026-12-24, after a stop the same day.
 - **Another agent** works on the core's speed in `../tekken4-decomp-speed`, branch `speed/core`. The GS and mesh side stays here.
 
 ## 2026-12-24, later: only the fighters are torn; the bones' numbers
