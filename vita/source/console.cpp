@@ -143,6 +143,8 @@ bool Console::open(std::string& err) {
         say("loads: no thread for them");
     if (!helper_.open())
         say("helper: no thread for it");
+    else
+        say("helper: on %s", helper_.fourth() ? "the fourth core" : "core 1, the fourth is closed");
     game_ = std::make_unique<Game>(*this, disc_);
     apply_look();
     // For the tests: straight into a fight. fight.txt on the card: the kind of game (1: the computer against itself), the stage, the two fighters' files.

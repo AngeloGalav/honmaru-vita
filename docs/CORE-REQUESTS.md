@@ -42,3 +42,12 @@ A number to test against: the run above stays under some 80 MB however long it i
 - **With `17c0930`** (Kazuya against Yoshimitsu, `run-helper-light`): 9.1 to 10.6 ms in the first seconds of the fight's pictures, 13 to 14 after. Another fight, maybe other fighters: not to be compared with the one above.
 - Counted on the PC (core `64530df`, the same two fighters), the ARM instructions of a frame do **not** double: 7.3 to 7.8 M in Kazuya's entrance, 6.5 to 7.1 in Yoshimitsu's, 8.6 to 8.8 in the fight. So either other fighters cost far more, or it is time not spent on instructions (the memory: a guess).
 - **Asked for**: what the second entrance does that the first doesn't, if it is known.
+- **Answered**: it is the cloth (HANDOFF.md, "`8ad94ece` on the console"). The files are **56 (first) and 28 (second), stage 0**, story; also 57 and 30 on stage 0, 57 and 5 on stage 5. With `17c0930` and the helper the routines go from 10.5 to 11.3 ms in the first entrance to 15.9 in the second and 19 to 24 in the fight.
+  On a PC, without a helper, the cloth is 40 to 50 % of `Game::step` with 56 and 28: `play --files 56,28 --pad 230:cross,560:cross,760:start`.
+
+## 4. The cloth waited for later, and a second helper
+
+- The game waits for the cloth at the end of `fight_frame`. With heavy cloth it is likely still at work then (**inferred**: the routines stay at 19 to 24 ms with 56 and 28, 13 to 14 with Kazuya and Yoshimitsu). `rig_frame.h` says that the cloth reaches nothing but the picture.
+- **Asked for**: wait for it only where the fighters are drawn, if nothing before that reads it. The stage's job would then come while the cloth's is still going, so there would have to be two helpers.
+- The console can give two: one on the fourth core (with the user's plugin), one on core 1. A second `Platform` call, null where there is none, would do.
+- And the cloth itself in less time, if the results can stay the same: 28 and 30 cost some three and a half times what 65 does.

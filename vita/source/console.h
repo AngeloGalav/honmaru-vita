@@ -7,6 +7,9 @@
 #include <atomic>
 #include <memory>
 
+#include <psp2/kernel/cpu.h>
+#include <psp2/kernel/threadmgr.h>
+
 #include "card.h"
 #include "common/threads.h"
 #include "game/game.h"
@@ -67,17 +70,20 @@ private:
     bool open_ = false;
 };
 
-// Works out a part of the game's frame beside it. On the picture thread's core and before it: behind it, it was held up in the middle of a
-// part and the game waited (docs/HANDOFF.md, 2026-12-24).
+// Works out a part of the game's frame beside it. On the fourth core where a plugin has opened it (CapUnlocker); else on the picture
+// thread's, before that one: behind it, it was held up in the middle of a part and the game waited (docs/HANDOFF.md, 2026-12-24).
 class Helper final : public Reader {
 public:
     ~Helper() override { close(); }
     bool open() {
         return open_ = thread_.start("honmaru helper", 92, 1, 256 << 10, [this] {
+            fourth_ = sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_SYSTEM) >= 0; // refused: it stays
+            settled_.raise();
             for (go_.wait(); !quit_; go_.wait())
                 job_(), over_ = true, ended_.raise();
         });
     }
+    bool fourth() { return settled_.wait(), fourth_; } // once, after open()
     void close() {
         if (open_)
             quit_ = true, go_.raise(), thread_.join();
@@ -96,7 +102,8 @@ public:
 
 private:
     Thread thread_;
-    Signal go_{"honmaru help"}, ended_{"honmaru has helped"};
+    Signal go_{"honmaru help"}, ended_{"honmaru has helped"}, settled_{"honmaru helper is there"};
+    bool fourth_ = false;
     std::function<void()> job_;
     std::atomic<bool> over_{true}, quit_{false};
     bool open_ = false;

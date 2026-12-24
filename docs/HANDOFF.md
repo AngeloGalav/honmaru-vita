@@ -2,6 +2,26 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: `8ad94ece` on the console; the cloth is what the second entrance costs; the helper goes to the fourth core
+
+Played by the user (`build/console/run-8ad94ece`), averages of a second in ms; the first fight is files 56 and 28 on stage 0. The build before (`e94611be`, core `64530df`) didn't name its fighters: the user was asked for the same two, and the first pictures have the same 135 textures and 1,180 draws.
+
+| | routines | drawing | picture thread | fields a second |
+| --- | --- | --- | --- | --- |
+| first entrance, before | 13.0 to 13.5 | 10 to 10.5 | 16.6 | 41 to 43 |
+| first entrance, `8ad94ece` | 10.5 to 11.3 | 7.3 | 21.1 to 21.4 | 46 to 47 |
+| second entrance, before | 27.7 to 28.0 | 13.3 to 13.8 | 17 to 18 | 24 |
+| second entrance, `8ad94ece` | 15.9 | 10.3 to 10.5 | **31.3 to 31.5** | 31 |
+| the fight, before | 31 to 34 | 13 to 14 | 9 to 14 | 21 to 23 |
+| the fight, `8ad94ece` | 19.4 to 24.1 | 8.0 to 10.0 | 9 to 17 | 31 to 34 |
+
+The second fight, 57 and 30: 20 to 22 in the fight. The third, 57 and 5 on stage 5: 15 to 16, some 41 fields a second.
+- **The cloth** (`rig_frame`'s work, timed on the PC without a helper, story, the same files; `build/cloth`, not in git): **verified** there. None in the first entrance; then 360 to 430 of 830 to 950 us of `Game::step` with 56 and 28, 355 to 405 of 790 to 900 with 57 and 30, 202 to 232 of 630 to 720 with 57 and 5, 106 to 120 of 580 to 640 with 9 and 65.
+  In all four only the second fighter had any.
+- **So the helper crowds the picture thread** on core 1 with such fighters (**inferred**: 17 to 31 ms in the second entrance with as many draws). The timings that found core 1 as good as the fourth core were of fighters with less cloth.
+- **Changed, as the user asks**: the helper moves itself to the fourth core when it starts, and stays on core 1, before the picture thread, where that is refused. The log says which. **Verified in Vita3K**: refused, core 1, a fight runs. **Not verified**: on the console. Built as `1b084bc3` in `build/fourth`.
+- To the core's agent: `docs/CORE-REQUESTS.md`, 3 and 4.
+
 ## 2026-12-24: core `17c0930` is in, with the helper thread
 
 - Angelo's yes for `17c0930`, and for nothing newer (`c4d2e9f`'s VS screen preparation waits for its suite). `integrate/qwen` and `main` were moved forward to it; the submodule is there.
