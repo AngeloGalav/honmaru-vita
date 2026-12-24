@@ -147,6 +147,7 @@ public:
     Head(const std::string& saves, bool paint) : saves_(saves), paint_(paint) {}
     gs::Painter* painter() override { return late ? static_cast<gs::Painter*>(&queue[0]) : paint_ ? static_cast<gs::Painter*>(&sums) : &none_; }
     Workers& workers() override { return alone_; }
+    Reader* reader() override { return honmaru::LateReader::asked(); }
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override { return films ? std::make_unique<MadeUpFilm>(films, films_by_time) : nullptr; }
     int films = 0; // pictures of a made-up one; none: they are passed over
@@ -177,6 +178,7 @@ __attribute__((noinline)) void measured_frame(Game& game, u32 pad) {
 
 int main(int argc, char** argv) {
     std::string from, pad, saves = "/tmp/play-saves";
+    int slow = 0;
     int frames = 600, every = 60, mode = 2, measure = -1, dump = -1;
     Setup setup;
     std::string ram_to;
@@ -217,6 +219,7 @@ int main(int argc, char** argv) {
         else if (a == "--beside") beside = true; // the pictures on a thread of their own, for the thread sanitizer
         else if (a == "--meshes") paint = false, meshes = true;
         else if (a == "--quiet") quiet = true;
+        else if (a == "--slow") slow = std::atoi(next()); // names the frames whose game took longer, in microseconds
         else from = a;
     }
     std::string err;
@@ -254,6 +257,8 @@ int main(int argc, char** argv) {
             other.join(), head.queue[1].swap(head.queue[0]);
         const double ms = std::chrono::duration<double, std::milli>(clock::now() - t0).count();
         spent += ms, most = std::max(most, ms);
+        if (slow && ms * 1000 > slow)
+            std::printf("frame %d, mode %u: %.1f ms\n", f, unsigned(game.mode()), ms);
         game.sound().end_field();
         while (game.sound().serve_disc()) {
         }

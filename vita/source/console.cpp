@@ -135,6 +135,8 @@ bool Console::open(std::string& err) {
     if (!data || !disc_.open(data, err))
         return false;
     say("data: open");
+    if (!reader_.open())
+        say("loads: no thread for them");
     game_ = std::make_unique<Game>(*this, disc_);
     apply_look();
     // For the tests: straight into a fight. fight.txt on the card: the kind of game (1: the computer against itself), the stage, the two fighters' files.

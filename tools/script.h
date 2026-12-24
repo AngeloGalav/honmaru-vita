@@ -7,9 +7,11 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/bytes.h"
 #include "fight/dispatch.h"
+#include "platform/platform.h"
 
 namespace honmaru {
 using t4r::u8, t4r::u16, t4r::u32;
@@ -22,7 +24,9 @@ inline u32 button(const std::string& s) {
     std::fprintf(stderr, "what button is %s?\n", s.c_str());
     std::exit(2);
 }
+inline int script_frame = 0; // the last asked for
 inline u32 scripted(const std::string& script, int frame) {
+    script_frame = frame;
     u32 bits = 0;
     for (size_t a = 0; a < script.size();) {
         const size_t end = std::min(script.find(',', a), script.size());
@@ -38,6 +42,34 @@ inline u32 scripted(const std::string& script, int frame) {
     }
     return bits;
 }
+
+// For tests: reads that are over only when they have been asked after so many times (LOADS=n in the environment; without it, at once), from the
+// field LOADS_FROM on.
+class LateReader final : public t4r::Reader {
+public:
+    static t4r::Reader* asked() {
+        static LateReader one;
+        const char* const n = std::getenv("LOADS");
+        const char* const from = std::getenv("LOADS_FROM");
+        return n ? one.late_ = std::atoi(n), one.from_ = from ? std::atoi(from) : 0, &one : nullptr;
+    }
+    void start(std::function<void()> job) override { job_ = std::move(job), left_ = script_frame >= from_ ? late_ : 0; }
+    bool done() override {
+        if (left_-- > 0)
+            return false;
+        return wait(), true;
+    }
+    void wait() override { // before it is over, the game would stand still for it
+        if (job_ && left_ >= 0)
+            std::fprintf(stderr, "stood still: a read asked for with %d to go, frame %d\n", left_ + 1, script_frame);
+        if (job_)
+            std::exchange(job_, nullptr)();
+    }
+
+private:
+    std::function<void()> job_;
+    int late_ = 0, left_ = 0, from_ = 0;
+};
 
 // A game set up from outside, for tests: call `before` ahead of every frame.
 struct Setup {

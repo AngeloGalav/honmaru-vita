@@ -2,6 +2,16 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: the game's reads go on beside it
+
+- `CardReader` (`vita/source/console.h`): the game's own reads of the card on a thread of core 1, in pieces of 128 KB. The core with it: `J9: let a port read the disc beside the game`, and `speed/core`'s cheaper maths.
+- Why: on the character select every move of the cursor reads 1.35 to 1.6 MB; the log of `06a7edcf` has frames of 150 to 280 ms of the game thread's there. The VS screen loads through the same routine (Angelo: a big drop there too).
+- `PackSource` holds its lock only for pieces that are packed or kept: the music's reads don't wait for a whole load. **Verified (PC)**: four threads, 1,600 reads, no byte wrong, nothing from the thread sanitizer.
+- `LOADS=n` (with `LOADS_FROM=frame`) makes `view` and `play` get their reads n polls late; `play --slow <us>` names the frames that took longer. What came of it is in the core's HANDOFF.
+- **Vita3K**: select with constant moves, VS screen and fight run through. No gain shown there: the PC's disc is fast. **Unknown**: the gain on the console.
+- Built as `fee0ca41...` in `build/ready`. **Not on the console**: it needs Angelo's yes.
+- **Left**: one long frame as the fight starts (1.4 s in Vita3K, 2.1 s on the console before): the first poses of up to 64 motions at once, `first_poses_cache` in the core. It is calculation, not reading.
+
 ## 2026-12-24: the chip lights, mirrors and throws the parts too
 
 - Programs for what is lit (light 2), mirrors (looks 1, 2, 3 and 7), thrown shadows and silhouettes; normals in the corners' spare words, `Frame::lamps` for the rows. Still by the processor: the moving lit ones and parts cut near the eye.

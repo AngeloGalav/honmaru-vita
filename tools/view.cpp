@@ -37,6 +37,7 @@ public:
     explicit Eyes(const std::string& saves) : saves_(saves) {}
     gs::Painter* painter() override { return software ? nullptr : &recorder; }
     Workers& workers() override { return alone_; }
+    Reader* reader() override { return honmaru::LateReader::asked(); }
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override { return {}; }
     void film_sound(const s16*, size_t, int) override {}

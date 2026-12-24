@@ -32,6 +32,41 @@ struct Settings {
     bool save(const std::string& path) const;
 };
 
+// The game's reads of the card, beside it.
+class CardReader final : public Reader {
+public:
+    ~CardReader() override { close(); }
+    bool open() {
+        return open_ = thread_.start("honmaru reader", 170, 1, 128 << 10, [this] {
+            for (go_.wait(); !quit_; go_.wait())
+                job_(), over_ = true, ended_.raise();
+        });
+    }
+    void close() { // before what it reads from goes
+        if (open_)
+            quit_ = true, go_.raise(), thread_.join();
+        open_ = false;
+    }
+    void start(std::function<void()> job) override {
+        if (!open_)
+            return job();
+        while (ended_.try_wait()) {} // of those nobody waited for
+        job_ = std::move(job), over_ = false, go_.raise();
+    }
+    bool done() override { return over_; }
+    void wait() override {
+        while (!over_)
+            ended_.wait();
+    }
+
+private:
+    Thread thread_;
+    Signal go_{"honmaru read"}, ended_{"honmaru has read"};
+    std::function<void()> job_;
+    std::atomic<bool> over_{true}, quit_{false};
+    bool open_ = false;
+};
+
 class Console final : public Platform {
 public:
     Console();
@@ -49,6 +84,7 @@ public:
     void set_endless_select(bool on) override;
     gs::Painter* painter() override { return &now_; }
     Workers& workers() override { return alone_; }
+    Reader* reader() override { return &reader_; }
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override;
     void film_sound(const s16* pcm, size_t frames, int rate) override { sound_.film(pcm, frames, rate); }
@@ -79,6 +115,7 @@ private:
     Screen screen_;
     SoundOut sound_;
     Disc disc_;
+    CardReader reader_; // (after the disc, before the game)
     std::unique_ptr<Game> game_;
     bool film_up_ = false, profile_ = false;
     bool check_ = false; // check.txt: the models one by one, once

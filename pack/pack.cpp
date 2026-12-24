@@ -70,7 +70,6 @@ bool PackSource::read_at(u64 at, void* to, size_t n) {
         const u32 whole = std::min(kChunkSectors, r->sectors - k * kChunkSectors) * kSector;
         const u32 from = u32(at - (u64(r->first) + u64(k) * kChunkSectors) * kSector);
         u32 take = u32(std::min<u64>(n, whole - from));
-        const std::lock_guard l(lock_);
         if (const PackChunk* c = &chunks_[r->chunk + k]; c->size == whole) { // not packed: straight from the file, with those that follow it there
             const u64 file_at = c->at * 16ull + from;
             u32 last = k, bytes = whole;
@@ -89,6 +88,7 @@ bool PackSource::read_at(u64 at, void* to, size_t n) {
                 continue;
             }
         }
+        const std::lock_guard l(lock_); // (what is read as it is needs none)
         if (take == whole) {
             if (!unpack(r->chunk + k, whole, out))
                 return false;
