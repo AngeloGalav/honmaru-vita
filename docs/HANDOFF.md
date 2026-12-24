@@ -2,6 +2,14 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: core `8a71fcf` tried, not merged
+
+The core agent asks for its merge (it replaces `65e1aaa` and `6b971c6`; its suite has passed, by its word). It waits for the user's own yes. Two builds of this port at `760746b` with it and the port's `Recorder::prepare`:
+
+- `build/next/ready` = `965fedfe`: what a merge would give, without a second helper. `build/third/ready` = `4eb51f5c`: for timing; `second.txt` = `1` on the card gives the second helper on core 1. Both run in Vita3K. **Neither has been on the console.**
+- **Pictures on a PC** (`view`, against core `17c0930`, with a helper and without): 98 of each. The story fight of 56 and 28, stage 0 and stage 2 (52) are the same. Of stages 3, 5 and 6 (46) 17 differ, by 3 of 255 at the most, in 639 pixels at the most; with and without a helper the same ones. The core's joining of flat things is the likely cause (**inferred**: a longer draw has another range of alpha, so it may be blended another way).
+- To be timed on the console: 56 and 28 on stage 0 in story (second entrance, fight), 57 and 64 on stage 5 with splashes, and what the game waits for the helpers.
+
 ## 2026-12-24: the beach's sparkles, and the meshes' memory that ran out; a timing build of core `6b971c6`
 
 The user played `1b084bc3` (`build/console/run-1b084bc3`, three fights, the helper on the fourth core).
