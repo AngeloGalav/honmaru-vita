@@ -165,6 +165,8 @@ unsigned Screen::link(const std::string& vertex, const std::string& fragment, co
     return ok ? p : 0;
 }
 
+// The depth is the GS's, the nearest the greatest, so what is behind the eye is past z = +w. Turned round, with the nearest at -w as other
+// programs have it, far layers fall together: 12,193 wrong pixels on stage 9 where there were 3,863 (PC).
 // The GS's pixel up to the blend, for one way of drawing. Colours are 0 to 1; alphas are one at the GS's 128.
 const Screen::Program& Screen::program(const Draw& d) {
     const auto [at, first] = made_.try_emplace(program_key(d));
@@ -644,11 +646,7 @@ void Screen::draw(const Frame& f) {
                 glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
                 glDepthMask(GL_TRUE);
                 glClearColor(0, 0, 0, t.key >= Canvas::kScreen ? 1.0f : 0.0f);
-#ifdef __vita__
                 glClearDepthf(0);
-#else
-                glClearDepthf(0);
-#endif
                 glClear(GL_COLOR_BUFFER_BIT | (t.depth ? GL_DEPTH_BUFFER_BIT : 0));
                 t.fresh = false;
             }
@@ -672,7 +670,7 @@ void Screen::draw(const Frame& f) {
             continue;
         }
         if (!was) {
-            if (on->size >= 0)
+            if (on->size != -1)
                 glUniform2f(on->size, 2.0f / float(t.w), 2.0f / float(t.h));
             layout = -1;
         }
@@ -755,13 +753,13 @@ void Screen::draw(const Frame& f) {
             else
                 glEnable(GL_SCISSOR_TEST), glScissor(d.clip[0], d.clip[1], d.clip[2], d.clip[3]);
         }
-        if (on->times >= 0 && (!was || d.times[0] != was->times[0] || d.times[1] != was->times[1]))
+        if (on->times != -1 && (!was || d.times[0] != was->times[0] || d.times[1] != was->times[1]))
             glUniform2f(on->times, d.times[0], d.times[1]);
-        if (on->more >= 0 && (!was || d.ref != was->ref || d.fix != was->fix))
+        if (on->more != -1 && (!was || d.ref != was->ref || d.fix != was->fix))
             glUniform2f(on->more, d.ref, d.fix);
-        if (on->fog >= 0)
+        if (on->fog != -1)
             glUniform3fv(on->fog, 1, d.fog_colour);
-        if (on->alphas >= 0)
+        if (on->alphas != -1)
             glUniform2f(on->alphas, d.alphas[0], d.alphas[1]);
         if (d.mesh) {
             if (!was || was->place != d.place) {
@@ -776,13 +774,13 @@ void Screen::draw(const Frame& f) {
                     glUniform4fv(on->bone, int(3 * s.bones), s.bone[0]);
                     glUniform4fv(on->light, 3, s.light[0]), glUniform4fv(on->hue, 3, s.colour[0]);
                     glUniform4fv(on->ambient, 1, s.ambient);
-                    if (on->towards >= 0)
+                    if (on->towards != -1)
                         glUniform4fv(on->towards, 1, s.towards);
                 }
-                if (on->power >= 0 && (!was || was->power[0] != d.power[0] || was->power[1] != d.power[1]))
+                if (on->power != -1 && (!was || was->power[0] != d.power[0] || was->power[1] != d.power[1]))
                     glUniform2f(on->power, d.power[0], d.power[1]);
             }
-            if (on->map >= 0 && (!was || !std::equal(d.map, d.map + 4, was->map)))
+            if (on->map != -1 && (!was || !std::equal(d.map, d.map + 4, was->map)))
                 glUniform4fv(on->map, 1, d.map);
         }
 #ifdef __vita__
@@ -800,6 +798,8 @@ void Screen::draw(const Frame& f) {
             glDrawElements(GL_TRIANGLES, int(d.count), GL_UNSIGNED_SHORT, reinterpret_cast<const void*>(uintptr_t(d.first) * 2));
         else
             glDrawArrays(GL_TRIANGLES, int(d.first), int(d.count));
+        if (one_by_one_)
+            glFinish();
         stats.draws++, stats.tests += d.test != 1;
         was = d.copy ? nullptr : &d;
     }

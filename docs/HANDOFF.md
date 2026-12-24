@@ -2,6 +2,28 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24, morning: still torn; the console is to say why
+
+Angelo played `6078c7be...`: "definitely an improvement, but the meshes are all still broken". The log (`build/console/run-6078c7be/`), MODELS at MESHES at the end:
+
+| A fight, by five seconds | Pictures a second | The game's thread | The GS's | The picture's | Then the chip |
+| --- | --- | --- | --- | --- | --- |
+| MESHES (14,100 to 21,400 triangles of meshes) | 27.7, 23.3, then 14.6 to 15.6 | 35 to 53 ms | 24 to 68 ms | 11 to 23 ms | 12 to 18 ms |
+| the first fight, 5,700 to 9,000 of meshes, the mode not known | 10.8 to 17.2 | 36 to 78 ms | 58 to 93 ms | 11 to 15 ms | 0 to 5 ms |
+
+No crash dump is newer than the program (the last is of 2026-12-23, 23:04).
+
+- **Not the cause** (**verified** as far as said): `-pthread`, the lists at 32 bytes, vitaGL's pool at 64 and `SAFE_DRAW` were all in it. The pack: the same size on the card, and STRIPS draws right from it.
+  The programs the console compiled (126, fetched): every input and constant where vitaGL looks for it (`build/t/gxp.py`). vitaGL's indexed draw, attributes and constants, read through: nothing found.
+- **Tried and taken back**: the depth turned round (nearest at z = -w). On the PC up to 12,193 wrong pixels on stage 9 instead of 3,863: far layers fall together.
+- **New: `Screen::check`** (`render/check.cpp`). Once a start, 40 pictures into a fight with fighters and a stage as meshes, the console draws up to 14 of each one at a time, reads them back and compares them with
+  the place the processor finds; then the same in order, without depth, with the depth turned, with the bones by the processor, all by the processor. The log's `check:` lines have the counts; `check0.rgba` and `check1.rgba`
+  the whole picture as always and with the chip waited for after every draw, `wrong0` to `wrong5` (240 by 136) the first wrong ones: right in blue, the chip's in red.
+  **Verified** on the PC (`view --check <frame>`): no pixel off in stages 0, 3, 6 and 9; with the bones broken on purpose, and with the stage's w broken, it says so and "by the processor" is right.
+- **How to read it**: right one by one but torn in `check0`: the chip gets something while it still changes. "In order" mends it: the reading of the shared corners. "Without depth" or "turned" does: the cutting.
+  "Bones by the processor" does: the bones in the program. Only "all by the processor" does: the division by w.
+- Built as `3b5f9310...` in `build/ready` (`6078c7be...` in `build/ready-6078c7be`), core `b50b301`. **Not on the console.** It draws as the one before.
+
 ## 2026-12-24, 03:00: the core with native drawing
 
 Built, `eboot.bin` `6078c7be...` in `build/ready`, with the core's `b50b301`. **On the console** since 2026-12-24, 02:51, with `backdrop.bin`, after Angelo's written yes (for this copy only); both read back the same,

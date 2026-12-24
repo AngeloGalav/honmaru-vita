@@ -258,6 +258,15 @@ void Console::draw_pictures() {
             glReadPixels(0, 0, Screen::kWidth, Screen::kHeight, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
             write_file(kData + "/shot" + std::to_string(number++ % 8) + ".rgba", {reinterpret_cast<const u8*>(px.data()), px.size() * 4});
         }
+        // Once, two seconds into the first fight with models of both kinds: what the chip makes of them.
+        static int seen = 0;
+        if (const Frame& f = frames_[turn]; seen >= 0 && (seen = f.skins.size() > 8 && f.places.size() > 20 ? seen + 1 : 0) > 40) {
+            seen = -1;
+            say("check: begins; the picture stands still for some seconds");
+            const u32 wrong = screen_.check(f, [](const char* name, int w, int h, const u32* px) { write_file(kData + "/" + name + ".rgba", {reinterpret_cast<const u8*>(px), size_t(w) * size_t(h) * 4}); });
+            say("check: done in %u ms, %u wrong", unsigned((now_us() - t0) / 1000), wrong);
+            screen_.draw(f);
+        }
         const u32 spent = now_us() - t0;
         vglSwapBuffers(GL_FALSE);
         // The chip draws this one while the next is given to it. The one before must be done: its corners are written over next.

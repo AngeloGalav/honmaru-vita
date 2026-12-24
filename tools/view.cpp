@@ -69,7 +69,7 @@ int main(int argc, char** argv) {
     bool meshes = true, times = false;
     std::string programs;
     std::string from, pad, saves = "/tmp/view-saves", out = "build/view", shots;
-    int frames = 600, mode = 2;
+    int frames = 600, mode = 2, check = -1;
     Setup setup;
     Recorder::Look look;
     bool software = false;
@@ -84,6 +84,7 @@ int main(int argc, char** argv) {
         else if (a == "--out") out = next();
         else if (a == "--shots") shots = next();
         else if (a == "--time") times = true;
+        else if (a == "--check") check = std::atoi(next()); // that frame's models one by one (render/check.cpp)
         else if (a == "--models") look.models = std::atoi(next()); // recorder.h
         else if (a == "--programs") programs = next(); // a folder for list.txt: the programs met, for vita/programs.txt
         else if (a == "--backdrop") { // the packer's, as the console has it
@@ -133,6 +134,8 @@ int main(int argc, char** argv) {
         setup.before(game.ram(), f);
         const Game::Shown shown = game.frame(scripted(pad, f), setup.second(f));
         eyes.recorder.end(shown.fade, shown.fade_amount, shown.again);
+        if (f == check)
+            screen.check(frame, [](const char*, int, int, const u32*) {});
         if (shown.painted)
             screen.draw(frame);
         else

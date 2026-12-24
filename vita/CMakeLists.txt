@@ -8,7 +8,7 @@ set(VITAGL ${CMAKE_SOURCE_DIR}/build/deps/vitagl) # made by vita/build.sh
 
 add_executable(honmaru
   source/main.cpp source/console.cpp source/film.cpp source/log.cpp source/last_words.cpp source/card.cpp source/pad.cpp source/sound_out.cpp
-  source/render/recorder.cpp source/render/texels.cpp source/render/screen.cpp)
+  source/render/recorder.cpp source/render/texels.cpp source/render/screen.cpp source/render/check.cpp)
 target_include_directories(honmaru PRIVATE source ${HONMARU}/ports ${VITAGL}/source)
 target_compile_definitions(honmaru PRIVATE HONMARU_VERSION="${VITA_VERSION}")
 # vita-elf-create puts tables of some 4 KB between the code and the data, where the linker leaves 0 to 64 KB: when that is too little,

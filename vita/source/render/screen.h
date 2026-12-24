@@ -24,6 +24,8 @@ public:
     void draw(const Frame& frame); // into its targets, and then to the screen
     // A picture made elsewhere, over the whole of `shape` (0: the screen's).
     void draw_pixels(const u32* px, int w, int h, float shape, bool cut);
+    // For testing: what the chip makes of some of the picture's models, in the log (check.cpp). The number that came out wrong.
+    u32 check(const Frame& frame, const std::function<void(const char* name, int w, int h, const u32* px)>& keep);
     struct {
         u32 draws = 0, scenes = 0, corners = 0, programs = 0;
         u32 tests = 0; // draws whose program can throw pixels away, which costs the chip its hidden-surface removal
@@ -62,6 +64,7 @@ private:
     void quad(unsigned tex, bool linear, float x, float y, float w, float h, float u, float v, const float* fade); // in the bound target
     void show(unsigned tex, float shape, bool cut, const float* fade);
 
+    bool one_by_one_ = false;
     std::string programs_;
     void beforehand();
     void remember();
