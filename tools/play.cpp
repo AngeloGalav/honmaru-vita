@@ -1,6 +1,6 @@
 // The game without a picture or sound, for the tests: from the disc or from the packed data, with scripted buttons. It prints a sum of
 // the game's RAM and one of everything the painter is asked to draw, so two builds or two sources can be compared frame by frame.
-//   play <disc image | data file> --frames N [--pad "560:cross,700-720:down"] [--every N] [--mode 2] [--saves DIR] [--no-paint] [--quiet]
+//   play <disc image | data file> --frames N [--pad "560:cross,700-720:down"] [--every N] [--mode 2] [--stage 0] [--saves DIR] [--no-paint] [--quiet]
 // For tools/cost.sh, --measure N: from frame N on, the frames go through measured_frame(), which is all that callgrind counts.
 
 #include <algorithm>
@@ -175,7 +175,7 @@ __attribute__((noinline)) void measured_frame(Game& game, u32 pad) {
 
 int main(int argc, char** argv) {
     std::string from, pad, saves = "/tmp/play-saves";
-    int frames = 600, every = 60, mode = 2, measure = -1, dump = -1;
+    int frames = 600, every = 60, mode = 2, measure = -1, dump = -1, stage = -1;
     std::string ram_to;
     int films = 0;
     bool films_by_time = false;
@@ -187,6 +187,7 @@ int main(int argc, char** argv) {
         else if (a == "--pad") pad = next();
         else if (a == "--every") every = std::max(1, std::atoi(next()));
         else if (a == "--mode") mode = std::atoi(next());
+        else if (a == "--stage") stage = std::atoi(next()); // of every fight of the ladder: 0 to 16
         else if (a == "--saves") saves = next();
         else if (a == "--measure") measure = std::atoi(next());
         else if (a == "--dump") dump = std::atoi(next()); // each draw of that frame, and its corners
@@ -243,6 +244,9 @@ int main(int argc, char** argv) {
         if (measure >= 0 && f >= measure)
             measured_frame(game, scripted(pad, f));
         else
+            if (stage >= 0) // the ladder's fights, before it is their turn
+                for (u32 k = 0; k < 9; k++)
+                    wr32(game.ram(), 0x36C578 + 4 * k, u32(stage));
             game.frame(scripted(pad, f));
         if (beside)
             other.join(), head.queue[1].swap(head.queue[0]);

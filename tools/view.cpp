@@ -1,5 +1,5 @@
 // The console's drawing (vita/source/render) on a PC, with OpenGL ES 2 and no window: pictures of a scripted game as PNGs.
-//   view <disc image | data file> --frames N --shots 300,700-760/10 [--pad "560:cross"] [--mode 2] [--out DIR] [--shape 4:3|16:9] [--half] [--software] [--height 544]
+//   view <disc image | data file> --frames N --shots 300,700-760/10 [--pad "560:cross"] [--mode 2] [--stage 0] [--out DIR] [--shape 4:3|16:9] [--half] [--software] [--height 544]
 // Prints what the drawing costs at each picture saved.
 
 #define EGL_EGLEXT_PROTOTYPES
@@ -69,7 +69,7 @@ int main(int argc, char** argv) {
     bool meshes = true, times = false;
     std::string programs;
     std::string from, pad, saves = "/tmp/view-saves", out = "build/view", shots;
-    int frames = 600, mode = 2;
+    int frames = 600, mode = 2, stage = -1;
     Recorder::Look look;
     bool software = false;
     for (int i = 1; i < argc; i++) {
@@ -78,6 +78,7 @@ int main(int argc, char** argv) {
         if (a == "--frames") frames = std::atoi(next());
         else if (a == "--pad") pad = next();
         else if (a == "--mode") mode = std::atoi(next());
+        else if (a == "--stage") stage = std::atoi(next()); // of every fight of the ladder: 0 to 16
         else if (a == "--saves") saves = next();
         else if (a == "--out") out = next();
         else if (a == "--shots") shots = next();
@@ -128,6 +129,9 @@ int main(int argc, char** argv) {
     for (int f = 0; f < frames; f++) {
         game.time_picture = times && f % 50 == 0;
         eyes.recorder.begin(frame);
+        if (stage >= 0) // the ladder's fights, before it is their turn
+            for (u32 k = 0; k < 9; k++)
+                wr32(game.ram(), 0x36C578 + 4 * k, u32(stage));
         const Game::Shown shown = game.frame(scripted(pad, f));
         eyes.recorder.end(shown.fade, shown.fade_amount, shown.again);
         if (shown.painted)
