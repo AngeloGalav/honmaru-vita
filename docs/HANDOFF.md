@@ -2,6 +2,12 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: asking the console where its time goes
+
+- `vita/source/counters.h`: the processor's own counters (ScePerf) around each frame of the game, GS and picture threads, a line every 40 frames: cycles, instructions, waits for data, code, writes and `dmb`. At the start: the clocks, and how long known work takes.
+- The core's timers now cover the models' way through the GS, where some 45 of 57 ms were in no part.
+- Built as `a3f4b54e...` in `build/ready`. **Not on the console**: it needs Angelo's yes. Whether the console gives the counters to a program is **unknown** until then.
+
 ## 2026-12-24: the models are whole, and why the stages flickered
 
 - **The bones' numbers whole: the fighters are right on the console** (Angelo, `04e51052...`). The console's own check in `build/console/run-04e51052/`: 28 draws, 1 pixel off.

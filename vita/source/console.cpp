@@ -1,4 +1,5 @@
 #include "console.h"
+#include "counters.h"
 
 #include <malloc.h>
 #include <psp2/power.h>
@@ -201,6 +202,7 @@ bool Console::start_graphics(std::string& err) {
 }
 
 void Console::write_pictures() {
+    Counters counters("the GS");
     for (int turn = 0, frame = 0;; turn ^= 1, frame = (frame + 1) % kFrames) {
         work_.wait();
         free_.wait();
@@ -212,6 +214,7 @@ void Console::write_pictures() {
         static u32 count = 0;
         Probe::on = count++ % 64 == 0; // this frame's parts are timed
 #endif
+        counters.begin();
         Job& job = jobs_[turn];
         Frame& f = frames_[frame];
         recorder_.look = job.look;
@@ -219,6 +222,7 @@ void Console::write_pictures() {
         job.drawn.play();
         recorder_.end(job.shown.fade, job.shown.painted ? job.shown.fade_amount : 1.0f, job.shown.again);
         used_ = f.used, prims_ = f.stats.prims, meshes_ = f.stats.meshes, strips_ = f.stats.strips, lost_ = f.stats.lost, texture_kb_ = u32(recorder_.texture_bytes() / 1024);
+        counters.end();
         const u32 spent = now_us() - t0;
         writing_us_ += spent;
         if (spent > writing_most_)
@@ -241,6 +245,7 @@ void Console::write_pictures() {
 }
 
 void Console::draw_pictures() {
+    Counters counters("the picture");
     if (std::string err; !start_graphics(err))
         failed_ = err.empty() ? "no graphics" : err;
     begun_.raise();
@@ -254,10 +259,12 @@ void Console::draw_pictures() {
             return;
         const u32 t0 = now_us();
         // For measuring (profile.txt on the card): every 15 seconds one picture's time on the chip, group by group.
+        counters.begin();
         const u32 now = t0 / 15000000;
         screen_.timed = profile_ && now != was;
         was = now;
         screen_.draw(frames_[turn]);
+        counters.end();
         if (screen_.timed) { // and what it looks like
             static int number = 0;
             static std::vector<u32> px;
@@ -301,6 +308,7 @@ void Console::run() {
         for (const u8 c : text)
             if (c > ' ')
                 script += char(c);
+    Counters counters("the game");
     u32 fields = 0, told = 0, game_us = 0, game_most = 0, waited_us = 0, since = now_us(), sound_told = sound_.spent;
     for (;;) {
         if (fields % 64 == 0)
@@ -310,12 +318,14 @@ void Console::run() {
         const u32 t0 = now_us();
         slots_.wait();
         const u32 t1 = now_us();
+        counters.begin();
         Job& job = jobs_[turn];
         job.look = look_;
         setup_.before(game_->ram(), int(fields));
         job.shown = game_->frame(pad_word() | (script.empty() ? 0 : honmaru::scripted(script, int(fields))));
         job.drawn.swap(now_);
         game_->sound().end_field();
+        counters.end();
         const u32 t2 = now_us();
         turn ^= 1;
         work_.raise();

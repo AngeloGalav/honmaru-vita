@@ -8,6 +8,7 @@
 #include <vitaGL.h>
 
 #include <cstdio>
+#include <cstring>
 
 #include "console.h"
 #include "log.h"
@@ -16,6 +17,27 @@
 extern "C" {
 int _newlib_heap_size_user = 176 * 1024 * 1024;
 unsigned int sceLibcHeapSize = 24 * 1024 * 1024;
+}
+
+// How quick the console is with things known: to hold the frame's times against.
+static void measure() {
+    using namespace t4r;
+    static u32 far[1 << 20]; // 4 MB
+    const auto now = [] { return u32(sceKernelGetProcessTimeLow()); };
+    const u32 t0 = now();
+    u32 n = 1000000;
+    __asm__ volatile("1: subs %0, %0, #1\n bne 1b\n" : "+r"(n) : : "cc");
+    const u32 t1 = now();
+    std::memset(far, 1, sizeof far);
+    const u32 t2 = now();
+    u32 at = 0;
+    for (u32 k = 0; k < 100000; k++) // each place by the one before, 100,000 of them all over
+        at = (at * 1664525 + 1013904223 + *static_cast<volatile u32*>(&far[at & 0xFFFFF]));
+    const u32 t3 = now();
+    for (u32 k = 0; k < 100000; k++) // the same in 16 KB
+        at = (at * 1664525 + 1013904223 + *static_cast<volatile u32*>(&far[at & 0xFFF]));
+    const u32 t4 = now();
+    say("measure: a million turns %u us; 4 MB written %u us; 100,000 reads far %u us, near %u us (%u)", t1 - t0, t2 - t1, t3 - t2, t4 - t3, unsigned(at & 1));
 }
 
 int main() {
@@ -27,6 +49,8 @@ int main() {
     sceIoMkdir("ux0:data/honmaru", 0777);
     log_open("ux0:data/honmaru/honmaru.log");
     say("honmaru for the PS Vita, " HONMARU_VERSION);
+    say("clocks: the processor %d, its bus %d, the chip %d, its bus %d", scePowerGetArmClockFrequency(), scePowerGetBusClockFrequency(), scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency());
+    measure();
     Thread game;
     game.start("honmaru game", 100, 0, 4 << 20, [] {
         Console on;
