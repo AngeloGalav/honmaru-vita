@@ -2,6 +2,17 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24, later: only the fighters are torn; the bones' numbers
+
+`3b5f9310...` was put on the console and started with Angelo's yes (for that time only). Its check stopped at once, for want of memory (its own fault), but kept the picture: `build/console/run-3b5f9310/check0.png`.
+
+- **Seen there** (**verified**, one picture of one fight): the stage, the people behind and the 2D are whole. Of the fighters some pieces are whole, others long upright strips, one fighter is missing. 358 pixels of
+  522,240 are others when the chip is waited for after each draw: not something that still changes.
+- **Inferred cause**: the bones' numbers in the program. They came as fractions (`* 765 + 0.5`), 3.5 for the second bone, to be cut to 3 by `int()`; the console's compiler is asked for quick whole numbers, and a chip
+  that rounds takes the next row for some bones and not for others. `sh2-vita` (same vitaGL, same compiler options, whole characters on the console) gives them as whole numbers. Now so here: `GL_FALSE`, `* 3.0`.
+- **The check** uses what the meshes' and the order's memory leave free, so it needs none. **Verified** on the PC as before; pictures of the four MODELS the same as before.
+- Built as `d80e9b14...` in `build/ready` (`3b5f9310...` in `build/ready-3b5f9310`). **Not on the console.**
+
 ## 2026-12-24, morning: still torn; the console is to say why
 
 Angelo played `6078c7be...`: "definitely an improvement, but the meshes are all still broken". The log (`build/console/run-6078c7be/`), MODELS at MESHES at the end:

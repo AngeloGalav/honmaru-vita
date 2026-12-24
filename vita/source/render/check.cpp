@@ -109,23 +109,20 @@ u32 Screen::check(const Frame& f, const std::function<void(const char*, int, int
             most = std::max(most, std::abs(int(px[0][k] >> c & 255) - int(px[1][k] >> c & 255)));
         other += most > 24;
     }
-    say("check: %zu draws, %zu places, %zu skins; one by one %u pixels are others", f.draws.size(), f.places.size(), f.skins.size(), other);
+    say("check: %u draws, %u places, %u skins; one by one %u pixels are others", u32(f.draws.size()), u32(f.places.size()), u32(f.skins.size()), other);
     px[0] = {}, px[1] = {};
 
     const Meshes& all = *meshes_;
     Meshes own;
     own.parts = 1;
-#ifdef __vita__
-    own.corners = static_cast<gs::MeshCorner*>(vglAlloc(kMost * sizeof(gs::MeshCorner) * 2, VGL_MEM_RAM));
-    u16* const count = static_cast<u16*>(vglAlloc(kMost * 2, VGL_MEM_RAM));
-#else
-    own.corners = static_cast<gs::MeshCorner*>(::operator new(Meshes::kPart * sizeof(gs::MeshCorner))); // the PC's way copies a whole part
-    u16* const count = static_cast<u16*>(::operator new(kMost * 2));
-#endif
-    if (!own.corners || !count) {
-        say("check: no memory");
+    // In what the picture leaves free: the console has no more of this memory to give.
+    const u32 end = (f.order_used + Frame::kOrderStep - 1) & ~(Frame::kOrderStep - 1);
+    if (all.parts < 3 || all.corners_used > 2 * Meshes::kPart || end + kMost > f.order_room) {
+        say("check: no room (%u corners of meshes, %u of %u of the order)", all.corners_used, f.order_used, f.order_room);
         return 0;
     }
+    own.corners = all.corners + 2 * Meshes::kPart;
+    u16* const count = f.order + end;
     for (u32 k = 0; k < kMost; k++)
         count[k] = u16(k);
 
@@ -286,11 +283,6 @@ u32 Screen::check(const Frame& f, const std::function<void(const char*, int, int
             if (tried[skin])
                 say("check: %s, %u draws, %s: %u pixels too many, %u too few", skin ? "fighters" : "stage", tried[skin], kNames[way], sums[skin][way][0], sums[skin][way][1]);
     glFinish();
-#ifdef __vita__
-    vglFree(own.corners), vglFree(count);
-#else
-    ::operator delete(own.corners), ::operator delete(count);
-#endif
     return wrong;
 }
 
