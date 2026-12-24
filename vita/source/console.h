@@ -14,6 +14,7 @@
 #include "render/screen.h"
 #include "sound_out.h"
 #include "thread.h"
+#include "tools/script.h"
 
 namespace t4r {
 
@@ -61,6 +62,7 @@ private:
     bool start_graphics(std::string& err);
 
     Settings settings_;
+    honmaru::Setup setup_; // for the tests: nothing
     CardSaves saves_;
     NoWorkers alone_;
     Recorder recorder_;

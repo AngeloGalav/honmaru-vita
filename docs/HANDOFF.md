@@ -11,7 +11,11 @@
 - **Inferred cause**: the bones' numbers in the program. They came as fractions (`* 765 + 0.5`), 3.5 for the second bone, to be cut to 3 by `int()`; the console's compiler is asked for quick whole numbers, and a chip
   that rounds takes the next row for some bones and not for others. `sh2-vita` (same vitaGL, same compiler options, whole characters on the console) gives them as whole numbers. Now so here: `GL_FALSE`, `* 3.0`.
 - **The check** uses what the meshes' and the order's memory leave free, so it needs none. **Verified** on the PC as before; pictures of the four MODELS the same as before.
-- Built as `d80e9b14...` in `build/ready` (`3b5f9310...` in `build/ready-3b5f9310`). **Not on the console.**
+- **The program the console had compiled**, read back with Vita3K's `-s` (**verified**): the bone's number is multiplied, a half is added, and it is packed to 16 bits with nothing cut off before. What the chip's packing does
+  with 3.5 is **inferred**: Vita3K cuts, so it can't show the fault.
+- **Vita3K** (Angelo asked for it, 2026-12-24; `build/t/v3k.sh`, not in git, a folder of its own): the program runs, 59.9 fields a second. Both the old bones and the new are right there, 28 draws each, no pixel off.
+- **Straight into a fight**: `fight.txt` on the card, "kind stage file file" (`1 0 9 65`: the computer against itself). Take it away for the game to begin as always.
+- **On the console** since 2026-12-24: `04e51052...` (the bones whole, the check, `fight.txt`), after Angelo's yes for this copy; both read back the same. Not started by the agent. The program before is in `build/console/before-04e51052/`.
 
 ## 2026-12-24, morning: still torn; the console is to say why
 

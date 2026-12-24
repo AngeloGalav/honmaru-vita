@@ -134,7 +134,14 @@ bool Console::open(std::string& err) {
     say("data: open");
     game_ = std::make_unique<Game>(*this, disc_);
     apply_look();
-    if (!game_->start(err))
+    // For the tests: straight into a fight. fight.txt on the card: the kind of game (1: the computer against itself), the stage, the two fighters' files.
+    if (Bytes text; read_file(kData + "/fight.txt", text)) {
+        const std::string line(text.begin(), text.end());
+        honmaru::Setup s;
+        if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
+            s.at = 90, setup_ = s, say("game: straight to a fight, by fight.txt");
+    }
+    if (!(setup_.kind >= 0 ? game_->start(err, 2) : game_->start(err)))
         return false;
     say("game: begun");
     // The stages' water starts already rolling, a million steps on: the packer has worked out where; without its file, now, not when the
@@ -305,6 +312,7 @@ void Console::run() {
         const u32 t1 = now_us();
         Job& job = jobs_[turn];
         job.look = look_;
+        setup_.before(game_->ram(), int(fields));
         job.shown = game_->frame(pad_word() | (script.empty() ? 0 : honmaru::scripted(script, int(fields))));
         job.drawn.swap(now_);
         game_->sound().end_field();

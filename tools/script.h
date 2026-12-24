@@ -12,6 +12,7 @@
 #include "fight/dispatch.h"
 
 namespace honmaru {
+using t4r::u8, t4r::u16, t4r::u32;
 
 inline u32 button(const std::string& s) {
     static const char* const names[] = {"l1", "l2", "r1", "r2", "triangle", "circle", "cross", "square", "select", "l3", "r3", "start", "up", "right", "down", "left"};

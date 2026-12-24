@@ -7,6 +7,7 @@
 #include <cstring>
 
 #ifdef __vita__
+#include <psp2/kernel/threadmgr.h>
 #include <vitaGL.h>
 #else
 #include <GLES2/gl2.h>
@@ -72,6 +73,15 @@ void fill(Mask& to, const V (&t)[3]) {
             }
     }
 }
+// What was drawn, when it is there to be read: Vita3K gives the picture before when asked at once, so it is asked twice.
+void read(int w, int h, u32* to) {
+    glFinish();
+    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, to);
+#ifdef __vita__
+    sceKernelDelayThread(20000);
+    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, to);
+#endif
+}
 // Pixels of `a` with none of `b` at them or beside them.
 u32 beyond(const Mask& a, const Mask& b, bool over) {
     u32 n = 0;
@@ -99,7 +109,7 @@ u32 Screen::check(const Frame& f, const std::function<void(const char*, int, int
         one_by_one_ = k;
         draw(f);
         one_by_one_ = false;
-        glReadPixels(0, 0, kWidth, kHeight, GL_RGBA, GL_UNSIGNED_BYTE, px[k].data());
+        read(kWidth, kHeight, px[k].data());
         keep(k ? "check1" : "check0", kWidth, kHeight, px[k].data());
     }
     u32 other = 0;
@@ -251,7 +261,7 @@ u32 Screen::check(const Frame& f, const std::function<void(const char*, int, int
                 t.places.assign(1, p), t.draws.assign(1, o);
                 draw(t);
                 bind(targets_[t.shown]);
-                glReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, back.data());
+                read(kW, kH, back.data());
                 Mask got(back.size());
                 for (size_t k = 0; k < back.size(); k++)
                     got[k] = back[k] >> 24 > 127;

@@ -43,8 +43,8 @@ A fight's frame on the console, from the log of 5fe901e (the aim is 16.7 ms for 
 
 ## What to do next
 
-1. **The fighters are torn on the console and on no PC**; the stage is whole. `build/ready` (`d80e9b14...`) has the bones' numbers whole, the likely cause, and a check that says which step goes wrong if it is not that
-   (HANDOFF.md, 2026-12-24, later, and how to read it under "morning"). It is not on the console: it needs Angelo's yes.
+1. **The fighters are torn on the console and on no PC**; the stage is whole. `build/ready` (`04e51052...`) has the bones' numbers whole, the likely cause, and a check that says which step goes wrong if it is not that
+   (HANDOFF.md, 2026-12-24, later, and how to read it under "morning"). It is on the console, with `fight.txt`: read the log's `check:` lines and `check0.rgba` once Angelo has started it.
 2. **Models still wrong?** MODELS in the display options says which part: MESHES, STAGE ONLY, FIGHTERS ONLY, STRIPS (the old way).
    - Only the stage: the clipping. At frame 1100, 121 of its triangles cross the camera's plane and 540 are behind it, none of the fighters'. The GS's
      depth is reversed, so that plane is at the clip space's far side (z = +w); a chip that cuts only at the near side would not cut them. To try: turn
