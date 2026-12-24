@@ -347,7 +347,16 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
         }
     } else {
         // A sprite covers whole GS pixels, and its texture's coordinates stay within those the GS would reach.
-        const bool sheet = o.kind == Draw::kPicture && o.texture != kNoSlot;
+        // Clouds and sparks have a whole small picture each: nothing lies beside it to keep out, and without limits the chip fetches its texels
+        // before the program runs. The fog of stage 6 is ten such layers over the whole picture.
+        const auto whole = [&](const gs::Prim& p) {
+            const gs::Vertex &a = p.v[0], &b = p.v[1];
+            const float qa = a.q == 0 ? 1 : 1 / a.q, qb = b.q == 0 ? 1 : 1 / b.q;
+            const auto all = [](float x, float y, float texel) { return std::min(x, y) <= texel && std::max(x, y) >= 1 - texel && std::min(x, y) > -texel && std::max(x, y) < 1 + texel; };
+            return p.kind != 1 || (all(a.s * qa * su - ou, b.s * qb * su - ou, limit_u) && all(a.t * qa * sv - ov, b.t * qb * sv - ov, limit_v));
+        };
+        const bool effect = o.linear && o.blend && o.depth && !o.wrap && !d.smooth && limit_u > 0 && limit_v > 0;
+        const bool sheet = o.kind == Draw::kPicture && o.texture != kNoSlot && !(effect && std::all_of(prims.begin(), prims.end(), whole));
         if (sheet)
             o.kind = Draw::kSheet;
         for (const gs::Prim& p : prims) {
@@ -668,6 +677,10 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         add(15, true, both ? u8(d.atst) : 1);
     if (fails && d.afail != 0)
         add(d.afail == 1 ? 15 : d.afail == 2 ? 0 : 7, d.afail == 2, both ? kNot[d.atst] : 1);
+    // What passes and what fails is put out alike, as when neither leaves its depth: one draw without a test, which the chip has a much
+    // easier time with, and in the game's order.
+    if (n == 2 && now[0].mask == now[1].mask && now[0].depth_write == now[1].depth_write)
+        n = 1, now[0].test = 1, now[0].ref = 0;
     // Two draws over a run are the two of each only when one doesn't cover the other's: what is hard first, then the soft edges.
     bool goes_on = n > 0 && f.draws.size() >= n;
     for (size_t k = 0; goes_on && k < n; k++) {

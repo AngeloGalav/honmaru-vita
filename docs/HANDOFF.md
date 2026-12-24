@@ -2,6 +2,21 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: who does what; the title, the fight's start, the fog
+
+- **Angelo's decision**: all of `core/` belongs to the agent on `speed/core` now; this side keeps honmaru-vita, its renderer, the packer and the title's film. Wishes for the core go to that agent; what this renderer relies on is in
+  its `docs/dev/PAINTER_CONTRACT.md`. `speed/core` is merged only after its OK. The submodule is at `64530df`.
+- **The title**: its film comes decoded from the packer (`title.bin`, `docs/PACK.md`), 36.6 to 1.5 million ARM instructions a frame (counted). **Vita3K**: 59 fields a second, 23 to 41 before. **The files have to be copied to the card too.**
+- **The fight's start**: the core works out the first poses when they are read: that frame has 80 million ARM instructions, about 670 before (counted). Vita3K, on a busy machine: 1,413 to 752 ms at most.
+- **What a pixel costs, by stage** (PC, frame 800, a build that counts in place of colours): drawn 15.5 times on stage 6, 10.0 on 3, 9.9 on 9, 9.6 on 1, 4.2 on 0. Stage 6 has 12.6 see-through and 0.36 with an alpha test: ten layers are the fog's clouds, 129 sprites in two draws.
+  Stage 3 has 6.2 with an alpha test, 1 has 4.0, 5 and 9 have 3.1 to 3.2.
+- **Two draws in one**: a tested surface was drawn for what passes and again for what fails; where both put out the same and leave no other depth it is one draw without a test now. Tested draws: stage 1, 92 to 62; 3, 792 to 754; 5, 368 to 312; 9, 146 to 102.
+- **Clouds and sparks with a whole picture each** have no limits for their texels any more, so the chip can fetch them before the program runs.
+- **Verified (PC)**: ten stages, frames 500 and 800: the same to the byte but for 12 pixels of stage 0, up to 80 of stage 6 (by 1) and 398 of stage 2, whose spray is nearer to the exact drawing now. Stages 1 and 6 run in Vita3K without an error.
+- Built as `bb15fee0...` in `build/ready`. **Not on the console**: it needs Angelo's yes.
+- **Unknown**: the chip's time for all this on a real Vita. There is no log of stage 6 from it.
+- **Left**: the fog at a lower resolution, if a log says that it needs it; surfaces whose tested part alone leaves its depth (stage 3) are still two draws with a test.
+
 ## 2026-12-24: the game's reads go on beside it
 
 - `CardReader` (`vita/source/console.h`): the game's own reads of the card on a thread of core 1, in pieces of 128 KB. The core with it: `J9: let a port read the disc beside the game`, and `speed/core`'s cheaper maths.
@@ -10,7 +25,7 @@
 - `LOADS=n` (with `LOADS_FROM=frame`) makes `view` and `play` get their reads n polls late; `play --slow <us>` names the frames that took longer. What came of it is in the core's HANDOFF.
 - **Vita3K**: select with constant moves, VS screen and fight run through. No gain shown there: the PC's disc is fast. **Unknown**: the gain on the console.
 - Built as `fee0ca41...` in `build/ready`. **Not on the console**: it needs Angelo's yes.
-- **Left**: one long frame as the fight starts (1.4 s in Vita3K, 2.1 s on the console before): the first poses of up to 64 motions at once, `first_poses_cache` in the core. It is calculation, not reading.
+- The long frame as the fight starts (1.4 s in Vita3K, 2.1 s on the console before) is calculation, not reading: the entry above.
 
 ## 2026-12-24: the chip lights, mirrors and throws the parts too
 
