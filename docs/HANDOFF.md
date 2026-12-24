@@ -2,6 +2,18 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: 6894d119 on the console: the chip is waited for no more
+
+- Installed and started with Angelo's yes; the log has 50 s (`build/console/run-6894d119`). Shadows and the sword's speed are fine (Angelo).
+- **The wait for the chip is 0.0 ms** in all six samples of the fight, 28 to 38 fields a second, 930 to 1,140 draws, 960x544. In e512dda5's fights it was 0.3 to 25 ms. Not the same fights, but none of those had it at nothing.
+  That the shadows' new place did it is inferred from the time.
+- **The game's thread is the limit alone**: 33 to 36 ms, routines 21 to 23, drawing 11 to 13, waiting for nobody. The picture's thread has 16 to 17 ms, the GS's 17 to 20 with the sound in it.
+- **So the split of the drawing's preparation is worth more than the timing entry below says**: the picture's thread had 34 ms then and 16 now. What `draw_frame` loses, a frame can gain, until some 20 ms.
+- **CPU load at 100 %** (Angelo, in fights): fits core 0, 5 % idle in the timing run. Under 60 fields a second the game's thread never rests. Cores 1 and 2 had 51 and 40 % idle then.
+- **The pause as a fight begins, this side's part**: the textures. 112 of them took 97 ms of a picture's 150, 61 took 37 of 79; programs: none.
+- **The player's intro at up to 45 fields a second, the opponent's at some 25** (Angelo): **unexplained**. Counted on ARM (story's fight, frames 1020 to 1300): 7.3 to 7.8 M instructions a frame in Kazuya's intro, 6.5 to 7.1 in Yoshimitsu's, 8.6 to 8.8 in the fight.
+  So it isn't more instructions; waits for memory are the next suspect. The log's samples of 5 s are too long to show it.
+
 ## 2026-12-24: the shadows go before the picture
 
 - **Before**: each fighter's shadow is drawn into a buffer of its own in the middle of the picture; the chip works by tiles, so to leave the picture and come back writes all of it to memory and reads it again. Twice a frame.
@@ -12,7 +24,7 @@
   ("picture: a slow one"), with the time for textures and for programs apart.
 - 16 programs that the console had met are in `vita/programs.txt` now.
 - Angelo on e512dda5: all but the black polygons works.
-- Built as `6894d119` in `build/shadow`. Not on the console.
+- Built as `6894d119` in `build/shadow`; on the console since then (the entry above).
 
 ## 2026-12-24: e512dda5 on the console: no collapse, the game's thread is the limit
 
