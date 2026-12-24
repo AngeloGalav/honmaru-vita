@@ -2,6 +2,13 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: the VS screen's preparation again, core `65e1aaa`, not on the console yet
+
+- **Not merged**: the submodule stays at `17c0930`. Timing copy `build/prep2/src`, build `build/prep2/ready` (`9692b12a`), with the helper on the fourth core; as `aaaeccb7` below, and the core's own preparation is timed by the frame.
+- **Verified on the PC**: 18 pictures the same with `prepare` and without. **In Vita3K**: 291 calls (story's first fight, which is files 57 and 17) and 263 (56 and 28); 8 textures left for the first picture in both. Its times say nothing of the console's.
+- `fight.txt` with `0 -1 56 28` goes to the user's own first fight by itself, so its two entrances can be timed without anyone playing.
+- For `tools/play`: `--waves build/card/honmaru/waves.bin`, or a fight's first frame has the sea's 180 M cycles, which the console doesn't (the core's agent).
+
 ## 2026-12-24: `8ad94ece` on the console; the cloth is what the second entrance costs; the helper goes to the fourth core
 
 Played by the user (`build/console/run-8ad94ece`), averages of a second in ms; the first fight is files 56 and 28 on stage 0. The build before (`e94611be`, core `64530df`) didn't name its fighters: the user was asked for the same two, and the first pictures have the same 135 textures and 1,180 draws.
