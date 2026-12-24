@@ -539,23 +539,47 @@ bool Screen::indexed(Texture& t, const NewTexture& n) {
     if (!to || !colours)
         return false;
     std::memcpy(colours, n.pal->data(), four ? 64 : 1024);
-    sceGxmTextureInitSwizzled(vglGetGxmTexture(GL_TEXTURE_2D), to, four ? SCE_GXM_TEXTURE_FORMAT_P4_ABGR : SCE_GXM_TEXTURE_FORMAT_P8_ABGR, u32(shaper_.w), u32(shaper_.h), u32(shaper_.levels));
-    sceGxmTextureSetPalette(vglGetGxmTexture(GL_TEXTURE_2D), colours);
-    t.mips = shaper_.levels > 1;
-    const std::vector<u8>& all = shaper_.make();
+    // It is drawn at once with its first level, and gets the smaller ones when there is time: they are most of the work, and a new view in a
+    // fight brings sixty textures in one picture. Their room is there already.
+    const std::vector<u8>& all = shaper_.make(true);
     std::memcpy(to, all.data(), all.size());
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, t.mips ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    sceGxmTextureInitSwizzled(vglGetGxmTexture(GL_TEXTURE_2D), to, four ? SCE_GXM_TEXTURE_FORMAT_P4_ABGR : SCE_GXM_TEXTURE_FORMAT_P8_ABGR, u32(shaper_.w), u32(shaper_.h), 1);
+    sceGxmTextureSetPalette(vglGetGxmTexture(GL_TEXTURE_2D), colours);
+    if (shaper_.levels > 1)
+        without_.push_back(n);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     return true;
+}
+// The smaller levels of one that is in use. What the chip is still drawing with it doesn't look at them: it was told of one level.
+void Screen::smaller(Texture& t, const NewTexture& n) {
+    if (!shaper_.begin(n.tex->idx.data(), n.tex->w, n.tex->h, n.pal->data(), n.half, true))
+        return;
+    glBindTexture(GL_TEXTURE_2D, t.id);
+    u8* const to = static_cast<u8*>(vglGetTexDataPointer(GL_TEXTURE_2D));
+    void* const colours = vglGetTexPaletteDataPointer(GL_TEXTURE_2D);
+    if (!to || !colours)
+        return;
+    const std::vector<u8>& all = shaper_.make();
+    const size_t first = size_t(shaper_.w) * size_t(shaper_.h) / (shaper_.four ? 2 : 1);
+    std::memcpy(to + first, all.data() + first, all.size() - first);
+    sceGxmTextureInitSwizzled(vglGetGxmTexture(GL_TEXTURE_2D), to, shaper_.four ? SCE_GXM_TEXTURE_FORMAT_P4_ABGR : SCE_GXM_TEXTURE_FORMAT_P8_ABGR, u32(shaper_.w), u32(shaper_.h), u32(shaper_.levels));
+    sceGxmTextureSetPalette(vglGetGxmTexture(GL_TEXTURE_2D), colours);
+    t.mips = true;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, t.linear ? GL_LINEAR_MIPMAP_NEAREST : GL_NEAREST_MIPMAP_NEAREST), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, t.linear ? GL_LINEAR : GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, t.wrap & 1 ? GL_REPEAT : GL_CLAMP_TO_EDGE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, t.wrap & 2 ? GL_REPEAT : GL_CLAMP_TO_EDGE);
 }
 #endif
 
 // A texture's colours, with its alphas as they are, up to 255: the GS's 128 is one, and what is over it counts (the select's panels are
 // 255 times 64). The programs scale them.
 void Screen::textures(const Frame& f) {
+    const auto begun = std::chrono::steady_clock::now();
     for (const u16 s : f.dropped)
         if (s < textures_.size() && textures_[s].id)
             glDeleteTextures(1, &textures_[s].id), textures_[s] = {};
+    if (!f.dropped.empty() && !without_.empty())
+        std::erase_if(without_, [&](const NewTexture& n) { return std::find(f.dropped.begin(), f.dropped.end(), n.slot) != f.dropped.end(); });
     for (const NewTexture& n : f.made) {
         if (n.slot >= textures_.size())
             textures_.resize(size_t(n.slot) + 64);
@@ -605,6 +629,13 @@ void Screen::textures(const Frame& f) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     }
+#ifdef __vita__
+    while (!without_.empty() && std::chrono::steady_clock::now() - begun < std::chrono::milliseconds(3)) {
+        const NewTexture n = std::move(without_.front());
+        without_.pop_front();
+        smaller(textures_[n.slot], n);
+    }
+#endif
 }
 
 // A place's z over its w is the depth itself, 0 to 1 with 1 nearest. OpenGL's own -1 to 1 costs up to two of the GS's steps in rounding, and

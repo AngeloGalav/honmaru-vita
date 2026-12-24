@@ -2,6 +2,16 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: a new view's textures without the pause
+
+- **What is seen of the pause**: a fight's first five pictures are black (PC, story's fight, frames 976 to 980), so the 112 textures of the first hardly show. The 61 some seconds later, with a new view, do.
+- **Changed**: a texture is drawn at once with its first level alone; the smaller ones, which I take to be most of the work (**inferred** from the code), follow, for 3 ms a picture at most (`Screen::smaller`).
+  For some pictures a new texture can sparkle in the distance. The choice of the smaller levels' texels goes through the vector unit (`Shaper::nearest`).
+- **Verified**: 400 textures the same as the plain way's, on x86 and with the vector unit on ARM (`tools/texels_test.cpp`). In Vita3K a fight and the rankings ran 75 s, no picture over 60 ms, textures whole in the two pictures looked at. **Not verified**: the time on the console.
+- Loading them before the fight needs the core: `docs/CORE-REQUESTS.md`, 2.
+- The log has a line a second in fights now, to see the intros.
+- Built as `e94611be` in `build/textures`. Not on the console.
+
 ## 2026-12-24: 6894d119 on the console: the chip is waited for no more
 
 - Installed and started with Angelo's yes; the log has 50 s (`build/console/run-6894d119`). Shadows and the sword's speed are fine (Angelo).

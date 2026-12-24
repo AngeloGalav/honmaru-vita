@@ -367,7 +367,7 @@ void Console::run() {
         work_.raise();
         game_us += t2 - t1, waited_us += t1 - t0, game_most = std::max(game_most, t2 - t1);
         ++fields, ++told;
-        if (const u32 all = now_us() - since; all >= 5000000) {
+        if (const u32 all = now_us() - since; all >= (game_->mode() == 4 ? 1000000u : 5000000u)) { // a fight changes fast
             const u32 n = std::max<u32>(1, shown_.exchange(0));
             say("mode %u: %u.%u fields a second; the game %u us, at most %u; the GS %u us, at most %u; the picture %u us, at most %u; then the chip %u us; waiting %u us; %u draws in %u scenes, %u corners, of %u triangles %u meshes' and %u by the strip, %u KB of textures, %u lost; sound %u us, late %u; heap %u KB", game_->mode(),
                 unsigned(told * 1000000ull / all), unsigned(told * 10000000ull / all % 10), game_us / told, game_most, writing_us_.exchange(0) / told, writing_most_.exchange(0), picture_us_.exchange(0) / n, picture_most_.exchange(0), chip_us_.exchange(0) / n, waited_us / told, draws_.load(), scenes_.load(), used_.load(), prims_.load(), meshes_.load(), strips_.load(),

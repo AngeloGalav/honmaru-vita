@@ -3,6 +3,7 @@
 // Draws what the recorder wrote down, with OpenGL ES 2: vitaGL on the console, any driver on a PC (tools/view.cpp). All of it on one
 // thread, the one that calls open().
 
+#include <deque>
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -58,6 +59,8 @@ private:
         bool mips = false;
     };
     bool indexed(Texture& t, const NewTexture& n);
+    void smaller(Texture& t, const NewTexture& n);
+    std::deque<NewTexture> without_; // textures that have no smaller ones yet
     Shaper shaper_;
     const Program& program(const Draw& d);
     unsigned link(const std::string& vertex, const std::string& fragment, const char* const* names, std::string& err);

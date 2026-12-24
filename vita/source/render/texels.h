@@ -14,7 +14,7 @@ class Shaper {
 public:
     // False: not a size there is for that. `half`: from its half size on; `smaller`: with the smaller ones.
     bool begin(const u8* idx, int w, int h, const u32* pal, bool half, bool smaller);
-    const std::vector<u8>& make(); // all the levels, two texels to a byte when `four`
+    const std::vector<u8>& make(bool first = false); // all the levels, two texels to a byte when `four`; or the first alone, a small part of the work
     int w = 0, h = 0, levels = 1;  // of what make() gives
     bool four = false;
 

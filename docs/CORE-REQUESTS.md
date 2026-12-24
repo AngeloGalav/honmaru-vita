@@ -21,3 +21,11 @@ go from 43 MB at frame 1,000 to 77 at 9,000, 106 at 25,000, 128 at 43,000 and 14
 
 **Wanted**: what was not drawn for some seconds goes, or all of it as a fight's or a screen's data is loaded anew; or a limit in bytes. The renderer keeps nothing of a mesh but its id, so a mesh may go at any time between frames and come again with a new id.
 A number to test against: the run above stays under some 80 MB however long it is.
+
+## 2. The stage's and the fighters' textures before the fight's first picture
+
+- **Now**: the renderer learns of a texture when something is first drawn with it. On the console 112 came in a fight's first picture (97 ms) and 61 in one some seconds later, with a new view (37 ms); measured with `6894d119`, core `64530df`.
+- **Asked for**: once the stage and the fighters are loaded, and before their first picture, a call to the painter with each texture and its palette that their materials will use, as `DrawState::tex` and `pal` will have them later (the same objects, or the same
+  ids). Some at a time would be best, while the VS screen is up. A painter that doesn't want it does nothing.
+- **Besides**: the game's thread stands still for up to 224 ms in a fight's first frame, where the meshes and materials are made at once. The same call's place would be one for that work too.
+- The renderer has a way around the worst of it (HANDOFF.md, "a new view's textures without the pause"), so this is not urgent.

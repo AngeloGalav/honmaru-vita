@@ -4,6 +4,10 @@
 #include <cstdlib>
 #include <cstring>
 
+#ifdef __ARM_NEON
+#include <arm_neon.h>
+#endif
+
 namespace t4r {
 
 bool Shaper::begin(const u8* idx, int from_w, int from_h, const u32* pal, bool half, bool smaller) {
@@ -28,6 +32,21 @@ bool Shaper::begin(const u8* idx, int from_w, int from_h, const u32* pal, bool h
 }
 
 u8 Shaper::nearest(u32 a, u32 b, u32 c, u32 d) const {
+#ifdef __ARM_NEON
+    // The same as below: four colours of four bytes, their sum, and how far four times each is from it.
+    const uint32x2_t ab = vld1_lane_u32(pal_ + b, vld1_dup_u32(pal_ + a), 1), cd = vld1_lane_u32(pal_ + d, vld1_dup_u32(pal_ + c), 1);
+    const uint16x8_t p = vshll_n_u8(vreinterpret_u8_u32(ab), 2), q = vshll_n_u8(vreinterpret_u8_u32(cd), 2);
+    const uint16x8_t both = vaddq_u16(p, q); // 2040 at most each
+    const uint16x4_t sum = vshr_n_u16(vadd_u16(vget_low_u16(both), vget_high_u16(both)), 2);
+    const uint16x8_t of = vcombine_u16(sum, sum), x = vabdq_u16(p, of), y = vabdq_u16(q, of);
+    const uint16x4_t off = vpadd_u16(vpadd_u16(vget_low_u16(x), vget_high_u16(x)), vpadd_u16(vget_low_u16(y), vget_high_u16(y)));
+    // The first of the least: its number under it, two bits. 4,080 at most, so there is room.
+    static constexpr u16 kNumber[4] = {0, 1, 2, 3};
+    uint16x4_t least = vorr_u16(vshl_n_u16(off, 2), vld1_u16(kNumber));
+    least = vpmin_u16(least, least), least = vpmin_u16(least, least);
+    const u32 all = a | b << 8 | c << 16 | d << 24;
+    return u8(all >> (8 * (vget_lane_u16(least, 0) & 3)));
+#else
     const u32 is[4] = {a, b, c, d};
     int sum[4] = {}, least = 1 << 30;
     for (const u32 i : is)
@@ -42,6 +61,7 @@ u8 Shaper::nearest(u32 a, u32 b, u32 c, u32 d) const {
             least = off, best = u8(i);
     }
     return best;
+#endif
 }
 
 void Shaper::shrink() {
@@ -66,7 +86,7 @@ void Shaper::shrink() {
     lw_ = hw, lh_ = hh;
 }
 
-const std::vector<u8>& Shaper::make() {
+const std::vector<u8>& Shaper::make(bool first) {
     out_.clear();
     for (int l = 0;;) {
         const u32 side = u32(std::min(lw_, lh_)), squares = u32(std::max(lw_, lh_)) / side;
@@ -87,7 +107,7 @@ const std::vector<u8>& Shaper::make() {
                     std::memcpy(to, t, 16), to += 16;
             }
         }
-        if (++l == levels)
+        if (++l == levels || first)
             return out_;
         shrink();
     }
