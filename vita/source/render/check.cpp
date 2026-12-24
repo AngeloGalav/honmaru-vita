@@ -36,7 +36,7 @@ void fill(Mask& to, const V (&t)[3]) {
     V in[8] = {t[0], t[1], t[2]}, out[8];
     int n = 3;
     for (int plane = 0; plane < 2 && n; plane++) {
-        const auto side = [&](const V& v) { return plane ? v.w + v.z : v.w - v.z; };
+        const auto side = [&](const V& v) { return plane ? v.z : v.w - v.z; };
         int m = 0;
         for (int k = 0; k < n; k++) {
             const V &a = in[k], &b = in[(k + 1) % n];
@@ -198,10 +198,10 @@ u32 Screen::check(const Frame& f, const std::function<void(const char*, int, int
                 V v = placed(place.row, c.x, c.y, c.z);
                 if (skin) {
                     const double near = v.w - c.bias;
-                    v = {v.x * near / v.w, v.y * near / v.w, v.z + c.bias, near};
+                    v = {v.x * near / v.w, v.y * near / v.w, v.z, near};
                     c.bias = 0;
                 } else {
-                    v.z = d.backdrop ? -0.99999 * v.w : v.z + double(c.bias) * place.lit[3] * v.w;
+                    v.z = d.backdrop ? 0.00001 * v.w : v.z + double(c.bias) * place.lit[3] * v.w;
                 }
                 behind += v.w <= 0 || v.z > v.w;
                 at.push_back(v), posed.push_back(c);

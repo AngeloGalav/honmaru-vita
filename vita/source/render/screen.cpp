@@ -17,6 +17,7 @@
 #include <vitaGL.h>
 #include <vitashark.h>
 #else
+#include <EGL/egl.h>
 #include <GLES2/gl2.h>
 #include <GLES2/gl2ext.h>
 #endif
@@ -198,7 +199,7 @@ const Screen::Program& Screen::program(const Draw& d) {
         }
         held += "  colour = float4(min(c, float3(1.0, 1.0, 1.0)), rgba.w) * tint;\n  float4 p = row0 * h.x + row1 * h.y + row2 * h.z + row3;\n"
                 // some parts have another w for their depth and texture, not for their place
-                "  float near = p.w - stq.z;\n  o_place = float4(p.xy * (near / p.w), p.z + stq.z, near);\n";
+                "  float near = p.w - stq.z;\n  o_place = float4(p.xy * (near / p.w), p.z, near);\n";
     }
     // A thing of two bones a corner: a place and a normal in the space of each, added; the bones go to the GS's coordinates.
     std::string tied;
@@ -218,7 +219,7 @@ const Screen::Program& Screen::program(const Draw& d) {
     std::string shone, where = "stq.xy";
     if (d.shaded()) {
         shone = "  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n";
-        shone += d.backdrop ? "  p.z = (0.5 * lit.w - 1.0) * p.w;\n" : d.thrown ? "" : "  p.z += stq.z * lit.w * p.w;\n";
+        shone += d.backdrop ? "  p.z = 0.5 * lit.w * p.w;\n" : d.thrown ? "" : "  p.z += stq.z * lit.w * p.w;\n";
         shone += "  o_place = p;\n";
         if (d.env || d.lamp)
             shone += "  float3 n = float3(oct.x, oct.y, 1.0 - abs(oct.x) - abs(oct.y));\n  float under = max(-n.z, 0.0);\n"
@@ -243,9 +244,9 @@ const Screen::Program& Screen::program(const Draw& d) {
         else
             shone += "  colour = float4(rgba.xyz, rgba.w * lit.z) * tint;\n";
     }
-    std::string v = d.joint ? tied : d.shaded() ? shone : d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = (0.5 * lit.w - 1.0) * p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") +
+    std::string v = d.joint ? tied : d.shaded() ? shone : d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = 0.5 * lit.w * p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") +
                                  "  o_place = p;\n  colour = float4(rgba.xyz, rgba.w * lit.z) * tint;\n"
-                           : "  o_place = float4(at.x * size.x - 1.0, at.y * size.y - 1.0, at.z * 2.0 - 1.0, 1.0);\n  colour = rgba * tint;\n";
+                           : "  o_place = float4(at.x * size.x - 1.0, at.y * size.y - 1.0, at.z, 1.0);\n  colour = rgba * tint;\n";
     if (sheet)
         v += "  uv = st;\n  edge = limit;\n";
     else if (tex)
@@ -396,6 +397,13 @@ bool Screen::open(const std::string& programs, std::string& err) {
     glGenBuffers(1, &corners_), glGenBuffers(4, mesh_), glGenBuffers(1, &order_), glGenBuffers(1, &quad_), glGenTextures(1, &plain_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glDisable(GL_CULL_FACE);
+#ifndef __vita__
+    const auto control = reinterpret_cast<PFNGLCLIPCONTROLEXTPROC>(eglGetProcAddress("glClipControlEXT"));
+    if (!control)
+        return err = "no glClipControlEXT", false;
+    control(GL_LOWER_LEFT_EXT, GL_ZERO_TO_ONE_EXT);
+#endif
+    plain_depth(true);
     if (!programs_.empty())
         beforehand();
     return true;
@@ -598,6 +606,16 @@ void Screen::textures(const Frame& f) {
     }
 }
 
+// A place's z over its w is the depth itself, 0 to 1 with 1 nearest. OpenGL's own -1 to 1 costs up to two of the GS's steps in rounding, and
+// the stages have surfaces closer together than that. vitaGL's clear counts in OpenGL's way, and its depth can't be under 0.
+void Screen::plain_depth(bool on) {
+#ifdef __vita__
+    glDepthRangef(on ? -1.0f : 0.0f, 1.0f);
+#else
+    (void)on;
+#endif
+}
+
 void Screen::bind(const Target& t) {
     glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
     glViewport(0, 0, t.w, t.h);
@@ -724,7 +742,9 @@ void Screen::draw(const Frame& f) {
                 glDepthMask(GL_TRUE);
                 glClearColor(0, 0, 0, t.key >= Canvas::kScreen ? 1.0f : 0.0f);
                 glClearDepthf(0);
+                plain_depth(false);
                 glClear(GL_COLOR_BUFFER_BIT | (t.depth ? GL_DEPTH_BUFFER_BIT : 0));
+                plain_depth(true);
                 t.fresh = false;
             }
             was = nullptr;

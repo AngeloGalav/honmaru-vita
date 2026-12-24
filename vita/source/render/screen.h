@@ -65,6 +65,7 @@ private:
     void drop(Target& t);
     void targets(const Frame& f);
     void textures(const Frame& f);
+    static void plain_depth(bool on);
     void bind(const Target& t);
     void quad(unsigned tex, bool linear, float x, float y, float w, float h, float u, float v, const float* fade); // in the bound target
     void show(unsigned tex, float shape, bool cut, const float* fade);

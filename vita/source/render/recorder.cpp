@@ -582,9 +582,9 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     Place p;
     for (int k = 0; k < 4; k++) {
         const float* const c = place.clip[k];
-        p.row[k][0] = c[0] * sx + c[3] * tx, p.row[k][1] = c[1] * sy + c[3] * ty, p.row[k][2] = (c[2] + step * c[3]) * 2 / deep - c[3], p.row[k][3] = c[3];
+        p.row[k][0] = c[0] * sx + c[3] * tx, p.row[k][1] = c[1] * sy + c[3] * ty, p.row[k][2] = (c[2] + step * c[3]) / deep, p.row[k][3] = c[3];
     }
-    p.lit[0] = place.fog / 255, p.lit[1] = place.fog_by_w / 255, p.lit[2] = place.alpha, p.lit[3] = 2 / deep;
+    p.lit[0] = place.fog / 255, p.lit[1] = place.fog_by_w / 255, p.lit[2] = place.alpha, p.lit[3] = 1 / deep;
     if (f.places.empty() || std::memcmp(&f.places.back(), &p, sizeof p) != 0)
         f.places.push_back(p);
     // The sky is at no depth at all, and all of it at the same: where nothing is yet, half a step before that. It leaves no depth, as it would be none.

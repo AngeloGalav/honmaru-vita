@@ -2,6 +2,18 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: 4233ae4a on the console; depth without its rounding
+
+- **Black polygons** (Angelo): still in the airport with 4233ae4a, none in the jungle. So the scissor was not the cause. `flash.txt` kept two pictures (pictures 6904 and 7886), 14 places each: neither shows one, they look like moving fighters.
+  No texture was made or dropped in either. The cause is **unknown**.
+- **Counted (PC, a grid of 120 by 68 places)**: the airport has 4 to 221 places a picture where two solid surfaces are less than 2 of the GS's depth steps apart, the jungle 0 to 5. **Calculated**: our depth was off by 0.4 steps on average and
+  2.0 at most, as it went through OpenGL's -1 to 1. That the console's polygons come of this is **inferred**.
+- **Changed**: z over w is the depth itself (`Screen::plain_depth`): off by 0.006 to 0.26 steps on average, by how near it is. **PC**: as near to the exact picture as before (stages 0, 1 and 5), ten stages differ in 108 pixels at most.
+  A PC never showed the black polygons, so it can't show them cured. **Not built for the Vita, not tried there.**
+- **The chip's time on the console** (4233ae4a, "cost:"): the airport 40.4 ms with 849 draws, nothing drawn 4.6; a second fight 54.4 ms with 941. The run before had 72.7 with 868, in another scene: the scissor's gain can't be read from these exactly.
+  In the second one all in a small corner takes 17.8 less and nothing tested 11.1 less. One group of 43 to 47 draws takes 15.5 and 16.5 ms: the one with the shadow maps, 9.7 to 11.5 without them. That is the next thing to look at.
+- The fights ran at 17 to 21 pictures a second with `flash.txt` on, which waits for the chip each time: not a speed to compare.
+
 ## 2026-12-24: where the chip's time goes: a scissor nobody asked for
 
 - **Measured on the console** (c3d8920d, `chip.txt`, one fight, 868 draws, 960x544): the picture takes 72.7 ms when the chip is waited for. One small texture in place of all: 0.8 less. All of it in a corner of 32 by 32: 4.4 less. Nothing drawn: 8.8.
@@ -12,7 +24,7 @@
 - **An epilogue plays on the console** with the larger heap: films 21, 22 and 5 in that run, after a fight.
 - **Black shapes for one frame** (Angelo, the airport most, on the console): not on a PC in 222 pictures in a row of stage 0 (frames 330 to 440 and 560 to 670). Cause **unknown**. `flash.txt` on the card keeps such a picture (`flash<n>.rgba`, eight at most) and
   logs what was drawn and which textures were new (`Screen::flashes`). That it catches them is not tested: there was none in Vita3K. It waits for the chip at each picture and reads it, so times taken with it do not count.
-- Built as `4233ae4a` in `build/clip`. Not on the console.
+- Built as `4233ae4a` in `build/clip`; on the console since then (the entry above).
 
 ## 2026-12-24: the memory grows in the core; a tool for the chip's time
 
