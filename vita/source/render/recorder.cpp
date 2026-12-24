@@ -515,7 +515,12 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     // a place again for a layer over it, at the same depth: strips have it in whole steps, so what is under is put a step farther here
     // and what goes over it a step nearer.
     const float sx = scale_x_ * d.narrow * 2 / float(on.w), tx = (d.aside * scale_x_ + 0.5f) * 2 / float(on.w) - 1, sy = scale_y_ * 2 / float(on.h), ty = 1.0f / float(on.h) - 1;
-    const float step = d.abe ? 1.0f : -1.0f;
+    // The chip's own rounding is not the same for every program (a sixteenth of a step): one layer over another that has left its depth goes a
+    // little nearer still. Without it they come and go on the console.
+    if (std::memcmp(over_, place.clip, sizeof over_) != 0)
+        std::memcpy(over_, place.clip, sizeof over_), layers_ = 0;
+    const float step = d.abe ? 1.0f + 0.25f * float(std::min(layers_, 3u)) : -1.0f;
+    layers_ += d.abe && o.depth_write;
     const float deep = d.zmax == 0xFFFF ? 65536.0f : d.zmax == 0xFFFFFF ? 16777216.0f : 4294967296.0f;
     Place p;
     for (int k = 0; k < 4; k++) {
@@ -525,6 +530,9 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     p.lit[0] = place.fog / 255, p.lit[1] = place.fog_by_w / 255, p.lit[2] = place.alpha, p.lit[3] = 2 / deep;
     if (f.places.empty() || std::memcmp(&f.places.back(), &p, sizeof p) != 0)
         f.places.push_back(p);
+    // The sky is at no depth at all, and all of it at the same: where nothing is yet, half a step before that. It leaves no depth, as it would be none.
+    if (part.backdrop)
+        o.depth_write = false;
     o.mesh = true, o.backdrop = part.backdrop, o.away = part.both_sides ? 0 : place.turned ? 1 : 2;
     o.place = u16(f.places.size() - 1), o.part = u16(put.part);
     if (place.skin) {

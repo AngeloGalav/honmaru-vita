@@ -196,6 +196,8 @@ private:
     u64 last_put_ = 0; // the mesh asked for last, and where it is
     Put last_{};
     int full_ = 0; // frames until the meshes' memory is begun again: the chip may still draw from it
+    float over_[4][4] = {}; // where the last mesh was put, and how many see-through layers have left their depth there
+    u32 layers_ = 0;
     const gs::MeshSkin* skin_ = nullptr; // the last of `skins`
     u64 skin_mesh_ = 0;
     Frame* to_ = nullptr;

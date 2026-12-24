@@ -194,7 +194,7 @@ const Screen::Program& Screen::program(const Draw& d) {
                 // some parts have another w for their depth and texture, not for their place
                 "  float near = p.w - stq.z;\n  o_place = float4(p.xy * (near / p.w), p.z + stq.z, near);\n";
     }
-    std::string v = d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = -p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") +
+    std::string v = d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = (0.5 * lit.w - 1.0) * p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") +
                                  "  o_place = p;\n  colour = float4(rgba.xyz, rgba.w * lit.z) * tint;\n"
                            : "  o_place = float4(at.x * size.x - 1.0, at.y * size.y - 1.0, at.z * 2.0 - 1.0, 1.0);\n  colour = rgba * tint;\n";
     if (sheet)

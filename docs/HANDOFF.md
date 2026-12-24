@@ -2,6 +2,18 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: the models are whole, and why the stages flickered
+
+- **The bones' numbers whole: the fighters are right on the console** (Angelo, `04e51052...`). The console's own check in `build/console/run-04e51052/`: 28 draws, 1 pixel off.
+- **The flicker** (Angelo: only where stages are drawn as meshes). The console's picture of a moment and Vita3K's of the same differ in whole layers: the sky's clouds and a lit window were missing on the console (**verified**).
+  All of the sky is at depth 0 and see-through layers lie at one depth; the chip's rounding, another for each program, lets one or the other win (**inferred**).
+- **Verified (PC)**: with such a rounding put in (`build/t/noise.sh`, six stages, seven pictures each), up to 265,741 pixels of a picture were wrong; now at most 958. Without it, at most 1,772 differ from before.
+- **The change**: the sky leaves no depth and lies half a step before nothing; a see-through layer over one that has left its depth goes a quarter of a step nearer.
+- Built as `46a0720b...` in `build/ready`. **Not on the console**, so not proven there.
+- **The console's times** (`04e51052`, stage 0): 15.7 to 17.2 fields a second; the game 58 to 63 ms (routines 33 to 37, drawing 23 to 28), the GS 33 to 58 (almost all of it "geometry"), the picture 12 to 23. 16.1 million instructions a frame
+  don't explain that by themselves.
+- **Another agent** works on the core's speed in `../tekken4-decomp-speed`, branch `speed/core`. The GS and mesh side stays here.
+
 ## 2026-12-24, later: only the fighters are torn; the bones' numbers
 
 `3b5f9310...` was put on the console and started with Angelo's yes (for that time only). Its check stopped at once, for want of memory (its own fault), but kept the picture: `build/console/run-3b5f9310/check0.png`.
