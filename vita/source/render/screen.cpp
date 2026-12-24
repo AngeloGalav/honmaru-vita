@@ -1,6 +1,7 @@
 #include "render/screen.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -83,13 +84,13 @@ unsigned gl_factor(Draw::Factor f) {
     }
 }
 u32 program_key(const Draw& d) {
-    return u32(d.kind) | u32(d.tfx) << 2 | u32(d.own_alpha) << 4 | u32(d.fog) << 5 | u32(d.test) << 6 | u32(d.half) << 9 | u32(d.fixed_alpha) << 10 | u32(d.lift) << 11 | u32(d.blend) << 12 | u32(d.gs_alpha) << 13 | u32(d.mesh) << 14 | u32(d.mesh && d.backdrop) << 15 | u32(d.skin) << 16 | u32(d.skin && d.mirror) << 17 | u32(d.skin ? d.shine : 0) << 18;
+    return u32(d.kind) | u32(d.tfx) << 2 | u32(d.own_alpha) << 4 | u32(d.fog) << 5 | u32(d.test) << 6 | u32(d.half) << 9 | u32(d.fixed_alpha) << 10 | u32(d.lift) << 11 | u32(d.blend) << 12 | u32(d.gs_alpha) << 13 | u32(d.mesh) << 14 | u32(d.mesh && d.backdrop) << 15 | u32(d.skin) << 16 | u32(d.skin && d.mirror) << 17 | u32(d.skin ? d.shine : 0) << 18 | u32(d.joint) << 20;
 }
 Draw drawn_by(u32 key) { // a draw that has it
     Draw d;
     const auto bits = [&](u32 at, u32 n) { return u8(key >> at & ((1u << n) - 1)); };
     d.kind = Draw::Kind(bits(0, 2)), d.tfx = bits(2, 2), d.own_alpha = bits(4, 1), d.fog = bits(5, 1), d.test = bits(6, 3), d.half = bits(9, 1), d.fixed_alpha = bits(10, 1), d.lift = bits(11, 1);
-    d.blend = bits(12, 1), d.gs_alpha = bits(13, 1), d.mesh = bits(14, 1), d.backdrop = bits(15, 1), d.skin = bits(16, 1), d.mirror = bits(17, 1), d.shine = bits(18, 2);
+    d.blend = bits(12, 1), d.gs_alpha = bits(13, 1), d.mesh = bits(14, 1), d.backdrop = bits(15, 1), d.skin = bits(16, 1), d.mirror = bits(17, 1), d.shine = bits(18, 2), d.joint = bits(20, 1);
     return d;
 }
 constexpr u32 kProgramList = 0x32475250; // "PRG2": another when a key's bits mean something else
@@ -194,13 +195,25 @@ const Screen::Program& Screen::program(const Draw& d) {
                 // some parts have another w for their depth and texture, not for their place
                 "  float near = p.w - stq.z;\n  o_place = float4(p.xy * (near / p.w), p.z + stq.z, near);\n";
     }
-    std::string v = d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = (0.5 * lit.w - 1.0) * p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") +
+    // A thing of two bones a corner: a place and a normal in the space of each, added; the bones go to the GS's coordinates.
+    std::string tied;
+    if (d.joint) {
+        tied = "  float4 b = bones * 7.0;\n  float4 g = float4(0.0, 0.0, 0.0, 0.0);\n  float3 l = float3(0.0, 0.0, 0.0);\n";
+        for (const auto& [of, place, normal] : {std::array<std::string, 3>{"int(b.x)", "at", "na"}, {"int(b.y)", "bt", "nb"}}) {
+            tied += "  g += joint[" + of + "] * " + place + ".x + joint[" + of + " + 1] * " + place + ".y + joint[" + of + " + 2] * " + place + ".z + joint[" + of + " + 3] * " + place + ".w;\n";
+            tied += "  l += joint[" + of + " + 4].xyz * " + normal + ".x + joint[" + of + " + 5].xyz * " + normal + ".y + joint[" + of + " + 6].xyz * " + normal + ".z;\n";
+        }
+        tied += "  l = max(l, float3(0.0, 0.0, 0.0));\n  float3 c = ambient.xyz + hue[0].xyz * l.x + hue[1].xyz * l.y + hue[2].xyz * l.z;\n"
+                "  colour = float4(clamp(c, float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0)), ambient.w) * tint;\n"
+                "  float4 p = row0 * g.x + row1 * g.y + row2 * g.z + row3 * g.w;\n  o_place = p;\n";
+    }
+    std::string v = d.joint ? tied : d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = (0.5 * lit.w - 1.0) * p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") +
                                  "  o_place = p;\n  colour = float4(rgba.xyz, rgba.w * lit.z) * tint;\n"
                            : "  o_place = float4(at.x * size.x - 1.0, at.y * size.y - 1.0, at.z * 2.0 - 1.0, 1.0);\n  colour = rgba * tint;\n";
     if (sheet)
         v += "  uv = st;\n  edge = limit;\n";
     else if (tex)
-        v += d.mirror ? "  uv = (float2(1.0, 1.0) + n.xy + float2(ambient.w, towards.w)) * 0.5 * map.xy + map.zw;\n" : d.mesh ? "  uv = stq.xy * map.xy + map.zw;\n" : "  uv = stq;\n";
+        v += d.joint ? "  uv = st * map.xy + map.zw;\n" : d.mirror ? "  uv = (float2(1.0, 1.0) + n.xy + float2(ambient.w, towards.w)) * 0.5 * map.xy + map.zw;\n" : d.mesh ? "  uv = stq.xy * map.xy + map.zw;\n" : "  uv = stq;\n";
     if (d.fog)
         v += d.mesh ? "  far = clamp(lit.x + lit.y * p.w, 0.0, 1.0);\n" : "  far = misc.x;\n";
     std::string f;
@@ -236,7 +249,16 @@ const Screen::Program& Screen::program(const Draw& d) {
     std::vector<Name> in = {{"float3", "at", ""}, {"float4", "rgba", ""}}, across = {{"half4", "colour", "TEXCOORD0"}};
     const char* names[8] = {"at", "rgba"};
     int n = 2;
-    if (sheet) {
+    if (d.joint) {
+        in = {{"float4", "at", ""}, {"float4", "bt", ""}, {"float4", "na", ""}, {"float4", "nb", ""}, {"float4", "bones", ""}, {"float2", "st", ""}};
+        n = 0;
+        for (const char* k : {"at", "bt", "na", "nb", "bones", "st"})
+            names[n++] = k;
+        if (tex)
+            across.push_back({"float2", "uv", "TEXCOORD1"});
+        if (d.fog)
+            across.push_back({"half", "far", "TEXCOORD2"});
+    } else if (sheet) {
         in.push_back({"float2", "st", ""}), in.push_back({"float4", "limit", ""});
         names[n++] = "st", names[n++] = "limit";
         across.push_back({"float2", "uv", "TEXCOORD1"}), across.push_back({"float4", "edge", "TEXCOORD2"});
@@ -277,6 +299,9 @@ const Screen::Program& Screen::program(const Draw& d) {
     };
     using List = std::initializer_list<Name>;
     const std::string vt = list(in, [&](List i) { return list(across, [&](List a) {
+        if (d.joint)
+            return program_text(false, i, a, {{"float4", "tint", ""}, {"float4", "row0", ""}, {"float4", "row1", ""}, {"float4", "row2", ""}, {"float4", "row3", ""}, {"float4", "lit", ""}, {"float4", "map", ""},
+                                              {"float4", "joint[126]", ""}, {"float4", "hue[3]", ""}, {"float4", "ambient", ""}}, v);
         if (d.skin)
             return program_text(false, i, a, {{"float4", "tint", ""}, {"float4", "row0", ""}, {"float4", "row1", ""}, {"float4", "row2", ""}, {"float4", "row3", ""}, {"float4", "lit", ""}, {"float4", "map", ""},
                                               {"float4", "bone[60]", ""}, {"float4", "light[3]", ""}, {"float4", "hue[3]", ""}, {"float4", "ambient", ""}, {"float4", "towards", ""}, {"float2", "power", ""}}, v);
@@ -299,6 +324,8 @@ const Screen::Program& Screen::program(const Draw& d) {
         for (int k = 0; k < 4; k++)
             p.row[k] = glGetUniformLocation(p.id, kRows[k]);
         p.lit = glGetUniformLocation(p.id, "lit"), p.map = glGetUniformLocation(p.id, "map");
+        if (d.joint)
+            p.bone = glGetUniformLocation(p.id, "joint"), p.hue = glGetUniformLocation(p.id, "hue"), p.ambient = glGetUniformLocation(p.id, "ambient");
         if (d.skin) {
             p.bone = glGetUniformLocation(p.id, "bone"), p.light = glGetUniformLocation(p.id, "light"), p.hue = glGetUniformLocation(p.id, "hue");
             p.ambient = glGetUniformLocation(p.id, "ambient"), p.towards = glGetUniformLocation(p.id, "towards"), p.power = glGetUniformLocation(p.id, "power");
@@ -675,7 +702,7 @@ void Screen::draw(const Frame& f) {
                 glUniform2f(on->size, 2.0f / float(t.w), 2.0f / float(t.h));
             layout = -1;
         }
-        const int want = d.mesh ? 64 + 2 * d.part + d.skin : d.kind == Draw::kSheet ? 2 : (d.kind != Draw::kPlain ? 1 : 0) | (d.fog ? 4 : 0);
+        const int want = d.joint ? 96 + d.part : d.mesh ? 64 + 2 * d.part + d.skin : d.kind == Draw::kSheet ? 2 : (d.kind != Draw::kPlain ? 1 : 0) | (d.fog ? 4 : 0);
         if (layout != want) {
             layout = want;
             glBindBuffer(GL_ARRAY_BUFFER, d.mesh ? mesh_[d.part] : corners_);
@@ -684,7 +711,15 @@ void Screen::draw(const Frame& f) {
             glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 32, at(0));
             glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 32, at(12));
             unsigned n = 2;
-            if (d.skin) {
+            if (d.joint) {
+                const int step = sizeof(gs::MeshPair);
+                for (unsigned k = 2; k < 6; k++)
+                    glEnableVertexAttribArray(k);
+                glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, step, at(0)), glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, step, at(16));
+                glVertexAttribPointer(2, 4, GL_SHORT, GL_TRUE, step, at(32)), glVertexAttribPointer(3, 4, GL_SHORT, GL_TRUE, step, at(40));
+                glVertexAttribPointer(4, 4, GL_UNSIGNED_BYTE, GL_FALSE, step, at(56)), glVertexAttribPointer(5, 2, GL_FLOAT, GL_FALSE, step, at(48));
+                n = 6;
+            } else if (d.skin) {
                 const int step = 2 * sizeof(gs::MeshCorner);
                 for (unsigned k = 2; k < 6; k++)
                     glEnableVertexAttribArray(k);
@@ -768,6 +803,11 @@ void Screen::draw(const Frame& f) {
                 for (int k = 0; k < 4; k++)
                     glUniform4fv(on->row[k], 1, p.row[k]);
                 glUniform4fv(on->lit, 1, p.lit);
+            }
+            if (d.joint && (!was || was->hold != d.hold)) {
+                const Joint& s = f.joints[d.hold];
+                glUniform4fv(on->bone, int(s.bones * gs::MeshJoints::kRows), s.row[0]);
+                glUniform4fv(on->hue, 3, s.hue[0]), glUniform4fv(on->ambient, 1, s.ambient);
             }
             if (d.skin) {
                 if (!was || was->hold != d.hold) {

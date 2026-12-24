@@ -2,6 +2,16 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: where the GS's time was, and the first of it gone to the chip
+
+- **Verified (console, `d721ecb4...`, started with Angelo's yes; it runs)**, a fight on stage 0: of the GS thread's 59 to 63 ms, some 40 are 180 parts **placed by the processor**, 15 to 19 the 950 whole meshes. The sound takes 12 of all that in between.
+  100,000 reads in the second cache take 10 ms, 100,000 counts shared by threads 11.
+- What is placed there (**verified**, PC, a frame's mean): stage 0: fighters' things of two bones, 2,100 of some 3,050 triangles. Stage 3: mirrors, 3,750. Stage 9: mirrors, 174 parts and 1,250.
+- **Things of two bones are drawn by the chip now**: 64 bytes a corner as they are (`gs::MeshPair`), a program with 126 rows. **Verified (PC)**: six stages, seven pictures each: at most 174 pixels clearly others, none where there are no such things.
+  The same fight, frames 800 to 820: 29.1 to 26.0 million ARM instructions.
+- **Next**: the mirrors (looks 1 and 7), the lit parts of stages, the silhouettes.
+- Built as `06a7edcf...` in `build/ready`. **Not on the console**: it needs Angelo's yes.
+
 ## 2026-12-24: asking the console where its time goes
 
 - **Crash, the agent's fault** (`a3f4b54e...`, started with Angelo's yes): ScePerf, the processor's own counters. The dump has the game thread at address 0, called from the counters' first use (**verified**): its calls lead nowhere on
@@ -9,7 +19,7 @@
 - **Verified (console)**, before that: the processor is at 444 MHz; a read from the far memory takes 0.28 us (some 120 cycles), one in 16 KB 0.016; 4 MB are written in 7.6 ms.
 - `vita/source/counters.h` now: each thread's time at work against the clock, by `sceKernelGetThreadInfo`, a line every 60 frames. At the start also the second cache's reads and what a count shared by threads costs.
 - The core's timers cover the models' way through the GS, where some 45 of 57 ms were in no part.
-- Built as `d721ecb4...` in `build/ready`, without ScePerf in it (**verified**, its symbols). **Not on the console**, where the one that crashes still is (`a3f4b54e...`): it needs Angelo's yes. `46a0720b...`, the one that ran, is in `build/ready-46a0720b`.
+- Built as `d721ecb4...` in `build/ready`, without ScePerf in it (**verified**, its symbols). On the console since, with Angelo's yes. `46a0720b...`, the one that ran, is in `build/ready-46a0720b`.
 
 ## 2026-12-24: the models are whole, and why the stages flickered
 

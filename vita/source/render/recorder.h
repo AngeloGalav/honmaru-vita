@@ -60,6 +60,7 @@ struct Draw {
     u16 place = 0, part = 0; // of a mesh: in Frame::places, and which 65,536 corners
     u8 away = 0; // of a mesh: the side VU1 leaves out, as the GS would never get it: 0 none, 1 OpenGL's back, 2 its front
     bool skin = false, mirror = false; // a fighter's
+    bool joint = false; // of two bones a corner, each with a place of its own (gs::MeshPair): `hold` is in Frame::joints
     u8 shine = 0; // gs::MeshPart::shine
     u16 hold = 0; // in Frame::skins
     float power[2] = {}; // of the shine, and its strength
@@ -104,6 +105,13 @@ struct NewTexture {
     bool smooth; // of the 2D layers
 };
 
+// The bones of a thing of two a corner: seven rows each, as the game has them, and its light in the colours' scale.
+struct Joint {
+    float row[gs::MeshJoints::kBones * gs::MeshJoints::kRows][4];
+    float hue[3][4], ambient[4];
+    u32 bones = 0;
+};
+
 // A picture, written down. Corners are in memory of the chip's, `room` of them, and so is the order of the meshes' triangles: each draw's
 // begins at 32 bytes, as kh1-vita has them. Whether the chip needs that is not known.
 struct Frame {
@@ -115,6 +123,7 @@ struct Frame {
     std::vector<Draw> draws;
     std::vector<Place> places;
     std::vector<Skin> skins;
+    std::vector<Joint> joints;
     std::vector<TargetSize> targets; // by their slots; they stay from frame to frame
     std::vector<NewTexture> made;
     std::vector<u16> dropped; // before `made`
@@ -191,13 +200,15 @@ private:
 
     struct Put { // a mesh in `meshes`
         u32 part = 0, corner = 0, order = 0;
+        u32 bones = 0; // of two a corner: how many it knows
     };
     std::unordered_map<u64, Put> put_;
     u64 last_put_ = 0; // the mesh asked for last, and where it is
     Put last_{};
     int full_ = 0; // frames until the meshes' memory is begun again: the chip may still draw from it
     float over_[4][4] = {}; // where the last mesh was put, and how many see-through layers have left their depth there
-    u32 layers_ = 0;
+    u32 layers_ = 0, over_id_ = 0;
+    u32 joint_id_ = ~0u; // the last of `joints`: whose
     const gs::MeshSkin* skin_ = nullptr; // the last of `skins`
     u64 skin_mesh_ = 0;
     Frame* to_ = nullptr;
