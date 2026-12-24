@@ -316,6 +316,8 @@ void Console::draw_pictures() {
                 screen_.cost(f);
         }
         const u32 spent = now_us() - t0;
+        if (spent > 60000)
+            say("picture: a slow one, %u us: %u textures in %u, %u programs in %u, %u draws", unsigned(spent), unsigned(screen_.stats.made), unsigned(screen_.stats.making_us), unsigned(screen_.stats.programs), unsigned(screen_.stats.programs_us), unsigned(screen_.stats.draws));
         vglSwapBuffers(GL_FALSE);
         // The chip draws this one while the next is given to it. The one before must be done: its corners are written over next.
         const u32 t1 = now_us(), mine = query_fence.value;

@@ -211,6 +211,8 @@ private:
     void write(const gs::DrawState& d, const Ready& r, u32 first, u32 count);
     u16 target(u32 key, int w, int h, bool depth);
     u16 texture(const gs::DrawState& d);
+    void shadows_first(Frame& f);
+    std::vector<Draw> sorted_;
     void make_room();
     float across(float x) const { return x * scale_x_; }
     float down(float y) const { return y * scale_y_; }

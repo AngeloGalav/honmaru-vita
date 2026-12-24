@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <chrono>
 #include <cstring>
 #include <string_view>
 
@@ -661,8 +662,11 @@ void Screen::draw(const Frame& f) {
     if (f.number % 600 == 0)
         remember();
     stats = {};
+    const auto us = [](std::chrono::steady_clock::time_point since) { return u32(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - since).count()); };
     targets(f);
+    const auto begun = std::chrono::steady_clock::now();
     textures(f);
+    stats.made = u32(f.made.size()), stats.making_us = f.made.empty() ? 0 : us(begun);
     stats.corners = f.used, stats.tests = 0;
     glActiveTexture(GL_TEXTURE0);
     glBindBuffer(GL_ARRAY_BUFFER, corners_);
@@ -754,6 +758,8 @@ void Screen::draw(const Frame& f) {
         }
         const u32 key = program_key(d);
         if (!was || program_key(*was) != key) {
+            const size_t known = made_.size();
+            const auto before = known && made_.contains(key) ? std::chrono::steady_clock::time_point{} : std::chrono::steady_clock::now();
             if (skip_tests && d.test != 1) {
                 Draw whole = d;
                 whole.test = 1;
@@ -761,6 +767,8 @@ void Screen::draw(const Frame& f) {
             } else {
                 on = &program(d);
             }
+            if (made_.size() != known)
+                stats.programs_us += us(before);
             if (on->id)
                 glUseProgram(on->id);
             was = nullptr, stats.turns++; // its own numbers

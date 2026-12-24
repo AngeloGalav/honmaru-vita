@@ -2,6 +2,18 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-24: the shadows go before the picture
+
+- **Before**: each fighter's shadow is drawn into a buffer of its own in the middle of the picture; the chip works by tiles, so to leave the picture and come back writes all of it to memory and reads it again. Twice a frame.
+- **Changed** (`Recorder::shadows_first`): what fills a target of its own, all of it anew and from no other target, goes first; the first of two shadows gets another target (384 by 622, 0.9 MB more of video memory).
+- **Verified (PC)**: 50 pictures of ten stages, frames 500 to 900, the same to the byte; the picture is entered once, not three times (7 scenes a frame are 5, 5 are 4).
+- **Not verified**: the gain on the console. Without shadows at all the chip took 9.7 to 11.5 ms less there; how much of that were the ways out and back is not known.
+- **The pause as a fight begins**: on a PC one picture has 1.4 million new texels and the new programs all at once. The game's thread also takes up to 224 ms at once then (the core's), the GS's up to 96. The log now has a line for each picture over 60 ms
+  ("picture: a slow one"), with the time for textures and for programs apart.
+- 16 programs that the console had met are in `vita/programs.txt` now.
+- Angelo on e512dda5: all but the black polygons works.
+- Built as `6894d119` in `build/shadow`. Not on the console.
+
 ## 2026-12-24: e512dda5 on the console: no collapse, the game's thread is the limit
 
 - Installed and started with Angelo's yes, all test files deleted; played by hand, three fights in 220 s (`build/console/run-e512dda5`). No crash.

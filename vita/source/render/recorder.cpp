@@ -710,8 +710,88 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
             f.draws.push_back(now[k]);
 }
 
+// A shadow's silhouette is drawn between two of the picture's draws. The chip works by tiles: to leave a target and come back is to write all of
+// it to memory and read it again, colours and depth. So what fills a target of its own, all of it anew and from no other target, goes before
+// everything else; when that happens to one target more than once, each time but the last gets a target of its own.
+void Recorder::shadows_first(Frame& f) {
+    struct Run {
+        size_t from, to;
+        u16 was, now;
+    };
+    std::vector<Run> runs;
+    const auto begins = [&](const Draw& d) { // all of it anew
+        const TargetSize& t = targets_[d.target];
+        if (d.mesh || d.kind != Draw::kPlain || d.blend || d.test != 1 || d.mask != 15 || d.depth || d.count != 6 || d.clip[0] > 0 || d.clip[1] > 0 || d.clip[0] + d.clip[2] < t.w || d.clip[1] + d.clip[3] < t.h)
+            return false;
+        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+        for (u32 k = 0; k < 6; k++) {
+            const Corner& c = f.corners[d.first + k];
+            x0 = std::min(x0, c.x), y0 = std::min(y0, c.y), x1 = std::max(x1, c.x), y1 = std::max(y1, c.y);
+        }
+        return x0 <= 0.5f && y0 <= 0.5f && x1 >= float(t.w) - 0.5f && y1 >= float(t.h) - 0.5f;
+    };
+    for (size_t k = 0; k < f.draws.size();) {
+        const u16 on = f.draws[k].target;
+        size_t to = k;
+        bool alone = true;
+        for (; to < f.draws.size() && f.draws[to].target == on; to++)
+            alone &= f.draws[to].source == kNoSlot;
+        if (const u32 key = targets_[on].key; key != 0 && key < 0x10000) {
+            if (!alone || !begins(f.draws[k]))
+                return;
+            runs.push_back({k, to, on, on});
+        }
+        k = to;
+    }
+    if (runs.empty())
+        return;
+    for (const Run& r : runs) // what is read before it is made is the frame's before
+        for (size_t k = 0; k < runs.front().from; k++)
+            if (f.draws[k].source == r.was)
+                return;
+    for (size_t r = 0; r < runs.size(); r++) {
+        u32 later = 0;
+        for (size_t o = r + 1; o < runs.size(); o++)
+            later += runs[o].was == runs[r].was;
+        if (!later)
+            continue;
+        TargetSize own = targets_[runs[r].was];
+        own.key |= later << 20, own.wipe = false;
+        u16 k = 0;
+        while (k < targets_.size() && targets_[k].key != own.key)
+            k++;
+        if (k == targets_.size())
+            targets_.push_back(own), epoch_++;
+        else
+            targets_[k] = own;
+        runs[r].now = k;
+    }
+    sorted_.clear();
+    for (const Run& r : runs)
+        for (size_t k = r.from; k < r.to; k++)
+            sorted_.push_back(f.draws[k]), sorted_.back().target = r.now;
+    size_t r = 0;
+    std::vector<std::pair<u16, u16>> now; // where what was drawn to a target is, from here on
+    for (size_t k = 0; k < f.draws.size(); k++) {
+        if (r < runs.size() && k == runs[r].from) {
+            std::erase_if(now, [&](const auto& e) { return e.first == runs[r].was; });
+            now.push_back({runs[r].was, runs[r].now});
+            k = runs[r++].to - 1;
+            continue;
+        }
+        Draw& d = sorted_.emplace_back(f.draws[k]);
+        for (const auto& [was, is] : now)
+            if (d.source == was) {
+                d.source = is;
+                break;
+            }
+    }
+    f.draws.swap(sorted_);
+}
+
 void Recorder::end(const float fade[3], float amount, bool last_again) {
     Frame& f = *to_;
+    shadows_first(f);
     f.targets = targets_;
     const u16 now = target(Canvas::kScreen + 2 * u32(turn_), 640, 448, false);
     u16 last = kNoSlot;

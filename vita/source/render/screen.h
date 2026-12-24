@@ -34,6 +34,7 @@ public:
         u32 draws = 0, scenes = 0, corners = 0, programs = 0;
         u32 clips = 0, turns = 0; // how often the scissor was set, and the program changed
         u32 tests = 0; // draws whose program can throw pixels away, which costs the chip its hidden-surface removal
+        u32 made = 0, making_us = 0, programs_us = 0; // new textures, and the time for them and for new programs
     } stats;
     bool timed = false; // the next picture draw by draw, in the log
     u32 since_ = 0;
