@@ -2,6 +2,15 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-25: 24 fps on the beach: the fight's targets were in the main memory
+
+The user played `3a9658b3` and saw 24 fps where there had been 40 (`build/console/run-3a9658b3`: 13/56 and 5/72 on stage 0, 29/5 on stage 5).
+
+- **Verified**, from the log: as the first fight loaded, 97 KB of the video memory were free, so the fight's picture (target 0) and its shadows (1DB) went to the main memory, and stayed there for every fight after. The chip then needs some 38 to 48 ms a picture on each stage; the game's thread was no slower. With the lock the same two fights had 40 to 50 steps a second.
+- **Not new**: it hangs on how full the textures (44 MB were allowed) were before the first fight. Here the opening film ran to its end first. Older logs had 1.6 to 6 MB free at that moment, and some had shadows or the screen's targets outside too. The timing fights start at once, with 33 MB free, and never show it.
+- **Fixed in the source**: the recorder declares a fight's targets in the first picture (and again after a change of the resolution); textures are kept up to 33 MB; a target that is outside all the same is made anew when there is room. 248 pictures of six fights are the same on a PC. Six fights there use 11.4 MB of textures at most within 60 pictures, so 33 are enough.
+- `build/tenth/ready` = `4fc3ee2f` has it, with the log's clock fixed. **Not yet on the console**: to be tried with the opening film first, then some fights; `picture: target` lines must all say type 9408060.
+
 ## 2026-12-25: `db73ee2` and the new lock on the console, in the demo's fight: the chip is what limits the Jungle
 
 One run of `791c737a` (`build/console/run-eleventh-demo`), 56 and 29 on stage 3; the normal build `3a9658b3` is installed and started. **Verified**, from the stamps in the log; the averages are of the fight's seconds, without its entrances:
@@ -17,7 +26,7 @@ One run of `791c737a` (`build/console/run-eleventh-demo`), 56 and 29 on stage 3;
 - **Routines** 9 ms a field, drawing 6.5. Not to be compared with 56/28 or the beach. The helper pinned or free to move: the waits are shorter when it moves (poses 0.3 to 0.1 ms, fighters 0.3 to 0.1), but each way had other moments of the fight; no difference in speed was shown.
 - **The log said some 2 to 4 % too much**: the time of writing the log's own lines was left out of each second, in all builds up to `3a9658b3`. Older numbers here have it too (1.025 s from line to line in the runs of `3a58837`); compared with each other they hold. Fixed in the source.
 - **Memory** in this fight: 98 of the heap's 240 MB in use, 71 MB nobody's.
-- **Next**: `build/thirteenth/ready` = `e23d9d01`, the timing build with a profile of this same fight, counted on the console (`build/console/run-twelfth-demo/gcda.bin`; `build/thirteenth/use.sh`). It also measures the chip's work (`chip.txt`) and logs a sum of the RAM at fields 1000, 1500, 2000 and 2500, to be compared with the PC's `build/thirteenth/pc.sums`. **Not yet on the console.**
+- **Next**: `build/thirteenth/ready` = `b0f6b327`, the timing build with a profile of this same fight, counted on the console (`build/console/run-twelfth-demo/gcda.bin`; `build/thirteenth/use.sh`). It also measures the chip's work (`chip.txt`) and logs a sum of the RAM at fields 1000, 1500, 2000 and 2500, to be compared with the PC's `build/thirteenth/pc.sums`. **Not yet on the console.**
 
 ## 2026-12-25: the 30 fps lock draws exactly one field of two, and shows each picture for two refreshes
 

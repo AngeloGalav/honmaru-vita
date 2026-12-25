@@ -504,6 +504,7 @@ void Screen::make(Target& t, const TargetSize& want) {
     }
 #ifdef __vita__
     if (SceKernelMemBlockInfo in = {.size = sizeof in}; sceKernelGetMemBlockInfoByAddr(vglGetTexDataPointer(GL_TEXTURE_2D), &in) >= 0)
+        t.slow = in.type != SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW,
         say("picture: target %X, %dx%d, depth %d, in memory of type %X; %u KB of video memory free", t.key, t.w, t.h, want.depth, unsigned(in.type), unsigned(vglMemFree(VGL_MEM_VRAM) / 1024));
 #endif
     if (const unsigned is = glCheckFramebufferStatus(GL_FRAMEBUFFER); is != GL_FRAMEBUFFER_COMPLETE)
@@ -520,6 +521,10 @@ void Screen::targets(const Frame& f) {
         Target& t = targets_[k];
         if (t.key != want.key || t.w != want.w || t.h != want.h || !t.fbo || (want.depth && !t.depth))
             make(t, want);
+#ifdef __vita__
+        else if (t.slow && f.number % 64 == 0 && !f.draws.empty() && vglMemFree(VGL_MEM_VRAM) > size_t(t.w + 64) * size_t(t.h + 32) * (t.depth ? 8 : 4) + (1 << 20))
+            make(t, want); // there is room now; what was in it is drawn anew
+#endif
         t.fresh |= want.wipe;
     }
 }

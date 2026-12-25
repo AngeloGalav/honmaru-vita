@@ -13,7 +13,7 @@
 namespace t4r {
 
 namespace {
-constexpr size_t kTexturesMost = 44u << 20; // bytes of textures kept before the oldest go
+constexpr size_t kTexturesMost = 33u << 20; // bytes of textures kept before the oldest go: what the video memory has beside a fight's targets
 constexpr u32 kStrip = 342; // places in one
 constexpr float kOf128 = 255.0f / 128;
 
@@ -95,6 +95,14 @@ void Recorder::begin(Frame& to) {
             if (kept_[s].used)
                 to.dropped.push_back(s), free_.push_back(s), kept_[s] = {};
         by_key_.clear(), bytes_ = 0, epoch_++;
+    }
+    if (targets_.empty()) { // A fight's too, from the first picture on: the video memory has room then. In a fight's first picture it may have none, and
+                            // a target in the main memory costs the chip some 30 ms a picture for as long as it is there.
+        for (const u32 key : {Canvas::kScreen, Canvas::kScreen + 2})
+            target(key, 640, 448, false);
+        target(0, 640, 448, true);
+        for (const u32 key : {0x1DBu, 0x1001DBu}) // the shadows
+            target(key, 256, 512, false);
     }
     make_room();
     copied_ = nullptr;

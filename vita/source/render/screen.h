@@ -47,6 +47,7 @@ private:
         int w = 0, h = 0;
         unsigned fbo = 0, tex = 0, depth = 0;
         bool fresh = true;
+        bool slow = false; // not in the video memory
     };
     struct Program {
         unsigned id = 0;
