@@ -2,6 +2,7 @@
 #include "counters.h"
 
 #include <malloc.h>
+#include <psp2/display.h>
 #include <psp2/power.h>
 #include <psp2/gxm.h>
 #include <psp2/io/stat.h>
@@ -228,6 +229,31 @@ bool Console::start_graphics(std::string& err) {
     return true;
 }
 
+// How long each picture stays on the screen. vitaGL asks on the display's own thread, just before a picture's turn, and waits after it for as many
+// refreshes as eglSwapInterval last said.
+namespace {
+struct {
+    std::atomic<bool> two[8] = {}; // by the picture's number; at most three are under way
+    std::atomic<u32> fence[8] = {}; // the chip's count once it has drawn it
+    std::atomic<u32> given{0};
+    std::atomic<u32> once{0}, twice{0}, longer{0}; // pictures for two fields: how many stayed for one refresh, two, more
+    u32 turn = 0;
+    int since = 0;
+    bool was_two = false;
+    Shows shows;
+} on_screen;
+void next_on_screen(void*) {
+    const int count = sceDisplayGetVcount(), stayed = count - on_screen.since;
+    if (on_screen.was_two)
+        ++(stayed < 2 ? on_screen.once : stayed == 2 ? on_screen.twice : on_screen.longer);
+    const bool two = on_screen.two[on_screen.turn++ % 8];
+    on_screen.since = count, on_screen.was_two = two;
+    const u32 next = on_screen.turn;
+    const bool waits = s32(on_screen.given - next) > 0 && s32(*query_fence.address - on_screen.fence[next % 8]) >= 0;
+    eglSwapInterval(nullptr, on_screen.shows.refreshes(two, waits));
+}
+} // namespace
+
 void Console::write_pictures() {
     Counters counters("the GS");
     for (int turn = 0, frame = 0;; turn ^= 1, frame = (frame + 1) % kFrames) {
@@ -247,6 +273,7 @@ void Console::write_pictures() {
         recorder_.look = job.look;
         recorder_.begin(f);
         job.drawn.play();
+        f.two = job.two;
         recorder_.end(job.shown.fade, job.shown.painted ? job.shown.fade_amount : 1.0f, job.shown.again);
         used_ = f.used, prims_ = f.stats.prims, meshes_ = f.stats.meshes, strips_ = f.stats.strips, lost_ = f.stats.lost, texture_kb_ = u32(recorder_.texture_bytes() / 1024);
         counters.end();
@@ -278,6 +305,7 @@ void Console::draw_pictures() {
     begun_.raise();
     if (!failed_.empty())
         return;
+    vglSetDisplayCallback(next_on_screen);
     u32 was = 0, before = 0; // the count at the end of the picture before
     bool any = false;
     for (int turn = 0;; turn = (turn + 1) % kFrames) {
@@ -324,9 +352,11 @@ void Console::draw_pictures() {
         const u32 spent = now_us() - t0;
         if (spent > 60000)
             say("picture: a slow one, %u us: %u textures in %u, %u programs in %u, %u draws", unsigned(spent), unsigned(screen_.stats.made), unsigned(screen_.stats.making_us), unsigned(screen_.stats.programs), unsigned(screen_.stats.programs_us), unsigned(screen_.stats.draws));
+        on_screen.two[on_screen.given % 8] = frames_[turn].two;
         vglSwapBuffers(GL_FALSE);
         // The chip draws this one while the next is given to it. The one before must be done: its corners are written over next.
         const u32 t1 = now_us(), mine = query_fence.value;
+        on_screen.fence[on_screen.given % 8] = mine, ++on_screen.given;
         while (any && s32(*query_fence.address - before) < 0)
             sceKernelDelayThread(150);
         before = mine;
@@ -352,6 +382,7 @@ void Console::run() {
     Counters counters("the game");
     honmaru::Fighters fighters(game_->ram());
     bool fight = false;
+    u32 step_us = 0, pairs = 0, pairs_us = 0, pairs_most = 0, pairs_late = 0; // with the lock: two steps and a drawing
     u32 fields = 0, told = 0, unseen = 0, game_us = 0, game_most = 0, waited_us = 0, since = now_us(), sound_told = sound_.spent;
     for (;;) {
         if (fields % 64 == 0)
@@ -363,11 +394,11 @@ void Console::run() {
         // What a job draws is in the game's RAM for the field after it, no longer: with a field between that was not drawn, it must be done.
         if (pace.skipped())
             slots_.wait(), slots_.raise();
-        const bool seen = pace.draws(settings_.lock == 1, now_ns());
+        const bool seen = pace.draws(settings_.lock == 1);
         const u32 t1 = now_us();
         counters.begin();
         Job& job = jobs_[turn];
-        job.look = look_;
+        job.look = look_, job.two = pace.skipped();
         if (!pace.skipped()) // (ram() would wait for the cloth of a field that was not drawn; what this sets is there by then)
             setup_.before(game_->ram(), int(fields));
         job.shown = game_->frame(pad_word() | (script.empty() ? 0 : honmaru::scripted(script, int(fields))), {}, seen);
@@ -376,6 +407,12 @@ void Console::run() {
         game_->sound().end_field();
         counters.end();
         const u32 t2 = now_us();
+        if (job.shown.unseen)
+            step_us = t2 - t1;
+        else if (job.two) {
+            const u32 both = step_us + (t2 - t1);
+            ++pairs, pairs_us += both, pairs_most = std::max(pairs_most, both), pairs_late += both > 33366;
+        }
         if (job.shown.unseen)
             slots_.raise(), ++unseen; // the picture before stays
         else
@@ -396,6 +433,12 @@ void Console::run() {
                 texture_kb_.load(), lost_.load(), u32(sound_.spent - sound_told) / told, sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024);
             const Game::Spent s = game_->spent();
             say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u); %u fields not drawn", s.step / told, s.draw / told, s.lists / told, s.geometry / told, unseen);
+            const u32 once = on_screen.once.exchange(0), twice = on_screen.twice.exchange(0), longer = on_screen.longer.exchange(0);
+            const u32 speed = u32(told * 1001000000ull / all / 60); // in tenths of a percent
+            if (pairs)
+                say("  the lock: %u.%u %% of the game's speed, %u.%u pictures a second; two steps and a drawing %u us, at most %u, %u of %u over 33.4 ms; on the screen for two refreshes %u, for more %u, for one %u", speed / 10, speed % 10,
+                    unsigned((told - unseen) * 1000000ull / all), unsigned((told - unseen) * 10000000ull / all % 10), pairs_us / pairs, pairs_most, pairs_late, pairs, twice, longer, once);
+            pairs = pairs_us = pairs_most = pairs_late = 0;
             told = unseen = game_us = game_most = waited_us = 0, since = now_us(), sound_told = sound_.spent;
         }
         const u64 now = now_ns();

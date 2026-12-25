@@ -2,6 +2,15 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-25: the 30 fps lock draws exactly one field of two, and shows each picture for two refreshes
+
+The user wants a steady 30 pictures a second at the game's normal speed, none left out beyond that. Still an option, **off by default**.
+
+- `Pace::kSkips` = 1: one of two is always drawn, however late the game is. When two steps and a drawing take more than 33.4 ms, the game now slows down instead of leaving out two of three.
+- **Evenly**: a picture that stands for two fields stays on the screen for two refreshes at least (`Shows` in `pace.h`; vitaGL's display callback sets `eglSwapInterval`). When the next picture has been waiting for 30 pictures in a row, one stays for a single refresh, so that the buttons don't lag more and more.
+- **The log** (every build, a line a second in a fight with the lock on): the game's speed in %, pictures a second, two steps and a drawing on average and at most, how many were over 33.4 ms, and for how many refreshes the pictures stayed. It is the game's thread with its waits for the helper, without its waits for the GS's thread.
+- **Verified on a PC** with made-up times and a made-up screen (`pace_test`): 28 ms, all pictures for two refreshes; a late one now and then costs one longer picture, and at times one shorter to catch up. 248 pictures of six fights are the same as before. **Not yet on the console**: whether the pictures really stay for two refreshes there, and whether the 33.4 ms are met.
+
 ## 2026-12-25: core `db73ee2` is in, not timed yet; the fight for timing is now the demo's
 
 The core agent asked for the merge (its suite has passed, by its word) and the user forwarded it. `db73ee2` replaces `7565853`, which was never timed on the console.
@@ -9,7 +18,7 @@ The core agent asked for the merge (its suite has passed, by its word) and the u
 - **Verified on a PC**: 62 pictures each of six fights, the same with `7565853` and `db73ee2`, with the helper and without, one frame of two or of three drawn. The toolchain's `CMAKE_SYSTEM_PROCESSOR` is `armv7-a`, so the core's savings for `^arm` are on (`T4R_TRUST_ADDRESSES` is in the fight's compile commands). The program's code is 3.52 MB, 4.50 before, both at `-O3`.
 - **The fight's code no longer looks at each address.** A strange crash: build with `-DT4R_CHECK_ADDRESSES=ON` and try again.
 - **Automatic runs** (the user, 2026-12-25): one fight a build, the demo's: `fight.txt` = `1 3 56 29` (the computer against itself in the Jungle, files 56 and 29). It repeats exactly on a PC (7,000 frames twice, the same sums of the RAM; core `7565853`). 56/28 and 57/64 are timed from the user's own play only. Vita3K is not used any more.
-- Builds: `build/tenth/ready` = `4f4d109e` (normal), `build/eleventh/ready` = `f441728a` (timing: every 4 seconds of the fight the lock or the helper's place changes; logs the cores' idle time, the helper's works, undrawn fields and free memory), `build/twelfth/ready` = `332e84a7` (counts branches for a profile, writes `gcda.bin`). `build/eleventh/run.sh` plays the demo on both and leaves the normal build started; `build/eleventh/an.py` reads the log. **None has been on the console.**
+- Builds, with the new lock below: `build/tenth/ready` = `3a9658b3` (normal), `build/eleventh/ready` = `791c737a` (timing: every 4 seconds of the fight the lock or the helper's place changes; logs the cores' idle time, the helper's works, undrawn fields and free memory), `build/twelfth/ready` = `8c4258a0` (counts branches for a profile, writes `gcda.bin`). `build/eleventh/run.sh` plays the demo on both and leaves the normal build started; `build/eleventh/an.py` reads the log. **None has been on the console.**
 - **Next**: that run (needs the user's yes), then a timing build with the profile. `build/pgo` has the scripts of the last one.
 - **Memory in a fight** (**verified**, logs of older builds, 20 to 86 s in): some 70 MB are nobody's, and the heap has 122 to 134 of its 240 MB in use. 32 MB for `CORE-REQUESTS.md` item 8 are there.
 

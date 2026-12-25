@@ -147,6 +147,7 @@ struct Frame {
     float fade[4] = {};       // its colour and how much of it
     float shape = 0;          // width over height; 0: the screen's
     int number = 0;
+    bool two = false; // it stands for two fields: the 30 fps lock
     struct {
         u32 prims = 0, texels = 0, lost = 0;
         u32 meshes = 0; // triangles of meshes
