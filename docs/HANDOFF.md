@@ -2,6 +2,23 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-25: `db73ee2` and the new lock on the console, in the demo's fight: the chip is what limits the Jungle
+
+One run of `791c737a` (`build/console/run-eleventh-demo`), 56 and 29 on stage 3; the normal build `3a9658b3` is installed and started. **Verified**, from the stamps in the log; the averages are of the fight's seconds, without its entrances:
+
+| | without the lock | with it |
+| --- | --- | --- |
+| steps a second, and the worst second | 29.2, 26.5 | **57.7** (96.3 %), 50.4 (84 %) |
+| pictures a second | 29.2 | 28.8 |
+
+- **With the lock**: two steps and a drawing take 26.3 ms on average, 45.6 at worst, 26 of 482 more than 33.4, all in two seconds of one move (field 1912 to 2024). 442 of 474 pictures stayed for two refreshes, 31 for more, 1 for one. An undrawn field is 11.5 ms.
+- **The game's thread is not the limit here**: it takes some 15 ms a field without the lock and stands idle for more than half of the time. The picture's thread needs 20 ms, then waits 14 for the chip: **a picture takes the chip some 34 ms**, just over the lock's 33.4. That is why the first of the two stretches has 95 % and no slow step.
+  On a PC, a pixel of this stage is drawn 10 times, 6.2 of them with an alpha test (2026-12-24). Which part costs the time is **unknown**; `chip.txt` tells it in the next run.
+- **Routines** 9 ms a field, drawing 6.5. Not to be compared with 56/28 or the beach. The helper pinned or free to move: the waits are shorter when it moves (poses 0.3 to 0.1 ms, fighters 0.3 to 0.1), but each way had other moments of the fight; no difference in speed was shown.
+- **The log said some 2 to 4 % too much**: the time of writing the log's own lines was left out of each second, in all builds up to `3a9658b3`. Older numbers here have it too (1.025 s from line to line in the runs of `3a58837`); compared with each other they hold. Fixed in the source.
+- **Memory** in this fight: 98 of the heap's 240 MB in use, 71 MB nobody's.
+- **Next**: `build/thirteenth/ready` = `e23d9d01`, the timing build with a profile of this same fight, counted on the console (`build/console/run-twelfth-demo/gcda.bin`; `build/thirteenth/use.sh`). It also measures the chip's work (`chip.txt`) and logs a sum of the RAM at fields 1000, 1500, 2000 and 2500, to be compared with the PC's `build/thirteenth/pc.sums`. **Not yet on the console.**
+
 ## 2026-12-25: the 30 fps lock draws exactly one field of two, and shows each picture for two refreshes
 
 The user wants a steady 30 pictures a second at the game's normal speed, none left out beyond that. Still an option, **off by default**.

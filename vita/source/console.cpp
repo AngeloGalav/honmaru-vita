@@ -439,7 +439,7 @@ void Console::run() {
                 say("  the lock: %u.%u %% of the game's speed, %u.%u pictures a second; two steps and a drawing %u us, at most %u, %u of %u over 33.4 ms; on the screen for two refreshes %u, for more %u, for one %u", speed / 10, speed % 10,
                     unsigned((told - unseen) * 1000000ull / all), unsigned((told - unseen) * 10000000ull / all % 10), pairs_us / pairs, pairs_most, pairs_late, pairs, twice, longer, once);
             pairs = pairs_us = pairs_most = pairs_late = 0;
-            told = unseen = game_us = game_most = waited_us = 0, since = now_us(), sound_told = sound_.spent;
+            told = unseen = game_us = game_most = waited_us = 0, since += all, sound_told = sound_.spent;
         }
         const u64 now = now_ns();
         if (const u64 next = pace.over(!job.shown.unseen, now); now < next)
