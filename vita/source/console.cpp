@@ -368,7 +368,8 @@ void Console::run() {
         counters.begin();
         Job& job = jobs_[turn];
         job.look = look_;
-        setup_.before(game_->ram(), int(fields));
+        if (!pace.skipped()) // (ram() would wait for the cloth of a field that was not drawn; what this sets is there by then)
+            setup_.before(game_->ram(), int(fields));
         job.shown = game_->frame(pad_word() | (script.empty() ? 0 : honmaru::scripted(script, int(fields))), {}, seen);
         if (!job.shown.unseen)
             job.drawn.swap(now_);

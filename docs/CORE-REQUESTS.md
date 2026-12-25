@@ -79,3 +79,13 @@ A number to test against: the run above stays under some 80 MB however long it i
 - **Asked for**: wait only until `which` has no busy bit left (the helper clears it after each part). A short spin, or a wake after each part. On the console a spin of up to some 0.1 ms is fine; for longer parts a sleep is better, as the sound's thread may want the core.
 - The cloth may be the same: 1.18 ms of waiting with 56 and 28, and 3.46 with the lock, where the next step comes sooner.
 - **A step still costs too much for the lock**: an undrawn field of 56 and 28 is about 19 ms with its waits, and full speed needs it and half of a drawing's extra (some 3 ms) below 16.7.
+- **Answered by `7565853`.** Not yet timed on the console.
+
+## 8. Ideas from another port that holds 60 (JSRF-Vita), for the game's thread
+
+Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our game**; ideas only, its code has no licence.
+
+- **The largest**: the drawing beside the next step instead of after it, a frame behind. Routines are some 13 ms and drawing 11; one after the other they are 24, beside each other the longer one. It needs what the drawing reads to stay as it was: a copy of it, or a list the step's end writes. Is what a fight's drawing reads small enough to copy?
+- Waits for memory don't show in instruction counts: where a loop walks through nodes, matrices or vertices that lie apart, ask for the next ones ahead (`__builtin_prefetch`).
+- A float that goes from NEON or VFP to the core's registers, or a compare read back through the flags, costs far more than the sum itself: test several at once and move one word.
+- The port can try function order and `-O2` by itself; nothing is needed for that.

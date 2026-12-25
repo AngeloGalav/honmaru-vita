@@ -2,6 +2,20 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-25: core `7565853` tried, not merged yet; what the JSRF port on the same console found out
+
+The core agent asks for the merge (item 7 is fixed, and an undrawn frame's cloth runs on into the next step; the suite has passed, by its word). `Console::run` no longer asks for `Game::ram()` after an undrawn field.
+
+- **Verified on a PC**: 62 pictures each of six fights, the same with `3a58837` and `7565853`, with the helper and without, one frame of two or of three drawn. All three builds below play a fight in Vita3K. **Nothing of it has been on the console.**
+- Builds: `build/seventh/ready` = `6e5cbd20` (normal), `build/eighth/ready` = `e4e41227` (for timing), `build/ninth/ready` = `04661fb0` (the same at `-O2`: 3.75 MB of code, 4.51 at `-O3`). The timing builds log what each core and thread did in a second, the length of drawn and undrawn fields, and each kind of the helper's work; `lock.txt` and `roam.txt` on the card. `build/eighth/run.sh <build> <fight>-<free|lock>[-roam] ...` plays them.
+
+**[JSRF-Vita](https://github.com/SonicMastr/JSRF-Vita)** (its notes say 59.9 to 60 fps in fourteen stages, on a development kit with CapUnlocker, at our clocks). The Jet2 it builds on has no licence and it states none of its own: ideas only, no code. These are **its** measurements, not ours:
+
+- **The fourth core is lent.** The system's threads run above ours there; it measured 230 to 340 ms of a normal second, once 825 to 890 for 35 s on end, with one to six fps for a thread pinned there that the frame waits for. Its answer: such a thread is in the common queue (priority 128 or more), on every core but the game's. **Our helper is pinned there and the game waits for it.** `roam.txt` tries the other way.
+- **The instruction cache** (32 KB a core): the busy functions side by side in the program gave 0.5 ms a frame of one thread; two builds with the same busy functions differ by 1 to 2 ms by where they lie. `-O2` is our first try.
+- **The game thread only records**: the device layer (state, constants, checks) has a thread of its own and is at most a frame behind; another makes the draws' records. Most of the rest is many small things of 0.1 to 1 ms: work whose inputs did not change is kept, data is asked for ahead of its use (`PLD`), and values don't go from NEON to the core's registers one by one.
+- Late frames: up to three steps of the game run before the next picture. Our lock does the same.
+
 ## 2026-12-24: core `3a58837` and the lock timed on the console: no faster without the lock; the game waits for the wrong thing
 
 Timing build `bf895083`, four fights by themselves, the helper on the fourth core (`build/console/run-sixth-{story,beach}-{free,lock}`; one run each). The normal build `02297b37` is installed and started since. **Verified**; averages of the fight's seconds with its entrances, ms a field:
