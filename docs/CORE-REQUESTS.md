@@ -79,7 +79,7 @@ A number to test against: the run above stays under some 80 MB however long it i
 - **Asked for**: wait only until `which` has no busy bit left (the helper clears it after each part). A short spin, or a wake after each part. On the console a spin of up to some 0.1 ms is fine; for longer parts a sleep is better, as the sound's thread may want the core.
 - The cloth may be the same: 1.18 ms of waiting with 56 and 28, and 3.46 with the lock, where the next step comes sooner.
 - **A step still costs too much for the lock**: an undrawn field of 56 and 28 is about 19 ms with its waits, and full speed needs it and half of a drawing's extra (some 3 ms) below 16.7.
-- **Answered by `7565853`.** Not yet timed on the console.
+- **Answered by `7565853`** (in `db73ee2` too). Not yet timed on the console.
 
 ## 8. Ideas from another port that holds 60 (JSRF-Vita), for the game's thread
 
@@ -89,3 +89,7 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
 - Waits for memory don't show in instruction counts: where a loop walks through nodes, matrices or vertices that lie apart, ask for the next ones ahead (`__builtin_prefetch`).
 - A float that goes from NEON or VFP to the core's registers, or a compare read back through the flags, costs far more than the sum itself: test several at once and move one word.
 - The port can try function order and `-O2` by itself; nothing is needed for that.
+- **Asked back by the core** (`db73ee2`): it looks possible; the drawing reads 26 to 47 KB a frame of what the step just wrote (its counts), and it needs 32 MB and a thread of its own.
+  - **Memory**: enough (HANDOFF.md, 2026-12-25): some 70 MB outside the heap in a fight, and over 100 MB of the heap.
+  - **Cores**, 56 and 28 in story at 40 fps (core `3a58837`, console; the threads' own times, the idle time itself is not measured yet): core 0 the game, always busy; core 1 the picture's thread, 14.7 ms a frame, and the readers; core 2 the GS's, 16.7, and the sound, 3.6; the fourth the helper, 13.7, and the system's own threads.
+    Core 1 has the most room, some 10 ms of a 25 ms frame. **At 60 fps there would not be room for all of it** (**worked out**): 14.7 + 11 ms on core 1 are more than 16.7, so the picture's or the GS's thread has to get shorter too.

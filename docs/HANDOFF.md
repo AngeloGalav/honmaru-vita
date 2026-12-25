@@ -2,6 +2,17 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-25: core `db73ee2` is in, not timed yet; the fight for timing is now the demo's
+
+The core agent asked for the merge (its suite has passed, by its word) and the user forwarded it. `db73ee2` replaces `7565853`, which was never timed on the console.
+
+- **Verified on a PC**: 62 pictures each of six fights, the same with `7565853` and `db73ee2`, with the helper and without, one frame of two or of three drawn. The toolchain's `CMAKE_SYSTEM_PROCESSOR` is `armv7-a`, so the core's savings for `^arm` are on (`T4R_TRUST_ADDRESSES` is in the fight's compile commands). The program's code is 3.52 MB, 4.50 before, both at `-O3`.
+- **The fight's code no longer looks at each address.** A strange crash: build with `-DT4R_CHECK_ADDRESSES=ON` and try again.
+- **Automatic runs** (the user, 2026-12-25): one fight a build, the demo's: `fight.txt` = `1 3 56 29` (the computer against itself in the Jungle, files 56 and 29). It repeats exactly on a PC (7,000 frames twice, the same sums of the RAM; core `7565853`). 56/28 and 57/64 are timed from the user's own play only. Vita3K is not used any more.
+- Builds: `build/tenth/ready` = `4f4d109e` (normal), `build/eleventh/ready` = `f441728a` (timing: every 4 seconds of the fight the lock or the helper's place changes; logs the cores' idle time, the helper's works, undrawn fields and free memory), `build/twelfth/ready` = `332e84a7` (counts branches for a profile, writes `gcda.bin`). `build/eleventh/run.sh` plays the demo on both and leaves the normal build started; `build/eleventh/an.py` reads the log. **None has been on the console.**
+- **Next**: that run (needs the user's yes), then a timing build with the profile. `build/pgo` has the scripts of the last one.
+- **Memory in a fight** (**verified**, logs of older builds, 20 to 86 s in): some 70 MB are nobody's, and the heap has 122 to 134 of its 240 MB in use. 32 MB for `CORE-REQUESTS.md` item 8 are there.
+
 ## 2026-12-25: core `7565853` is in, not timed yet; what the JSRF port on the same console found out
 
 The core agent asked for the merge and the user allowed it (item 7 is fixed, and an undrawn frame's cloth runs on into the next step; the suite has passed, by its word). `Console::run` no longer asks for `Game::ram()` after an undrawn field.
