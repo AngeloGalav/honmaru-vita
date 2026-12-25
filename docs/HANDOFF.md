@@ -2,9 +2,9 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
-## 2026-12-25: core `7565853` tried, not merged yet; what the JSRF port on the same console found out
+## 2026-12-25: core `7565853` is in, not timed yet; what the JSRF port on the same console found out
 
-The core agent asks for the merge (item 7 is fixed, and an undrawn frame's cloth runs on into the next step; the suite has passed, by its word). `Console::run` no longer asks for `Game::ram()` after an undrawn field.
+The core agent asked for the merge and the user allowed it (item 7 is fixed, and an undrawn frame's cloth runs on into the next step; the suite has passed, by its word). `Console::run` no longer asks for `Game::ram()` after an undrawn field.
 
 - **Verified on a PC**: 62 pictures each of six fights, the same with `3a58837` and `7565853`, with the helper and without, one frame of two or of three drawn. All three builds below play a fight in Vita3K. **Nothing of it has been on the console.**
 - Builds: `build/seventh/ready` = `6e5cbd20` (normal), `build/eighth/ready` = `e4e41227` (for timing), `build/ninth/ready` = `04661fb0` (the same at `-O2`: 3.75 MB of code, 4.51 at `-O3`). The timing builds log what each core and thread did in a second, the length of drawn and undrawn fields, and each kind of the helper's work; `lock.txt` and `roam.txt` on the card. `build/eighth/run.sh <build> <fight>-<free|lock>[-roam] ...` plays them.
