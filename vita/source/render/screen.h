@@ -42,6 +42,10 @@ public:
         u32 made = 0, making_us = 0, programs_us = 0; // new textures, and the time for them and for new programs
     } stats;
     bool quick = true;  // on the console: the draws by libGXM itself, not by vitaGL
+#ifdef __vita__
+    Quick& by_hand() { return quick_; }
+#endif
+    void one_texture(bool on) { one_texture_ = on; } // for the tests: a small one in every texture's place, by vitaGL
     bool timed = false; // the next picture draw by draw, in the log
     u32 since_ = 0;
     bool skip_tests = false; // to measure that cost: everything is drawn whole, with holes filled

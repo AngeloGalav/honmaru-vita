@@ -264,7 +264,15 @@ private:
     float over_[4][4] = {}; // where the last mesh was put, and how many see-through layers have left their depth there
     u32 layers_ = 0, over_id_ = 0;
     u64 over_key_ = 0; // of over_
-    std::unordered_map<u64, u32> surfaces_; // how often a see-through layer has left its depth on one, in this frame
+    // How often a see-through layer has left its depth on a surface, in this frame: a table that is never cleared or allocated for it, as a frame's
+    // entries carry its number.
+    struct Surface {
+        u64 key = 0;
+        u32 number = 0, times = 0;
+    };
+    std::vector<Surface> surfaces_ = std::vector<Surface>(1024); // always a power of two
+    u32 surfaces_used_ = 0;
+    u32 layer_on(u64 key); // how often before, and counts it
     u32 joint_id_ = ~0u, lamps_id_ = ~0u; // the last of `joints` and of `lamps`: whose
     const gs::MeshSkin* skin_ = nullptr; // the last of `skins`
     u64 skin_mesh_ = 0;

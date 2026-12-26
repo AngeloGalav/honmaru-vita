@@ -1,5 +1,7 @@
 #include "quick.h"
 
+#include <psp2/kernel/processmgr.h>
+
 #include <algorithm>
 #include <cstring>
 
@@ -80,6 +82,12 @@ bool Quick::make(Program& p, const Draw& d, const char* const* names) {
         say("picture: no program for the corners (%X)", unsigned(e));
         return false;
     }
+    if (testing) {
+        for (SceGxmVertexStream& s : streams)
+            s.stride = 0;
+        if (sceGxmShaderPatcherCreateVertexProgram(inside_patcher(), p.id[0], pieces.data(), u32(pieces.size()), streams.data(), u32(streams.size()), &p.still) < 0)
+            p.still = nullptr;
+    }
     static constexpr const char* kNames[Program::kVertexNumbers] = {"size", "tint", "row0", "row1", "row2", "row3", "lit", "map", "world", "view", "lamps", "lights", "joint", "bone", "light", "hue", "ambient", "towards", "power"};
     static constexpr const char* kPixelNames[Program::kPixelNumbers] = {"times", "more", "fog", "alphas"};
     const auto find = [&](int which, const char* name, Program::Number& to) {
@@ -121,7 +129,10 @@ SceGxmFragmentProgram* Quick::pixels(Program& p, const Draw& d) {
     return made;
 }
 
+u32 Quick::clock() { return sceKernelGetProcessTimeLow(); }
+
 bool Quick::draw(const Frame& f, const Draw& d, Program& p, const char* const* names, const TargetSize& on, unsigned texture, const void* corners) {
+    part(kBefore);
     if (!p.tried)
         make(p, d, names);
     if (!p.works || (!d.mesh && d.count > 0xC000)) // the room of vitaGL's own order
@@ -134,9 +145,10 @@ bool Quick::draw(const Frame& f, const Draw& d, Program& p, const char* const* n
     SceGxmContext* const to = inside_context();
     const bool other = on_ != &p;
     if (other)
-        sceGxmSetVertexProgram(to, p.corners);
+        sceGxmSetVertexProgram(to, still && p.still ? p.still : p.corners);
     if (other || put_ != pixels)
         sceGxmSetFragmentProgram(to, pixels), put_ = pixels;
+    part(kPrograms);
     if (other || from_ != corners) {
         for (size_t k = 0; k < p.streams.size(); k++)
             sceGxmSetVertexStream(to, u32(k), static_cast<const u8*>(corners) + p.streams[k]);
@@ -147,6 +159,7 @@ bool Quick::draw(const Frame& f, const Draw& d, Program& p, const char* const* n
         if (other || texture_ != texture || std::memcmp(words_, t, sizeof words_) != 0)
             sceGxmSetFragmentTexture(to, u32(p.unit), t), texture_ = texture, std::memcpy(words_, t, sizeof words_);
     }
+    part(kSources);
     const Draw* const was = other ? nullptr : was_;
     using P = Program;
     if (std::vector<float>& n = p.now[0]; !n.empty()) {
@@ -190,11 +203,14 @@ bool Quick::draw(const Frame& f, const Draw& d, Program& p, const char* const* n
         number(n, p.pixel_number[P::kTimes], d.times, 2), number(n, p.pixel_number[P::kMore], more, 2), number(n, p.pixel_number[P::kFog], d.fog_colour, 3), number(n, p.pixel_number[P::kAlphas], d.alphas, 2);
         std::memcpy(inside_fragment_numbers(u32(n.size() * 4)), n.data(), n.size() * 4);
     }
-    if (d.within) // nothing of it falls outside: the tiles are enough, and cost nothing
+    part(kNumbers);
+    if (d.within && tiles) // nothing of it falls outside: the tiles are enough, and cost nothing
         inside_tiles(d.clip[0], d.clip[1], d.clip[2], d.clip[3]), tiled_ = true;
     else if (tiled_)
         inside_all_tiles(), tiled_ = false;
+    part(kTiles);
     sceGxmDraw(to, SCE_GXM_PRIMITIVE_TRIANGLES, SCE_GXM_INDEX_FORMAT_U16, d.mesh ? f.order + d.first : inside_order(), d.count);
+    part(kGiven);
     was_ = &d, on_ = &p;
     return true;
 }

@@ -2,6 +2,14 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: libGXM draws the same picture to the last bit, still slower to give; the airport; is it the memory?
+
+- **Verified (console, `858b4282`, `build/console/run-858b4282/stage3` and `stage0`)**: both fights closed by themselves, no crash report. One picture of each, 1,231 and 1,326 draws, all by libGXM: 0 of 522,240 pixels differ from vitaGL's.
+- One picture, the whole and the part to give it: Jungle 42.2 and 17.3 ms by libGXM, 39.5 and 14.0 by vitaGL; airport 30.8 and 19.5, 28.3 and 16.8. The numbers in one piece took 1 ms off libGXM's (18.3 before). What the other 3 are is **unknown**: it asks less of the library than vitaGL does.
+- **The airport** (pictures a second with everything on screen, without the lines with the measurement's stop): 46.2 by libGXM, 45.7 by vitaGL. The chip is never waited for: the GS thread (some 20.5 ms a picture) and the picture thread (18.4 to 21.6) are full. The game's step 11.4 ms there, 8.3 in the Jungle.
+- **Is it the memory?** (Angelo's question.) Textures: they are 4 and 8 bits a pixel already. With one of 8x8 in place of all, a Jungle picture went from 39.2 to 36.5 ms (`2bbab95a`): 2.7 is the most that smaller ones can give there. Models: 21.7 ms with only a corner of the picture drawn, 14.0 of them to give it, so some 7.7 are for corners, fetched and worked out together. How much is fetching: the next test.
+- **Next test**: `build/timed/ready` = `7a71e533`, both stages. It adds: libGXM's giving by parts and without tiles ("both ways: libGXM by parts"); "memory:" lines, with one small texture, with a corner of the picture, and the same with every corner of a model read from one place (`Quick::still`). `Recorder::layer_on`: a flat table for the layers on a surface in place of `unordered_map`; 67 pictures of seven fights the same on a PC, its gain not measured. **Not run yet.**
+
 ## 2026-12-26: libGXM's first run: right but for the shadows, and slower to give; both changed; the airport joins the test
 
 - **Verified (console, `b675d604`, `build/console/run-b675d604`)**: all 1,228 draws of the compared picture went by libGXM, no crash, closed by itself. vitaGL twice: no pixel differs. libGXM against it: 12,578 of 522,240 pixels by more than 8, all of them the two fighters' shadows on the ground, looked at; the rest is the same.
@@ -10,7 +18,7 @@
 - **Changed for both, not run**: the tiles from the right end; a program's numbers are kept in common memory and go to the chip's in one piece, in place of 8 and more calls of `sceGxmSetUniformDataF` a draw. That those calls were the slow part is **inferred**.
 - **The airport is stage 0** (record 994). `tools/fight_test.sh` now puts the build there once and starts it once a stage ("3 0" by itself), 45 s of fight each; `fight.txt` says which and is taken away at the end.
 - **FIGHT ACCURACY** (core `58b2ce8`, not to be merged yet): `Console::fast_math` and `set_fast_math` are there and `settings.txt` keeps them; nothing asks for them until that core is in. Its agent wants the demo fight timed with it off and on then; no lock-on numbers any more.
-- **Next test**: `build/timed/ready` = `858b4282`: libGXM and vitaGL every two seconds, and one picture both ways, in the Jungle and the airport. **Not run yet.**
+- **Next test**: `build/timed/ready` = `858b4282`: libGXM and vitaGL every two seconds, and one picture both ways, in the Jungle and the airport. Run: above.
 
 ## 2026-12-26: a picture's draws by libGXM itself; what LTO and the limits gave
 

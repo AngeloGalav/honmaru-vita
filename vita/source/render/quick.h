@@ -17,7 +17,7 @@ public:
         std::vector<u32> code[2]; // of the corners, of the pixels: the chip's patcher reads them for as long as they are used
         SceGxmShaderPatcherId id[2] = {};
         const SceGxmProgram* text(int which) const { return reinterpret_cast<const SceGxmProgram*>(code[which].data()); }
-        SceGxmVertexProgram* corners = nullptr;
+        SceGxmVertexProgram *corners = nullptr, *still = nullptr; // still: for the tests, every corner is the first: as many of them, none fetched
         std::vector<std::pair<u32, SceGxmFragmentProgram*>> pixels; // by blend and mask
         enum VertexNumber { kSize, kTint, kRow0, kRow1, kRow2, kRow3, kLit, kMap, kWorld, kView, kLamps, kLights, kJoint, kBone, kLight, kHue, kAmbient, kTowards, kPower, kVertexNumbers };
         enum PixelNumber { kTimes, kMore, kFog, kAlphas, kPixelNumbers };
@@ -35,6 +35,19 @@ public:
     };
     // The next draws are other than what the chip was told last.
     void lost() { was_ = nullptr, on_ = nullptr; }
+    // Where the time goes, for the tests: what came before draw(), the programs, the streams and the texture, the numbers, the tiles, the draw.
+    enum Part { kBefore, kPrograms, kSources, kNumbers, kTiles, kGiven, kParts };
+    static inline bool testing = false; // `still` is made too
+    bool timed = false, still = false, tiles = true; // tiles: what lies within its clip is given its tiles
+    u32 part_us[kParts] = {};
+    u32 since = 0;
+    void part(Part k) {
+        if (timed) {
+            const u32 now = clock();
+            part_us[k] += now - since, since = now;
+        }
+    }
+    static u32 clock();
     void end();
     // False: vitaGL has to do it. `texture`: vitaGL's; `corners`: where its first corner lies.
     bool draw(const Frame& f, const Draw& d, Program& p, const char* const* names, const TargetSize& on, unsigned texture, const void* corners);

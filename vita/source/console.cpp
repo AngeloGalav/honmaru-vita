@@ -106,6 +106,45 @@ static void both_ways(Screen& screen, const Frame& f, const std::string& folder)
         if (k)
             write_file(folder + (k == 2 ? "/quick.rgba" : "/gl.rgba"), {reinterpret_cast<const u8*>(px[k].data()), px[k].size() * 4});
     }
+    // Where libGXM's goes: without the tiles, and by parts (the clock is asked for each, so their sum is more than the whole above).
+    screen.quick = true;
+    Quick& q = screen.by_hand();
+    for (const bool parts : {false, true}) {
+        q.tiles = parts, q.timed = parts;
+        std::fill(std::begin(q.part_us), std::end(q.part_us), 0);
+        u32 given = 0, all = 0;
+        for (int n = 0; n < 6; n++) {
+            const u32 t0 = q.since = now_us();
+            screen.draw(t);
+            const u32 t1 = now_us();
+            glFinish();
+            given += t1 - t0, all += now_us() - t0;
+        }
+        say("both ways: libGXM %s: %u us, of which %u to give; before %u, programs %u, sources %u, numbers %u, tiles %u, draws %u", parts ? "by parts" : "without tiles", unsigned(all / 6), unsigned(given / 6),
+            unsigned(q.part_us[0] / 6), unsigned(q.part_us[1] / 6), unsigned(q.part_us[2] / 6), unsigned(q.part_us[3] / 6), unsigned(q.part_us[4] / 6), unsigned(q.part_us[5] / 6));
+    }
+    q.tiles = true, q.timed = false;
+    // What the memory costs the chip at most: with one small texture for all, and with all corners read from one place while hardly a pixel is drawn.
+    const auto whole = [&](const char* name) {
+        screen.draw(t), glFinish();
+        u32 given = 0, all = 0;
+        for (int n = 0; n < 6; n++) {
+            const u32 t0 = now_us();
+            screen.draw(t);
+            given += now_us() - t0;
+            glFinish();
+            all += now_us() - t0;
+        }
+        say("memory: %s: %u us, of which %u to give", name, unsigned(all / 6), unsigned(given / 6));
+    };
+    screen.quick = false, whole("vitaGL, as it is");
+    screen.one_texture(true), whole("vitaGL, one small texture"), screen.one_texture(false);
+    screen.quick = true;
+    for (Draw& d : t.draws)
+        if (d.target < t.targets.size() && t.targets[d.target].key >= Canvas::kScreen)
+            d.within = false, d.clip[0] = d.clip[1] = 0, d.clip[2] = d.clip[3] = 32;
+    whole("libGXM, a corner of the picture");
+    q.still = true, whole("libGXM, a corner, no corner of a model fetched"), q.still = false;
 }
 #endif
 
@@ -166,6 +205,7 @@ bool Console::open(std::string& err) {
     sceIoMkdir((kData + "/programs").c_str(), 0777);
 #ifdef HONMARU_FIGHT_TEST
     settings_ = {}; // as they come, and no lock
+    Quick::testing = true;
     setup_.kind = 1, setup_.stage = 3, setup_.files[0] = 56, setup_.files[1] = 29, setup_.at = 90;
     say("fight test: the demo's fight, over by itself after %u s of it", kTestSeconds);
 #else

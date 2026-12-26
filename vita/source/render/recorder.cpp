@@ -79,7 +79,7 @@ void Recorder::begin(Frame& to) {
     to_ = &to;
     to.number = ++number_;
     to.used = to.order_used = 0, to.stats = {};
-    to.draws.clear(), to.places.clear(), to.skins.clear(), to.joints.clear(), to.lamps.clear(), surfaces_.clear(), casts_.assign(targets_.size(), {}), joint_id_ = lamps_id_ = ~0u, to.made.clear(), to.dropped.clear();
+    to.draws.clear(), to.places.clear(), to.skins.clear(), to.joints.clear(), to.lamps.clear(), surfaces_used_ = 0, casts_.assign(targets_.size(), {}), joint_id_ = lamps_id_ = ~0u, to.made.clear(), to.dropped.clear();
     const float x = float(std::lround(float(look.height) * look.shape)) / 640, y = float(look.height) / 448;
     if (x != scale_x_ || y != scale_y_) {
         scale_x_ = x, scale_y_ = y;
@@ -743,6 +743,27 @@ bool Recorder::reach(const Cast& from, const gs::Mesh& m, const gs::MeshPart& pa
     return true;
 }
 
+u32 Recorder::layer_on(u64 key) {
+    if (surfaces_used_ * 2 >= surfaces_.size()) {
+        std::vector<Surface> old(surfaces_.size() * 2);
+        old.swap(surfaces_);
+        for (const Surface& s : old)
+            if (s.number == number_) {
+                size_t at = s.key & (surfaces_.size() - 1);
+                while (surfaces_[at].number == number_)
+                    at = (at + 1) & (surfaces_.size() - 1);
+                surfaces_[at] = s;
+            }
+    }
+    for (size_t at = key & (surfaces_.size() - 1);; at = (at + 1) & (surfaces_.size() - 1)) {
+        Surface& s = surfaces_[at];
+        if (s.number != number_)
+            return s = {key, number_, 1}, surfaces_used_++, 0;
+        if (s.key == key)
+            return s.times++;
+    }
+}
+
 void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place) {
     if (!to_ || !d.fb || d.ztst == 0)
         return;
@@ -784,7 +805,7 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
         u64 key = over_key_ + part.count;
         for (const u32 w : words)
             key = (key ^ w) * 0x9E3779B97F4A7C15ull, key ^= key >> 29;
-        again = surfaces_[key]++;
+        again = layer_on(key);
     }
     const float step = !d.abe ? -1.0f : once ? 1.0f : 1.0f + 0.25f * float(std::min(layers_, 3u) + std::min(again, 3u));
     layers_ += d.abe && !once && o.depth_write;
