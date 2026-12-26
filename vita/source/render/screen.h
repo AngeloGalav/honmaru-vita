@@ -9,9 +9,6 @@
 #include <unordered_map>
 #include <vector>
 
-#ifdef __vita__
-#include "quick.h"
-#endif
 #include "render/recorder.h"
 #include "render/texels.h"
 
@@ -35,17 +32,11 @@ public:
     // For testing, after draw(): keeps a picture with something black that neither the one before nor the next has.
     void flashes(const Frame& frame, const std::function<void(const char* name, int w, int h, const u32* px)>& keep);
     struct {
-        u32 quick = 0; // of the draws, those by libGXM itself
         u32 draws = 0, scenes = 0, corners = 0, programs = 0;
         u32 clips = 0, turns = 0; // how often the scissor was set, and the program changed
         u32 tests = 0; // draws whose program can throw pixels away, which costs the chip its hidden-surface removal
         u32 made = 0, making_us = 0, programs_us = 0; // new textures, and the time for them and for new programs
     } stats;
-    bool quick = true;  // on the console: the draws by libGXM itself, not by vitaGL
-#ifdef __vita__
-    Quick& by_hand() { return quick_; }
-#endif
-    void one_texture(bool on) { one_texture_ = on; } // for the tests: a small one in every texture's place, by vitaGL
     bool timed = false; // the next picture draw by draw, in the log
     u32 since_ = 0;
     bool skip_tests = false; // to measure that cost: everything is drawn whole, with holes filled
@@ -60,10 +51,6 @@ private:
     };
     struct Program {
         unsigned id = 0;
-#ifdef __vita__
-        mutable Quick::Program quick;
-        std::vector<const char*> names; // of a corner's pieces
-#endif
         int size = -1, tint = -1, times = -1, more = -1, fog = -1, alphas = -1, picture = -1, row[4] = {-1, -1, -1, -1}, lit = -1, map = -1, bone = -1, light = -1, hue = -1, ambient = -1, towards = -1, power = -1, world = -1, view = -1;
     };
     struct Texture {
@@ -89,10 +76,6 @@ private:
     void show(unsigned tex, float shape, bool cut, const float* fade);
 
     bool one_by_one_ = false;
-#ifdef __vita__
-    Quick quick_;
-    std::vector<u32> code_[2]; // of the last programs compiled: of the corners, of the pixels
-#endif
     bool one_texture_ = false; // cost(): a small one in every texture's place
     unsigned small_ = 0;
     std::string programs_;

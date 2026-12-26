@@ -140,8 +140,6 @@ unsigned Screen::compile(bool fragment, const std::string& text, std::string& er
         }
     }
     vglShaderGxpBinary(1, &s, code.data(), int(code.size()));
-    code_[fragment].assign((code.size() + 3) / 4, 0);
-    std::memcpy(code_[fragment].data(), code.data(), code.size());
 #else
     const char* const at = text.c_str();
     glShaderSource(s, 1, &at, nullptr);
@@ -375,12 +373,6 @@ const Screen::Program& Screen::program(const Draw& d) {
         say("picture: %s", err.c_str());
         return p;
     }
-#ifdef __vita__
-    p.quick.code[0] = std::move(code_[0]), p.quick.code[1] = std::move(code_[1]);
-    for (unsigned k = 0; names[k]; k++)
-        p.names.push_back(names[k]);
-    p.names.push_back(nullptr);
-#endif
     glUseProgram(p.id);
     p.size = glGetUniformLocation(p.id, "size"), p.tint = glGetUniformLocation(p.id, "tint");
     p.times = glGetUniformLocation(p.id, "times"), p.more = glGetUniformLocation(p.id, "more");
@@ -404,11 +396,7 @@ const Screen::Program& Screen::program(const Draw& d) {
         glUniform1i(p.picture, 0);
     // The colour's scale: times 255 / 128 where it multiplies a texture; its alpha always.
     const float scale = tex && d.tfx != 1 ? 255.0f / 128 : 1;
-    const float tint[4] = {scale, scale, scale, (255.0f / 128) * (d.gs_alpha && d.tfx == 0 ? 255.0f / 128 : 1)};
-    glUniform4fv(p.tint, 1, tint);
-#ifdef __vita__
-    std::copy(tint, tint + 4, p.quick.tint);
-#endif
+    glUniform4f(p.tint, scale, scale, scale, (255.0f / 128) * (d.gs_alpha && d.tfx == 0 ? 255.0f / 128 : 1));
     return p;
 }
 
@@ -792,10 +780,6 @@ void Screen::draw(const Frame& f) {
         Target& t = targets_[d.target];
         unsigned tex = 0;
         const bool copies = d.copy && !d.again;
-#ifdef __vita__
-        if (copies || !was || was->target != d.target)
-            quick_.end();
-#endif
         if (copies || !was || was->target != d.target)
             leave_out(0); // not of what is cleared or copied
         if (d.copy)
@@ -824,61 +808,6 @@ void Screen::draw(const Frame& f) {
             }
             was = nullptr;
         }
-#ifdef __vita__
-        // By libGXM itself: vitaGL is still told of the target, the depth and the sides, which seldom change.
-        if (quick && !one_texture_ && !skip_tests && !timed) {
-            leave_out(d.mesh ? d.away : 0);
-            if (d.kind != Draw::kPlain) {
-                Texture* const own = d.texture != kNoSlot ? &textures_[d.texture] : nullptr;
-                if (own)
-                    tex = own->id;
-                else if (!d.copy)
-                    tex = targets_[d.source].tex;
-                if (!own || own->linear != d.linear || own->wrap != d.wrap) {
-                    glBindTexture(GL_TEXTURE_2D, bound = tex);
-                    const int how = d.linear ? GL_LINEAR : GL_NEAREST;
-                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, !own || !own->mips ? how : d.linear ? GL_LINEAR_MIPMAP_NEAREST : GL_NEAREST_MIPMAP_NEAREST), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, how);
-                    if (own) {
-                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, d.wrap & 1 ? GL_REPEAT : GL_CLAMP_TO_EDGE);
-                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, d.wrap & 2 ? GL_REPEAT : GL_CLAMP_TO_EDGE);
-                        own->linear = d.linear, own->wrap = d.wrap;
-                    }
-                }
-            }
-            if (!was || was->depth != d.depth || was->depth_write != d.depth_write) {
-                if (d.depth && t.depth)
-                    glEnable(GL_DEPTH_TEST), glDepthFunc(d.depth == 2 ? GL_GEQUAL : d.depth == 3 ? GL_GREATER : GL_ALWAYS), glDepthMask(d.depth_write);
-                else
-                    glDisable(GL_DEPTH_TEST), glDepthMask(GL_FALSE);
-            }
-            const bool all = d.within || (d.clip[0] <= 0 && d.clip[1] <= 0 && d.clip[2] >= t.w && d.clip[3] >= t.h);
-            if (clipped != d.target || all != clip_all || (!all && !std::equal(d.clip, d.clip + 4, clip))) {
-                clipped = d.target, clip_all = all, std::copy(d.clip, d.clip + 4, clip), stats.clips++;
-                if (all)
-                    glDisable(GL_SCISSOR_TEST);
-                else
-                    glEnable(GL_SCISSOR_TEST), glScissor(d.clip[0], d.clip[1], d.clip[2], d.clip[3]);
-            }
-            const size_t known = made_.size();
-            const auto before = std::chrono::steady_clock::now();
-            const Program& by = !was || program_key(*was) != program_key(d) ? program(d) : *on;
-            if (made_.size() != known)
-                stats.programs_us += us(before), quick_.lost(); // vitaGL's program is another now
-            stats.turns += &by != on;
-            on = &by;
-            if (one_by_one_)
-                quick_.lost();
-            const void* const corners = d.mesh ? static_cast<const void*>(meshes_->corners + size_t(d.part) * Meshes::kPart) : f.corners + d.first;
-            if (on->id && quick_.draw(f, d, on->quick, on->names.data(), {t.key, t.w, t.h, t.depth != 0, false}, tex, corners)) {
-                if (one_by_one_)
-                    glFinish();
-                stats.draws++, stats.quick++, stats.tests += d.test != 1;
-                was = &d;
-                continue;
-            }
-            quick_.end(), was = nullptr, clipped = ~0u;
-        }
-#endif
         const u32 key = program_key(d);
         if (!was || program_key(*was) != key) {
             const size_t known = made_.size();
@@ -1078,7 +1007,6 @@ void Screen::draw(const Frame& f) {
     }
     leave_out(0);
 #ifdef __vita__
-    quick_.end();
     if (timed)
         tell(), tell();
 #endif

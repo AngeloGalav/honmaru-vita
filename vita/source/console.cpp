@@ -72,80 +72,7 @@ bool Settings::save(const std::string& path) const {
 }
 
 #ifdef HONMARU_FIGHT_TEST
-static constexpr u32 kTestSeconds = 45, kCostAt = 28; // of the fight: its whole test, and when what a picture costs is measured, once
-static std::atomic<bool> g_cost{false}, g_quick{true};
-// One picture by vitaGL and by libGXM itself: how long each takes, and whether they are the same. Both are kept on the card.
-static void both_ways(Screen& screen, const Frame& f, const std::string& folder) {
-    Frame t = f;
-    t.made.clear(), t.dropped.clear();
-    std::vector<u32> px[3];
-    for (int k = 0; k < 3; k++) { // vitaGL's twice: what differs by itself
-        screen.quick = k == 2;
-        screen.draw(t);
-        px[k].resize(size_t(Screen::kWidth) * Screen::kHeight);
-        glReadPixels(0, 0, Screen::kWidth, Screen::kHeight, GL_RGBA, GL_UNSIGNED_BYTE, px[k].data());
-        glFinish();
-        u32 all = 0, given = 0;
-        constexpr u32 kTimes = 6;
-        for (u32 n = 0; n < kTimes; n++) {
-            const u32 t0 = now_us();
-            screen.draw(t);
-            const u32 t1 = now_us();
-            glFinish();
-            given += t1 - t0, all += now_us() - t0;
-        }
-        u32 other = 0, most = 0, far = 0;
-        for (size_t i = 0; i < px[0].size(); i++) {
-            u32 off = 0;
-            for (int c = 0; c < 24; c += 8)
-                off = std::max(off, u32(std::abs(int(px[0][i] >> c & 255) - int(px[k][i] >> c & 255))));
-            other += off != 0, far += off > 8, most = std::max(most, off);
-        }
-        say("both ways: %s: %u us, of which %u to give %u draws, %u of them by libGXM; %u pixels other than the first's, %u by more than 8, at most %u", k == 2 ? "libGXM" : "vitaGL", unsigned(all / kTimes), unsigned(given / kTimes),
-            unsigned(screen.stats.draws), unsigned(screen.stats.quick), unsigned(other), unsigned(far), unsigned(most));
-        if (k)
-            write_file(folder + (k == 2 ? "/quick.rgba" : "/gl.rgba"), {reinterpret_cast<const u8*>(px[k].data()), px[k].size() * 4});
-    }
-    // Where libGXM's goes: without the tiles, and by parts (the clock is asked for each, so their sum is more than the whole above).
-    screen.quick = true;
-    Quick& q = screen.by_hand();
-    for (const bool parts : {false, true}) {
-        q.tiles = parts, q.timed = parts;
-        std::fill(std::begin(q.part_us), std::end(q.part_us), 0);
-        u32 given = 0, all = 0;
-        for (int n = 0; n < 6; n++) {
-            const u32 t0 = q.since = now_us();
-            screen.draw(t);
-            const u32 t1 = now_us();
-            glFinish();
-            given += t1 - t0, all += now_us() - t0;
-        }
-        say("both ways: libGXM %s: %u us, of which %u to give; before %u, programs %u, sources %u, numbers %u, tiles %u, draws %u", parts ? "by parts" : "without tiles", unsigned(all / 6), unsigned(given / 6),
-            unsigned(q.part_us[0] / 6), unsigned(q.part_us[1] / 6), unsigned(q.part_us[2] / 6), unsigned(q.part_us[3] / 6), unsigned(q.part_us[4] / 6), unsigned(q.part_us[5] / 6));
-    }
-    q.tiles = true, q.timed = false;
-    // What the memory costs the chip at most: with one small texture for all, and with all corners read from one place while hardly a pixel is drawn.
-    const auto whole = [&](const char* name) {
-        screen.draw(t), glFinish();
-        u32 given = 0, all = 0;
-        for (int n = 0; n < 6; n++) {
-            const u32 t0 = now_us();
-            screen.draw(t);
-            given += now_us() - t0;
-            glFinish();
-            all += now_us() - t0;
-        }
-        say("memory: %s: %u us, of which %u to give", name, unsigned(all / 6), unsigned(given / 6));
-    };
-    screen.quick = false, whole("vitaGL, as it is");
-    screen.one_texture(true), whole("vitaGL, one small texture"), screen.one_texture(false);
-    screen.quick = true;
-    for (Draw& d : t.draws)
-        if (d.target < t.targets.size() && t.targets[d.target].key >= Canvas::kScreen)
-            d.within = false, d.clip[0] = d.clip[1] = 0, d.clip[2] = d.clip[3] = 32;
-    whole("libGXM, a corner of the picture");
-    q.still = true, whole("libGXM, a corner, no corner of a model fetched"), q.still = false;
-}
+static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
 #endif
 
 Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), slots_("jobs free", 2), work_("jobs ready") {}
@@ -205,7 +132,6 @@ bool Console::open(std::string& err) {
     sceIoMkdir((kData + "/programs").c_str(), 0777);
 #ifdef HONMARU_FIGHT_TEST
     settings_ = {}; // as they come, and no lock
-    Quick::testing = true;
     setup_.kind = 1, setup_.stage = 3, setup_.files[0] = 56, setup_.files[1] = 29, setup_.at = 90;
     say("fight test: the demo's fight, over by itself after %u s of it", kTestSeconds);
 #else
@@ -444,11 +370,6 @@ void Console::draw_pictures() {
             if (fought == 200)
                 screen_.cost(f);
         }
-#ifdef HONMARU_FIGHT_TEST
-        if (g_cost.exchange(false))
-            both_ways(screen_, frames_[turn], kData);
-        screen_.quick = g_quick;
-#endif
         const u32 spent = now_us() - t0;
         if (spent > 60000)
             say("picture: a slow one, %u us: %u textures in %u, %u programs in %u, %u draws", unsigned(spent), unsigned(screen_.stats.made), unsigned(screen_.stats.making_us), unsigned(screen_.stats.programs), unsigned(screen_.stats.programs_us), unsigned(screen_.stats.draws));
@@ -560,15 +481,13 @@ void Console::run() {
             told = unseen = game_us = game_most = waited_us = 0, since += all, sound_told = sound_.spent;
         }
 #ifdef HONMARU_FIGHT_TEST
-        // The fight's clock begins with its first picture. Every two seconds the other way of drawing what is cut out; what a line says is of the way in the line before.
+        // The fight's clock begins with its first picture. Every two seconds what is tried is the other way; what a line says is of the way in the line before.
         static u32 fought = 0, turned = 0, way = 1;
         const bool in_fight = game_->mode() == 4 && fight;
         if (const u32 t = now_us(); in_fight && !fought)
-            fought = turned = t, say("fight test: begins, way 1"); // what is tried, another in each test: 1 the draws by libGXM itself, 0 by vitaGL
+            fought = turned = t, settings_.fast_math = way, say("fight test: begins, way 1"); // tried now, another in each test: 1 the fight by fast math, 0 as on the PS2
         else if (in_fight && t - turned >= 2000000)
-            turned = t, way ^= 1, g_quick = way, say("fight test: way %u", way);
-        if (static bool asked = false; in_fight && !asked && now_us() - fought >= kCostAt * 1000000)
-            asked = true, g_cost = true;
+            turned = t, way ^= 1, settings_.fast_math = way, say("fight test: way %u", way);
         if (const u32 t = now_us(); (fought && t - fought >= kTestSeconds * 1000000) || t >= 180000000) {
             say("fight test: %s", fought ? "over" : "no fight came");
             return; // the threads end one after the other (~Console), then main() ends the program: cut off in the middle of its work, it crashed

@@ -877,8 +877,8 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     o.map[0] = t.su, o.map[1] = t.sv, o.map[2] = (part.scrolls ? place.scroll[0] * t.su : 0) - t.ou, o.map[3] = (part.scrolls ? place.scroll[1] * t.sv : 0) - t.ov;
     if (o.flat && look.tight)
         cast(o.target, m, f.joints.back(), p, place.id);
-    if (const bool whole = o.clip[0] <= 0 && o.clip[1] <= 0 && o.clip[2] >= on.w && o.clip[3] >= on.h; look.tight && o.thrown && !o.wrap && o.blend && o.source < casts_.size())
-        o.within = reach(casts_[o.source], m, part, place.lit->view, o.map, p.row, on, o.clip) && whole;
+    if (look.tight && o.thrown && !o.wrap && o.blend && o.source < casts_.size())
+        reach(casts_[o.source], m, part, place.lit->view, o.map, p.row, on, o.clip);
     write(d, r, put.order + part.first, part.count);
 }
 

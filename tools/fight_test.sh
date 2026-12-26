@@ -19,7 +19,6 @@ one() { # a stage, a folder
             sleep 6; $C log "$2"; grep -a "fight test: over\|no fight came\|stopped:\| closed$" "$2/honmaru.log"
             grep -aq " closed$" "$2/honmaru.log" || { echo "it did not close by itself: closed from here" >&2; $C stop; }
             NEW=$(comm -13 <(echo "$WERE") <(dumps)); [ -z "$NEW" ] || { echo "CRASH REPORTS: $NEW" >&2; return 1; }
-            for f in gl.rgba quick.rgba; do $C get $D/$f "$2" 2>/dev/null || true; done
             echo "stage $1: no crash report"; return
         fi
         sleep 6
