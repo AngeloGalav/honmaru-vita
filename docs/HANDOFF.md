@@ -2,6 +2,13 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: core `07aaafa`
+
+- **Merged** (Angelo's yes, passed on with the core agent's message): the game's thread shares the stage's and the fighters' preparation with the helper and does other drawing work while it waits. The port needed no change.
+- **Verified (PC)**: 67 pictures of seven fights the same as with `93bed48`.
+- The timing copy's counters give the other work done during a wait to "by the game" of that work, not to "waited for"; as they were it would have been hidden.
+- **Next test**: `build/timed/ready` = `1809a647` (core `07aaafa`), stages and trials `3:0 3:1 3:2 0:0 0:1 0:2 6:2 9:2`; and `build/timed/ready-93` = `fce4bd0c` (core `93bed48`), `3:2 0:2`, to compare the two cores without fast math. **Not run yet.**
+
 ## 2026-12-26: core `93bed48`; fog, light and shadows with half the pixels each way
 
 - **Merged**: core `93bed48` (Angelo's yes, passed on with the core agent's message). FIGHT ACCURACY is `Platform::fast_math()`, kept in the port's settings, off at first. `Recorder::solids()` says yes, and the depth step treats `DrawState::layer` as blended in its three places.
