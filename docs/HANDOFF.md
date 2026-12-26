@@ -2,6 +2,15 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: the log shows how long the helper stands idle at a field's start
+
+The core agent asked for it, lock off and on, to decide what to move to the helper next (it won't build the drawing beside the next step, `CORE-REQUESTS.md` item 8, for now).
+
+- **In every build**, on the log's "of the game" line: the helper's work a field; from the field's start until its first new work is given, how long the helper has nothing to do; before that, how long it was still at the field before's work. Once for fields after a drawn one, once for those after an undrawn one (the lock). In brackets: the fields, and how many gave it no work at all (their whole length counts as idle).
+- **Verified on a PC** with made-up work: right to 0.1 ms. **Not yet on the console.**
+- Builds: `build/fifteenth/ready` = `51719a2d` (normal: the video memory's fix and this; it takes the place of `4fc3ee2f`), `build/thirteenth/ready` = `c7125f78` (timing, with the demo's profile; it takes the place of `b0f6b327`). `build/thirteenth/run.sh` plays the demo once, with the lock off and on, and leaves the normal build started. Each needs the user's yes.
+- 56/28 and 57/64 come from the user's own play. The log of `3a9658b3` is of no use for that: the video memory was full.
+
 ## 2026-12-25: 24 fps on the beach: the fight's targets were in the main memory
 
 The user played `3a9658b3` and saw 24 fps where there had been 40 (`build/console/run-3a9658b3`: 13/56 and 5/72 on stage 0, 29/5 on stage 5).

@@ -6,8 +6,10 @@
 
 #include <atomic>
 #include <memory>
+#include <utility>
 
 #include <psp2/kernel/cpu.h>
+#include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
 
 #include "card.h"
@@ -80,8 +82,12 @@ public:
         return open_ = thread_.start("honmaru helper", 92, 1, 256 << 10, [this] {
             fourth_ = sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_SYSTEM) >= 0; // refused: it stays
             settled_.raise();
-            for (go_.wait(); !quit_; go_.wait())
-                job_(), over_ = true, ended_.raise();
+            for (go_.wait(); !quit_; go_.wait()) {
+                const u32 t0 = sceKernelGetProcessTimeLow();
+                job_();
+                const u32 t1 = sceKernelGetProcessTimeLow();
+                work_us_ += t1 - t0, last_ = t1, over_ = true, ended_.raise();
+            }
         });
     }
     bool fourth() { return settled_.wait(), fourth_; } // once, after open()
@@ -93,15 +99,40 @@ public:
     bool is_open() const { return open_; }
     void start(std::function<void()> job) override {
         while (ended_.try_wait()) {} // of those nobody waited for
+        if (!given_)
+            first(sceKernelGetProcessTimeLow());
         job_ = std::move(job), over_ = false, go_.raise();
     }
     bool done() override { return over_; }
+
+    // For the log, on the game's thread, around each field: how long the helper has nothing to do until the field's first work is given to it,
+    // and how long it was still at the field before's. Apart for fields after one that was not drawn.
+    struct Idle {
+        u32 fields = 0, idle_us = 0, before_us = 0, none = 0; // none: fields that gave it no new work
+    };
+    void field_begins(bool after_undrawn) { begun_ = sceKernelGetProcessTimeLow(), after_ = after_undrawn, given_ = false, held_ = !over_; }
+    void field_ends() {
+        if (!given_)
+            first(sceKernelGetProcessTimeLow()), ++idle_[after_].none;
+    }
+    Idle idle(bool after_undrawn) { return std::exchange(idle_[after_undrawn], {}); }
+    u32 worked_us() { return work_us_.exchange(0); }
     void wait() override {
         while (!over_)
             ended_.wait();
     }
 
 private:
+    void first(u32 now) {
+        const u32 ended = over_ ? last_.load() : now, before = held_ && s32(ended - begun_) > 0 ? ended - begun_ : 0;
+        Idle& to = idle_[after_];
+        given_ = true, ++to.fields, to.before_us += before, to.idle_us += now - begun_ - before;
+    }
+    std::atomic<u32> work_us_{0}, last_{0};
+    u32 begun_ = 0;
+    bool given_ = true, after_ = false, held_ = false; // held: still at the field before's as this one began
+    Idle idle_[2];
+
     Thread thread_;
     Signal go_{"honmaru help"}, ended_{"honmaru has helped"}, settled_{"honmaru helper is there"};
     bool fourth_ = false;

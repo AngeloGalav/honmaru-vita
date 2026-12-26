@@ -401,9 +401,11 @@ void Console::run() {
         job.look = look_, job.two = pace.skipped();
         if (!pace.skipped()) // (ram() would wait for the cloth of a field that was not drawn; what this sets is there by then)
             setup_.before(game_->ram(), int(fields));
+        helper_.field_begins(pace.skipped());
         job.shown = game_->frame(pad_word() | (script.empty() ? 0 : honmaru::scripted(script, int(fields))), {}, seen);
         if (!job.shown.unseen)
             job.drawn.swap(now_);
+        helper_.field_ends();
         game_->sound().end_field();
         counters.end();
         const u32 t2 = now_us();
@@ -432,7 +434,10 @@ void Console::run() {
                 unsigned(told * 1000000ull / all), unsigned(told * 10000000ull / all % 10), game_us / told, game_most, writing_us_.exchange(0) / told, writing_most_.exchange(0), picture_us_.exchange(0) / n, picture_most_.exchange(0), chip_us_.exchange(0) / n, waited_us / told, draws_.load(), scenes_.load(), used_.load(), prims_.load(), meshes_.load(), strips_.load(),
                 texture_kb_.load(), lost_.load(), u32(sound_.spent - sound_told) / told, sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024);
             const Game::Spent s = game_->spent();
-            say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u); %u fields not drawn", s.step / told, s.draw / told, s.lists / told, s.geometry / told, unseen);
+            const Helper::Idle one = helper_.idle(false), two = helper_.idle(true); // on the same line: a line costs up to 4 ms
+            const auto each = [](u32 us, const Helper::Idle& of) { return us / std::max<u32>(1, of.fields); };
+            say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u); %u fields not drawn; the helper works %u us a field; idle at a field's start %u us, after %u at the one before's work (%u fields, %u without work); after an undrawn field %u us, after %u (%u, %u)", s.step / told, s.draw / told, s.lists / told, s.geometry / told, unseen,
+                helper_.worked_us() / told, each(one.idle_us, one), each(one.before_us, one), one.fields, one.none, each(two.idle_us, two), each(two.before_us, two), two.fields, two.none);
             const u32 once = on_screen.once.exchange(0), twice = on_screen.twice.exchange(0), longer = on_screen.longer.exchange(0);
             const u32 speed = u32(told * 1001000000ull / all / 60); // in tenths of a percent
             if (pairs)

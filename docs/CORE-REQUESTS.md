@@ -93,3 +93,4 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
   - **Memory**: enough (HANDOFF.md, 2026-12-25): some 70 MB outside the heap in a fight, and over 100 MB of the heap.
   - **Cores**, 56 and 28 in story at 40 fps (core `3a58837`, console; the threads' own times, the idle time itself is not measured yet): core 0 the game, always busy; core 1 the picture's thread, 14.7 ms a frame, and the readers; core 2 the GS's, 16.7, and the sound, 3.6; the fourth the helper, 13.7, and the system's own threads.
     Core 1 has the most room, some 10 ms of a 25 ms frame. **At 60 fps there would not be room for all of it** (**worked out**): 14.7 + 11 ms on core 1 are more than 16.7, so the picture's or the GS's thread has to get shorter too.
+- **Closed for now** by the core (2026-12-26): not built. It asked for the helper's idle time at the start of a step, lock off and on; the log has it from `51719a2d` on, not yet timed on the console.
