@@ -2,6 +2,14 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: core `5ff68ad` timed; the second draw of a shadow; the pixels' sums in halves
+
+- **Verified (console, `ee8b0438`, `build/console/run-ee8b0438`, the demo's fight, no lock)**, the heavy seconds of the fight, 37 of them, against 47 of `465386dd` on `db73ee2`: a step **8.36 ms, 9.17 before** (8.8 % less); the helper idle at its start **0.88 ms, 5.88 before**; the helper works 8.28 ms a field, 6.56 before. It was free for the second fighter's motion at 1,777 of 1,777 calls; the game waits some 0.07 ms a field for it, 2.0 at most.
+- `direct` (one copy less): 35.1 pictures a second against 34.1 (the second line of each two seconds, 18 to 56 s, seven of each): small, near what the scenes differ by.
+- **One picture's cost now** (1,218 draws): 45.0 ms, 13.5 of them to give it. It was 56.7 in the other run, of another moment. Without the fog 5.3 less, lit and mirrors 5.7, no meshes 9.1, copies and sources 5.8, no tests 10.0; in a corner 22.9 less: **the pixels are most of it**. Two groups of 61 draws take 5.8 and 6.3 ms; what is in them is not known.
+- **Changed, not measured on the console**: (1) the second draw of a pair goes where it can change nothing (what is clear, blended by its own alpha): every thrown shadow was drawn twice over all the ground it could fall on. (2) The pixel programs' sums on colours in halves in place of floats. **Verified on a PC**: 67 pictures of seven fights the same to the byte (a PC has no halves, so this proves (1), and that (2) has no slip in its text). `view --unseen 1`, `--halves 0`: the old ways.
+- **Next test**: `build/timed/ready` = `ca1d9b25`: the four ways of those two, two seconds each, and the costs again. Its start takes longer once: the pixel programs are compiled anew. **Not run yet.**
+
 ## 2026-12-26: the first fight test by itself: 29.1 to 34.1 fps in the Jungle; core `5ff68ad`; one copy of the picture less
 
 - **Verified (console, `465386dd`, `build/console/run-465386dd`)**: the test plays and closes itself. What is cut out drawn once (`cuts`): **29.1 to 34.1 pictures a second** (the second line of each two seconds, 18 to 56 s, ten of each), some 1,500 draws to 1,130. All targets in the video memory. The chip still limits it: 14.5 ms to give the picture, then 15 more until the chip is done with the one before.
