@@ -81,6 +81,7 @@ struct Draw {
     bool gs_alpha = false; // a texture's alpha, of which 128 is one; a target's is one at one
     bool own_alpha = false; // the texture's alpha counts
     bool fog = false;
+    bool floats = false;    // the program's sums on the colours in whole floats, as before 2026-12-26: to compare with
     u8 test = 1;            // the alpha test: the GS's ATST, 1 none
     bool half = false;      // a target of 16 bits read as a texture: its alpha is one of two
     bool fixed_alpha = false; // the alpha put out is `fix`: the blend's factor
@@ -163,6 +164,8 @@ public:
         bool half_textures = false;
         enum Filter { kSmooth, kConsole, kSharp } filter = kSmooth;
         int models = 0; // 0 all as meshes; 1 the stage alone, 2 the fighters alone, 3 none: the others as strips
+        bool halves = true;     // the programs' sums on the colours in halves; false: in floats
+        bool unseen = false;    // the second draw of a pair too when all it does is to put nothing over what is there
         bool direct = true; // what goes over a fight's picture is drawn into it (Recorder::straight); false: into a copy, as the game has it
         bool cuts = true; // what is cut out of its texture is one draw (Kept::cut); false: two, as the game has it
     };

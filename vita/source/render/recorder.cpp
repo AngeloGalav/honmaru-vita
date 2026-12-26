@@ -738,6 +738,13 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
     if (look.cuts && n == 2 && o.texture != kNoSlot && kept_[o.texture].cut && now[0].test == 4 && now[0].ref == 1 && o.blend && !o.subtract && o.dst == Draw::kLessSrcAlpha && now[0].mask == now[1].mask &&
         now[0].depth_write)
         n = 1, now[0].test = 6, now[0].ref = 0;
+    // What fails is as good as clear and is blended by its own alpha: it changes nothing. A fighter's shadow is so on all of the ground
+    // it could fall on.
+    if (!look.unseen && n == 2 && now[1].test == 3 && now[1].ref == 0 && o.blend && !o.subtract && !now[1].depth_write && !o.fixed_alpha && !o.lift && o.dst == Draw::kLessSrcAlpha &&
+        (o.src == Draw::kZero || o.src == Draw::kSrcAlpha || (o.src == Draw::kOne && o.times[0] == 0)))
+        n = 1;
+    for (size_t k = 0; k < n; k++)
+        now[k].floats = !look.halves;
     // Two draws over a run are the two of each only when one doesn't cover the other's: what is hard first, then the soft edges.
     bool goes_on = n > 0 && f.draws.size() >= n;
     for (size_t k = 0; goes_on && k < n; k++) {

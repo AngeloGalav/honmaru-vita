@@ -91,13 +91,13 @@ unsigned gl_factor(Draw::Factor f) {
     }
 }
 u32 program_key(const Draw& d) {
-    return u32(d.kind) | u32(d.tfx) << 2 | u32(d.own_alpha) << 4 | u32(d.fog) << 5 | u32(d.test) << 6 | u32(d.half) << 9 | u32(d.fixed_alpha) << 10 | u32(d.lift) << 11 | u32(d.blend) << 12 | u32(d.gs_alpha) << 13 | u32(d.mesh) << 14 | u32(d.mesh && d.backdrop) << 15 | u32(d.skin) << 16 | u32(d.skin && d.mirror) << 17 | u32(d.skin ? d.shine : 0) << 18 | u32(d.joint) << 20 | u32(d.env) << 21 | u32(d.thrown) << 23 | u32(d.lamp) << 25 | u32(d.flat) << 26;
+    return u32(d.kind) | u32(d.tfx) << 2 | u32(d.own_alpha) << 4 | u32(d.fog) << 5 | u32(d.test) << 6 | u32(d.half) << 9 | u32(d.fixed_alpha) << 10 | u32(d.lift) << 11 | u32(d.blend) << 12 | u32(d.gs_alpha) << 13 | u32(d.mesh) << 14 | u32(d.mesh && d.backdrop) << 15 | u32(d.skin) << 16 | u32(d.skin && d.mirror) << 17 | u32(d.skin ? d.shine : 0) << 18 | u32(d.joint) << 20 | u32(d.env) << 21 | u32(d.thrown) << 23 | u32(d.lamp) << 25 | u32(d.flat) << 26 | u32(d.floats) << 27;
 }
 Draw drawn_by(u32 key) { // a draw that has it
     Draw d;
     const auto bits = [&](u32 at, u32 n) { return u8(key >> at & ((1u << n) - 1)); };
     d.kind = Draw::Kind(bits(0, 2)), d.tfx = bits(2, 2), d.own_alpha = bits(4, 1), d.fog = bits(5, 1), d.test = bits(6, 3), d.half = bits(9, 1), d.fixed_alpha = bits(10, 1), d.lift = bits(11, 1);
-    d.blend = bits(12, 1), d.gs_alpha = bits(13, 1), d.mesh = bits(14, 1), d.backdrop = bits(15, 1), d.skin = bits(16, 1), d.mirror = bits(17, 1), d.shine = bits(18, 2), d.joint = bits(20, 1), d.env = bits(21, 2), d.thrown = bits(23, 2), d.lamp = bits(25, 1), d.flat = bits(26, 1);
+    d.blend = bits(12, 1), d.gs_alpha = bits(13, 1), d.mesh = bits(14, 1), d.backdrop = bits(15, 1), d.skin = bits(16, 1), d.mirror = bits(17, 1), d.shine = bits(18, 2), d.joint = bits(20, 1), d.env = bits(21, 2), d.thrown = bits(23, 2), d.lamp = bits(25, 1), d.flat = bits(26, 1), d.floats = bits(27, 1);
     return d;
 }
 constexpr u32 kProgramList = 0x32475250; // "PRG2": another when a key's bits mean something else
@@ -283,6 +283,22 @@ const Screen::Program& Screen::program(const Draw& d) {
     if (d.fixed_alpha)
         f += "  c.a = more.y;\n";
     f += "  o_colour = c;\n";
+    if (!d.floats) { // a bare number is a float in Cg, and makes the sum around it one: the chip does two halves at once, and cuts to 0 to 1 for nothing
+#ifdef __vita__
+        constexpr const char* kUnit = "saturate(c.rgb)";
+#else
+        constexpr const char* kUnit = "clamp(c.rgb, 0.0, 1.0)";
+#endif
+        const auto put = [&](std::string_view was, std::string_view is) {
+            for (size_t at = 0; (at = f.find(was, at)) != std::string::npos; at += is.size())
+                f.replace(at, was.size(), is);
+        };
+        put("half3(clamp(c.rgb, 0.0, 1.0))", kUnit), put("clamp(c.rgb, 0.0, 1.0)", kUnit);
+        put("t.a *= 1.9921875", "t.a *= half(1.9921875)"), put("colour.a * 0.50196", "colour.a * half(0.50196)"), put("t.a > 0.5", "t.a > half(0.5)");
+        put("more.x - 0.00196", "half(more.x - 0.00196)"), put("more.x + 0.00196", "half(more.x + 0.00196)"), put("more.x - 0.00391", "half(more.x - 0.00391)");
+        put("abs(c.a - more.x) > 0.00391", "abs(c.a - half(more.x)) > half(0.00391)"), put("abs(c.a - more.x) <= 0.00391", "abs(c.a - half(more.x)) <= half(0.00391)");
+        put("c.a = more.y", "c.a = half(more.y)");
+    }
 
     std::vector<Name> in = {{"float3", "at", ""}, {"float4", "rgba", ""}}, across = {{"half4", "colour", "TEXCOORD0"}};
     const char* names[8] = {"at", "rgba"};
