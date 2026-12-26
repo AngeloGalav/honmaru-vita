@@ -2,13 +2,21 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: a shadow drawn once and sums in halves: 36.1 to 41.5 fps; the test closes cleanly
+
+- **Verified (console, `950032c9`, `build/console/run-950032c9`, no lock)**: the heavy seconds of the Jungle, the second line of each two seconds. Neither: 36.1 pictures a second (5 lines); the unseen draws left out: 40.3 (4); the sums in halves: 38.4 (3); **both: 41.5 (3)**. Few lines, and the scenes differ between them, so the shares of the two are rough. Both are on in every build.
+- The step 8.69 ms (33 s), the helper idle 0.81 ms at its start: as in the run before.
+- **The end**: the log says "closed", and there is no new crash report: ending the threads in order was the cure (one run).
+- **One picture's cost** (1,198 draws, both on): 43.4 ms, 13.5 to give it. Without the fog 4.8 less, lit and mirrors 5.6, no meshes 8.9, copies and sources 5.1; in a corner 21.9 less. Two groups of 60 draws cost most: 360 to 419 (5.9 ms) and 719 to 778 (6.5 ms).
+- How the halves look on the console: nobody has said yet.
+
 ## 2026-12-26: core `5ff68ad` timed; the second draw of a shadow; the pixels' sums in halves
 
 - **Verified (console, `ee8b0438`, `build/console/run-ee8b0438`, the demo's fight, no lock)**, the heavy seconds of the fight, 37 of them, against 47 of `465386dd` on `db73ee2`: a step **8.36 ms, 9.17 before** (8.8 % less); the helper idle at its start **0.88 ms, 5.88 before**; the helper works 8.28 ms a field, 6.56 before. It was free for the second fighter's motion at 1,777 of 1,777 calls; the game waits some 0.07 ms a field for it, 2.0 at most.
 - `direct` (one copy less): 35.1 pictures a second against 34.1 (the second line of each two seconds, 18 to 56 s, seven of each): small, near what the scenes differ by.
 - **One picture's cost now** (1,218 draws): 45.0 ms, 13.5 of them to give it. It was 56.7 in the other run, of another moment. Without the fog 5.3 less, lit and mirrors 5.7, no meshes 9.1, copies and sources 5.8, no tests 10.0; in a corner 22.9 less: **the pixels are most of it**. Two groups of 61 draws take 5.8 and 6.3 ms; what is in them is not known.
 - **Changed, not measured on the console**: (1) the second draw of a pair goes where it can change nothing (what is clear, blended by its own alpha): every thrown shadow was drawn twice over all the ground it could fall on. (2) The pixel programs' sums on colours in halves in place of floats. **Verified on a PC**: 67 pictures of seven fights the same to the byte (a PC has no halves, so this proves (1), and that (2) has no slip in its text). `view --unseen 1`, `--halves 0`: the old ways.
-- **Next test**: `build/timed/ready` = `950032c9`: the four ways of those two, two seconds each, and the costs again. Its start takes longer once: the pixel programs are compiled anew. **Not run yet.**
+- **Next test**: `build/timed/ready` = `950032c9`: the four ways of those two, two seconds each, and the costs again. Its start takes longer once: the pixel programs are compiled anew. Run: above.
 - **Both fight tests so far crashed as they closed themselves** (crash reports of 13:09 and 13:34 on the card, after the last line of the log; the measurements are whole). The program ended in the middle of the other threads' and the chip's work: that this is the cause is **inferred**. Now the threads end first, the chip is waited for, and the log says "closed"; `tools/fight_test.sh` looks for new crash reports after each run.
 
 ## 2026-12-26: the first fight test by itself: 29.1 to 34.1 fps in the Jungle; core `5ff68ad`; one copy of the picture less
