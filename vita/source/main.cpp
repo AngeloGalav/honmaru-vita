@@ -70,6 +70,7 @@ int main() {
         sceKernelDelayThread(500000);
     });
     game.join();
+    say("closed");
     sceKernelExitProcess(0);
     return 0;
 }

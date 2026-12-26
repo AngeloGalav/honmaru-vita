@@ -324,8 +324,11 @@ void Console::draw_pictures() {
     bool any = false;
     for (int turn = 0;; turn = (turn + 1) % kFrames) {
         ready_.wait();
-        if (quit_)
+        if (quit_) {
+            vglSetDisplayCallback(nullptr);
+            glFinish(), sceGxmDisplayQueueFinish();
             return;
+        }
         const u32 t0 = now_us();
         // For measuring (profile.txt on the card): every 15 seconds one picture's time on the chip, group by group.
         counters.begin();
@@ -489,7 +492,7 @@ void Console::run() {
             asked = true, g_cost = true;
         if (const u32 t = now_us(); (fought && t - fought >= kTestSeconds * 1000000) || t >= 180000000) {
             say("fight test: %s", fought ? "over" : "no fight came");
-            sceKernelExitProcess(0);
+            return; // the threads end one after the other (~Console), then main() ends the program: cut off in the middle of its work, it crashed
         }
 #endif
         const u64 now = now_ns();
