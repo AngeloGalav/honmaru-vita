@@ -5,6 +5,7 @@
 // for the PC (ports/linux/render/gpu_painter.cpp), for a chip that is quick at what it has in silicon and slow at the rest: every
 // texture stands alone, with the chip's own filter and repetition, and alphas are kept so that the GS's 128 is one.
 
+#include <map>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -236,7 +237,14 @@ private:
     };
     std::vector<Cast> casts_; // by the targets' slots, in this frame
     void cast(u16 target, const gs::Mesh& m, const Joint& bones, const Place& p, u32 whose);
-    static bool reach(const Cast& from, const gs::Mesh& m, const gs::MeshPart& part, const float (&view)[4][4], const float (&map)[4], const float (&row)[4][4], const TargetSize& on, s16 (&clip)[4]);
+    // Boxes round what doesn't change of a mesh, made once: round each eight triangles of a part that shadows fall on, and round each bone's corners.
+    struct Box {
+        float mid[3], half[3];
+        u32 bone;
+    };
+    std::map<std::pair<u64, u32>, std::vector<Box>> boxes_; // by the mesh, and the part's first place or ~0 for the bones
+    const std::vector<Box>& boxes(const gs::Mesh& m, const gs::MeshPart* part);
+    bool reach(const Cast& from, const gs::Mesh& m, const gs::MeshPart& part, const float (&view)[4][4], const float (&map)[4], const float (&row)[4][4], const TargetSize& on, s16 (&clip)[4]);
     float across(float x) const { return x * scale_x_; }
     float down(float y) const { return y * scale_y_; }
 

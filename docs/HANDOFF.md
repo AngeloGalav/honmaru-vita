@@ -2,12 +2,21 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: the shadows' limits cost what they gained; boxes in place of corners; the whole program optimised as one
+
+- **Verified (console, `56618350`, `build/console/run-56618350`)**: the limits cut the wait for the chip from 9.4 to 4.8 ms, but the GS's thread went from 18.7 to 23.2 ms and held the picture: 41.4 pictures a second without them, 42.1 with (7 and 8 lines). It closed by itself, no crash report.
+- **Changed**: boxes round each eight triangles of the ground and round each bone's corners, made once a mesh (`Recorder::boxes`); only what they let through is cut. **Verified on a PC**: the 67 pictures the same to the byte; of some 450 triangles a draw 8 are cut; the silhouettes' part takes a twelfth of the time, the ground's 40 %, in the PC's cycles. On the console: not measured.
+- **LTO** (`-DHONMARU_LTO=ON`, off by default; `last_words.cpp` and `log.cpp` stay out for the linker's `--wrap`). **Verified under qemu**: three fights of 900 fields with the same sums of RAM and sound; 5.35 to 5.15 million instructions a field (3.7 %), without the port's own drawing.
+- **NEON (the user asked)**: the core's `gs/` functions are few of those instructions, the sound some 0.6 million of the 5.3, and both have NEON already. On the console the GS's thread takes 15.5 ms a picture for the geometry, so most of it is the port's `Recorder` or waits for memory: **not known which**. The next run's probes tell (`HONMARU_PROBES=ON`, "the GS's frame" lines).
+- **libGXM (the user asked, agreed)**: next. Giving one picture's 1,216 draws to vitaGL takes 13.9 ms of the 39.3 a picture that is waited for. First the fight's own draws, with vitaGL for the rest, to compare in one run.
+- **Next test**: `build/timed/ready` = `2bbab95a`: LTO, the probes, the limits on and off every two seconds, the costs once. **Not run yet.** Its step compares with 8.4 to 8.7 ms before (the probes time one frame of 64).
+
 ## 2026-12-26: a thrown shadow asks only the pixels it can fall on
 
 - **Found (PC, Jungle, field 840, what each draw covers)**: a fighter's shadow asked its silhouette's picture for all of the ground it is thrown at: 243,000 and 230,000 pixels, of which 13,300 and 25 changed. That is likely the dearer of the two costly groups of the console's picture (draws 719 to 778 of 1,198; 687 to 743 of 1,146 on the PC): **inferred**. The other one is not looked into.
 - **Changed**: `Recorder::cast` takes the place of the silhouettes on their picture from their corners, `Recorder::reach` the part of the ground that lies under it, seen, and the draw gets that as its scissor. Every triangle is still given to the chip: it is no culling. Where the silhouette is not known, or touches its picture's edge, that side stays open. `Look::tight`, `view --tight 0` for the old way.
 - **Verified on a PC**: 67 pictures of seven fights the same to the byte. The limits at field 840: 71,000 and 37,000 pixels (215,000 and 235,000 by the whole silhouette's picture, the first try); a stage's average from 480 on 9,000 to 67,000. A few draws keep the whole screen. What the sums cost the console's processor is not measured.
-- **Next test**: `build/timed/ready` = `56618350`: this on and off every two seconds, and the costs once. **Not run yet.**
+- **Next test**: `56618350`: run, above.
 
 ## 2026-12-26: a shadow drawn once and sums in halves: 36.1 to 41.5 fps; the test closes cleanly
 

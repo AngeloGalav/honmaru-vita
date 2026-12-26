@@ -583,31 +583,84 @@ bool Recorder::shades(const gs::MeshShade& s) {
     return looks && (s.mirror || s.light == 0 || s.light == 2);
 }
 
-// A silhouette goes into a target: where on it, by all of its corners, as the program puts them.
+const std::vector<Recorder::Box>& Recorder::boxes(const gs::Mesh& m, const gs::MeshPart* part) {
+    const std::pair<u64, u32> key{m.id, part ? part->first : ~0u};
+    if (const auto at = boxes_.find(key); at != boxes_.end() && !m.moving)
+        return at->second;
+    if (boxes_.size() >= 256) // of the stages and fighters before
+        boxes_.clear();
+    std::vector<Box>& to = boxes_[key];
+    to.clear();
+    struct Ends {
+        float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
+        void add(float x, float y, float z) {
+            const float at[3] = {x, y, z};
+            for (int i = 0; i < 3; i++)
+                low[i] = std::min(low[i], at[i]), high[i] = std::max(high[i], at[i]);
+        }
+        Box box(u32 bone) const {
+            Box b{.bone = bone};
+            for (int i = 0; i < 3; i++)
+                b.mid[i] = (low[i] + high[i]) / 2, b.half[i] = (high[i] - low[i]) * 0.5001f;
+            return b;
+        }
+    };
+    if (part) {
+        for (u32 k = 0; k < part->count; k += 24) {
+            Ends e;
+            for (u32 c = k; c < std::min(k + 24, part->count); c++) {
+                const gs::MeshCorner& at = m.corners[m.order[part->first + c]];
+                e.add(at.x, at.y, at.z);
+            }
+            to.push_back(e.box(0));
+        }
+        return to;
+    }
+    // A corner is its two bones' places for it, each by its share of one: between the two, and so within the boxes' own edges.
+    Ends ends[gs::MeshJoints::kBones];
+    for (size_t k = 0; k + 1 < m.corners.size(); k += 2) {
+        gs::MeshPair at;
+        std::memcpy(static_cast<void*>(&at), &m.corners[k], sizeof at);
+        if (at.bone[0] >= gs::MeshJoints::kBones || at.bone[1] >= gs::MeshJoints::kBones || at.a[3] < 0 || at.b[3] < 0 || std::abs(at.a[3] + at.b[3] - 1) > 0.001f)
+            return to.clear(), to; // none: not known
+        for (const auto& [v, bone] : {std::pair{at.a, at.bone[0]}, std::pair{at.b, at.bone[1]}}) {
+            if (v[3] > 1e-4f)
+                ends[bone].add(v[0] / v[3], v[1] / v[3], v[2] / v[3]);
+            else if (std::abs(v[0]) + std::abs(v[1]) + std::abs(v[2]) > 1e-3f)
+                return to.clear(), to;
+        }
+    }
+    for (u32 b = 0; b < gs::MeshJoints::kBones; b++)
+        if (ends[b].low[0] <= ends[b].high[0])
+            to.push_back(ends[b].box(b));
+    return to;
+}
+
+// A silhouette goes into a target: where on it, by the boxes of its bones, as the program puts them.
 void Recorder::cast(u16 target, const gs::Mesh& m, const Joint& bones, const Place& p, u32 whose) {
     if (target >= casts_.size() || !casts_[target].known || casts_[target].last == whose)
         return;
     Cast& c = casts_[target];
     c.last = whose;
-    for (size_t k = 0; k + 1 < m.corners.size(); k += 2) {
-        gs::MeshPair at;
-        std::memcpy(static_cast<void*>(&at), &m.corners[k], sizeof at);
-        if (at.bone[0] >= bones.bones || at.bone[1] >= bones.bones) {
+    const std::vector<Box>& all = boxes(m, nullptr);
+    const float w = p.row[3][3];
+    c.known = !all.empty() && p.row[0][3] == 0 && p.row[1][3] == 0 && w > 0;
+    for (const Box& b : all) {
+        if (!c.known || b.bone >= bones.bones) {
             c.known = false;
             return;
         }
-        const auto& a = &bones.row[at.bone[0] * gs::MeshJoints::kRows];
-        const auto& b = &bones.row[at.bone[1] * gs::MeshJoints::kRows];
-        float g[2];
-        for (int i = 0; i < 2; i++)
-            g[i] = a[0][i] * at.a[0] + a[1][i] * at.a[1] + a[2][i] * at.a[2] + a[3][i] * at.a[3] + b[0][i] * at.b[0] + b[1][i] * at.b[1] + b[2][i] * at.b[2] + b[3][i] * at.b[3];
-        const auto put = [&](int i) { return p.row[0][i] * g[0] + p.row[1][i] * g[1] + p.row[3][i]; };
-        const float w = put(3), x = (put(0) / w + 1) * 0.5f, y = (put(1) / w + 1) * 0.5f;
-        if (!(w > 0 && std::abs(x) < 1e6f && std::abs(y) < 1e6f)) {
-            c.known = false;
-            return;
+        const auto& j = &bones.row[b.bone * gs::MeshJoints::kRows];
+        float mid[2], half[2];
+        for (int i = 0; i < 2; i++) {
+            const auto by = [&](int k) { return p.row[0][i] * j[k][0] + p.row[1][i] * j[k][1]; };
+            const float x = by(0), y = by(1), z = by(2);
+            mid[i] = ((x * b.mid[0] + y * b.mid[1] + z * b.mid[2] + by(3) + p.row[3][i]) / w + 1) * 0.5f;
+            half[i] = (std::abs(x) * b.half[0] + std::abs(y) * b.half[1] + std::abs(z) * b.half[2]) / w * 0.5f;
         }
-        c.x0 = std::min(c.x0, x), c.y0 = std::min(c.y0, y), c.x1 = std::max(c.x1, x), c.y1 = std::max(c.y1, y);
+        c.known = std::abs(mid[0]) + half[0] < 1e6f && std::abs(mid[1]) + half[1] < 1e6f;
+        c.x0 = std::min(c.x0, mid[0] - half[0]), c.x1 = std::max(c.x1, mid[0] + half[0]);
+        c.y0 = std::min(c.y0, mid[1] - half[1]), c.y1 = std::max(c.y1, mid[1] + half[1]);
     }
 }
 
@@ -625,14 +678,37 @@ bool Recorder::reach(const Cast& from, const gs::Mesh& m, const gs::MeshPart& pa
     const float t0 = some && from.y0 > 2 * kAround ? from.y0 - kAround : -kFar, t1 = some && from.y1 < 1 - 2 * kAround ? from.y1 + kAround : kFar;
     if (s0 == -kFar && s1 == kFar && t0 == -kFar && t1 == kFar)
         return false;
+    const float us[4] = {view[0][0] * map[0], view[1][0] * map[0], view[2][0] * map[0], view[3][0] * map[0] + map[2]};
+    const float ut[4] = {view[0][1] * map[1], view[1][1] * map[1], view[2][1] * map[1], view[3][1] * map[1] + map[3]};
+    const std::vector<Box>& near = boxes(m, &part);
     float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
     for (u32 k = 0; k + 2 < part.count; k += 3) {
+        // Most of the ground is far from it: eight triangles at once are asked first, then the three corners, as the rest takes the console long.
+        if (k % 24 == 0) {
+            const Box& b = near[k / 24];
+            const auto off = [&](const float (&u)[4], float low, float high) {
+                const float mid = u[0] * b.mid[0] + u[1] * b.mid[1] + u[2] * b.mid[2] + u[3], half = std::abs(u[0]) * b.half[0] + std::abs(u[1]) * b.half[1] + std::abs(u[2]) * b.half[2];
+                return mid + half < low || mid - half > high;
+            };
+            if (off(us, s0, s1) || off(ut, t0, t1)) {
+                k += 21;
+                continue;
+            }
+        }
+        const u16* const order = &m.order[part.first + k];
+        float s[3], t[3];
+        for (u32 c = 0; c < 3; c++) {
+            const gs::MeshCorner& at = m.corners[order[c]];
+            s[c] = us[0] * at.x + us[1] * at.y + us[2] * at.z + us[3], t[c] = ut[0] * at.x + ut[1] * at.y + ut[2] * at.z + ut[3];
+        }
+        if ((s[0] < s0 && s[1] < s0 && s[2] < s0) || (s[0] > s1 && s[1] > s1 && s[2] > s1) || (t[0] < t0 && t[1] < t0 && t[2] < t0) || (t[0] > t1 && t[1] > t1 && t[2] > t1))
+            continue;
         Point shape[8], cut[8];
         size_t n = 3;
         for (u32 c = 0; c < 3; c++) {
-            const gs::MeshCorner& at = m.corners[m.order[part.first + k + c]];
-            const auto by = [&](const float (&to)[4][4], int i) { return to[0][i] * at.x + to[1][i] * at.y + to[2][i] * at.z + to[3][i]; };
-            shape[c] = {by(view, 0) * map[0] + map[2], by(view, 1) * map[1] + map[3], by(row, 0), by(row, 1), by(row, 3)};
+            const gs::MeshCorner& at = m.corners[order[c]];
+            const auto by = [&](int i) { return row[0][i] * at.x + row[1][i] * at.y + row[2][i] * at.z + row[3][i]; };
+            shape[c] = {s[c], t[c], by(0), by(1), by(3)};
         }
         // The four sides of what lies there, and what is before the eye.
         for (int side = 0; side < 5 && n; side++) {
