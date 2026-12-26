@@ -2,6 +2,13 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: a thrown shadow asks only the pixels it can fall on
+
+- **Found (PC, Jungle, field 840, what each draw covers)**: a fighter's shadow asked its silhouette's picture for all of the ground it is thrown at: 243,000 and 230,000 pixels, of which 13,300 and 25 changed. That is likely the dearer of the two costly groups of the console's picture (draws 719 to 778 of 1,198; 687 to 743 of 1,146 on the PC): **inferred**. The other one is not looked into.
+- **Changed**: `Recorder::cast` takes the place of the silhouettes on their picture from their corners, `Recorder::reach` the part of the ground that lies under it, seen, and the draw gets that as its scissor. Every triangle is still given to the chip: it is no culling. Where the silhouette is not known, or touches its picture's edge, that side stays open. `Look::tight`, `view --tight 0` for the old way.
+- **Verified on a PC**: 67 pictures of seven fights the same to the byte. The limits at field 840: 71,000 and 37,000 pixels (215,000 and 235,000 by the whole silhouette's picture, the first try); a stage's average from 480 on 9,000 to 67,000. A few draws keep the whole screen. What the sums cost the console's processor is not measured.
+- **Next test**: `build/timed/ready` = `56618350`: this on and off every two seconds, and the costs once. **Not run yet.**
+
 ## 2026-12-26: a shadow drawn once and sums in halves: 36.1 to 41.5 fps; the test closes cleanly
 
 - **Verified (console, `950032c9`, `build/console/run-950032c9`, no lock)**: the heavy seconds of the Jungle, the second line of each two seconds. Neither: 36.1 pictures a second (5 lines); the unseen draws left out: 40.3 (4); the sums in halves: 38.4 (3); **both: 41.5 (3)**. Few lines, and the scenes differ between them, so the shares of the two are rough. Both are on in every build.

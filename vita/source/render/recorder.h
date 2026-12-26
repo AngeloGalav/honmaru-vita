@@ -166,6 +166,7 @@ public:
         int models = 0; // 0 all as meshes; 1 the stage alone, 2 the fighters alone, 3 none: the others as strips
         bool halves = true;     // the programs' sums on the colours in halves; false: in floats
         bool unseen = false;    // the second draw of a pair too when all it does is to put nothing over what is there
+        bool tight = true;      // a thrown shadow asks only the pixels it can fall on, not all of the ground
         bool direct = true; // what goes over a fight's picture is drawn into it (Recorder::straight); false: into a copy, as the game has it
         bool cuts = true; // what is cut out of its texture is one draw (Kept::cut); false: two, as the game has it
     };
@@ -227,6 +228,15 @@ private:
     void shadows_first(Frame& f);
     std::vector<Draw> sorted_;
     void make_room();
+    // What lies on a target, from 0 to 1, when that is nothing but silhouettes on clear ground.
+    struct Cast {
+        bool known = false;
+        float x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+        u32 last = ~0u; // the last thing that is in it
+    };
+    std::vector<Cast> casts_; // by the targets' slots, in this frame
+    void cast(u16 target, const gs::Mesh& m, const Joint& bones, const Place& p, u32 whose);
+    static bool reach(const Cast& from, const gs::Mesh& m, const gs::MeshPart& part, const float (&view)[4][4], const float (&map)[4], const float (&row)[4][4], const TargetSize& on, s16 (&clip)[4]);
     float across(float x) const { return x * scale_x_; }
     float down(float y) const { return y * scale_y_; }
 

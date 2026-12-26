@@ -96,6 +96,7 @@ int main(int argc, char** argv) {
         else if (a == "--check") check = std::atoi(next()); // that frame's models one by one (render/check.cpp)
         else if (a == "--halves") look.halves = std::atoi(next()) != 0;
         else if (a == "--unseen") look.unseen = std::atoi(next()) != 0;
+        else if (a == "--tight") look.tight = std::atoi(next()) != 0;
         else if (a == "--direct") look.direct = std::atoi(next()) != 0;
         else if (a == "--cuts") look.cuts = std::atoi(next()) != 0;
         else if (a == "--models") look.models = std::atoi(next()); // recorder.h

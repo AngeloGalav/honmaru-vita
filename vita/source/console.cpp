@@ -482,12 +482,12 @@ void Console::run() {
         }
 #ifdef HONMARU_FIGHT_TEST
         // The fight's clock begins with its first picture. Every two seconds the other way of drawing what is cut out; what a line says is of the way in the line before.
-        static u32 fought = 0, turned = 0, way = 3;
+        static u32 fought = 0, turned = 0, way = 1;
         const bool in_fight = game_->mode() == 4 && fight;
         if (const u32 t = now_us(); in_fight && !fought)
-            fought = turned = t, say("fight test: begins, way 3"); // what is tried, another in each test: 1 without unseen draws, 2 the sums in halves
+            fought = turned = t, say("fight test: begins, way 1"); // what is tried, another in each test: 1 thrown shadows within their reach
         else if (in_fight && t - turned >= 2000000)
-            turned = t, way = (way + 1) & 3, look_.unseen = !(way & 1), look_.halves = way >> 1, say("fight test: way %u", way);
+            turned = t, way ^= 1, look_.tight = way, say("fight test: way %u", way);
         if (static bool asked = false; in_fight && !asked && now_us() - fought >= kCostAt * 1000000)
             asked = true, g_cost = true;
         if (const u32 t = now_us(); (fought && t - fought >= kTestSeconds * 1000000) || t >= 180000000) {

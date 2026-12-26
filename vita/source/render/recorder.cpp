@@ -79,7 +79,7 @@ void Recorder::begin(Frame& to) {
     to_ = &to;
     to.number = ++number_;
     to.used = to.order_used = 0, to.stats = {};
-    to.draws.clear(), to.places.clear(), to.skins.clear(), to.joints.clear(), to.lamps.clear(), surfaces_.clear(), joint_id_ = lamps_id_ = ~0u, to.made.clear(), to.dropped.clear();
+    to.draws.clear(), to.places.clear(), to.skins.clear(), to.joints.clear(), to.lamps.clear(), surfaces_.clear(), casts_.assign(targets_.size(), {}), joint_id_ = lamps_id_ = ~0u, to.made.clear(), to.dropped.clear();
     const float x = float(std::lround(float(look.height) * look.shape)) / 640, y = float(look.height) / 448;
     if (x != scale_x_ || y != scale_y_) {
         scale_x_ = x, scale_y_ = y;
@@ -583,6 +583,90 @@ bool Recorder::shades(const gs::MeshShade& s) {
     return looks && (s.mirror || s.light == 0 || s.light == 2);
 }
 
+// A silhouette goes into a target: where on it, by all of its corners, as the program puts them.
+void Recorder::cast(u16 target, const gs::Mesh& m, const Joint& bones, const Place& p, u32 whose) {
+    if (target >= casts_.size() || !casts_[target].known || casts_[target].last == whose)
+        return;
+    Cast& c = casts_[target];
+    c.last = whose;
+    for (size_t k = 0; k + 1 < m.corners.size(); k += 2) {
+        gs::MeshPair at;
+        std::memcpy(static_cast<void*>(&at), &m.corners[k], sizeof at);
+        if (at.bone[0] >= bones.bones || at.bone[1] >= bones.bones) {
+            c.known = false;
+            return;
+        }
+        const auto& a = &bones.row[at.bone[0] * gs::MeshJoints::kRows];
+        const auto& b = &bones.row[at.bone[1] * gs::MeshJoints::kRows];
+        float g[2];
+        for (int i = 0; i < 2; i++)
+            g[i] = a[0][i] * at.a[0] + a[1][i] * at.a[1] + a[2][i] * at.a[2] + a[3][i] * at.a[3] + b[0][i] * at.b[0] + b[1][i] * at.b[1] + b[2][i] * at.b[2] + b[3][i] * at.b[3];
+        const auto put = [&](int i) { return p.row[0][i] * g[0] + p.row[1][i] * g[1] + p.row[3][i]; };
+        const float w = put(3), x = (put(0) / w + 1) * 0.5f, y = (put(1) / w + 1) * 0.5f;
+        if (!(w > 0 && std::abs(x) < 1e6f && std::abs(y) < 1e6f)) {
+            c.known = false;
+            return;
+        }
+        c.x0 = std::min(c.x0, x), c.y0 = std::min(c.y0, y), c.x1 = std::max(c.x1, x), c.y1 = std::max(c.y1, y);
+    }
+}
+
+// Where on the target a thrown shadow can be: the part of each triangle that the silhouettes lie over, seen. Where they come to the edge of
+// their picture they go on outside it, as the texture's last points do. Every triangle is still drawn, within these limits. False: not known.
+bool Recorder::reach(const Cast& from, const gs::Mesh& m, const gs::MeshPart& part, const float (&view)[4][4], const float (&map)[4], const float (&row)[4][4], const TargetSize& on, s16 (&clip)[4]) {
+    struct Point {
+        float s, t, x, y, w;
+    };
+    constexpr float kAround = 0.01f, kFar = 1e9f; // some points of the picture more, for the filter
+    const bool some = from.known && from.x1 >= from.x0;
+    if (from.known && !some)
+        return false;
+    const float s0 = some && from.x0 > 2 * kAround ? from.x0 - kAround : -kFar, s1 = some && from.x1 < 1 - 2 * kAround ? from.x1 + kAround : kFar;
+    const float t0 = some && from.y0 > 2 * kAround ? from.y0 - kAround : -kFar, t1 = some && from.y1 < 1 - 2 * kAround ? from.y1 + kAround : kFar;
+    if (s0 == -kFar && s1 == kFar && t0 == -kFar && t1 == kFar)
+        return false;
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (u32 k = 0; k + 2 < part.count; k += 3) {
+        Point shape[8], cut[8];
+        size_t n = 3;
+        for (u32 c = 0; c < 3; c++) {
+            const gs::MeshCorner& at = m.corners[m.order[part.first + k + c]];
+            const auto by = [&](const float (&to)[4][4], int i) { return to[0][i] * at.x + to[1][i] * at.y + to[2][i] * at.z + to[3][i]; };
+            shape[c] = {by(view, 0) * map[0] + map[2], by(view, 1) * map[1] + map[3], by(row, 0), by(row, 1), by(row, 3)};
+        }
+        // The four sides of what lies there, and what is before the eye.
+        for (int side = 0; side < 5 && n; side++) {
+            const auto in = [&](const Point& p) { return side == 0 ? p.s - s0 : side == 1 ? s1 - p.s : side == 2 ? p.t - t0 : side == 3 ? t1 - p.t : p.w - 1e-3f; };
+            size_t to = 0;
+            for (size_t i = 0; i < n; i++) {
+                const Point &a = shape[i], &b = shape[(i + 1) % n];
+                const float ia = in(a), ib = in(b);
+                if (ia >= 0)
+                    cut[to++] = a;
+                if ((ia >= 0) != (ib >= 0)) {
+                    const float f = ia / (ia - ib);
+                    cut[to++] = {a.s + (b.s - a.s) * f, a.t + (b.t - a.t) * f, a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.w + (b.w - a.w) * f};
+                }
+            }
+            std::copy(cut, cut + to, shape), n = to;
+        }
+        for (size_t i = 0; i < n; i++) {
+            const float x = (shape[i].x / shape[i].w + 1) * 0.5f * float(on.w), y = (shape[i].y / shape[i].w + 1) * 0.5f * float(on.h);
+            if (!(std::abs(x) < 1e8f && std::abs(y) < 1e8f))
+                return false;
+            x0 = std::min(x0, x), y0 = std::min(y0, y), x1 = std::max(x1, x), y1 = std::max(y1, y);
+        }
+    }
+    const auto within = [](float a, int low, int high) { return int(std::clamp(a, float(low), float(high))); };
+    const int left = within(x0 - 2, clip[0], clip[0] + clip[2]), top = within(y0 - 2, clip[1], clip[1] + clip[3]);
+    const int right = within(x1 + 3, left, clip[0] + clip[2]), bottom = within(y1 + 3, top, clip[1] + clip[3]);
+    if (right <= left || bottom <= top) // nowhere: one pixel, as no size at all may not mean that to every driver
+        clip[2] = std::min<s16>(clip[2], 1), clip[3] = std::min<s16>(clip[3], 1);
+    else
+        clip[0] = s16(left), clip[1] = s16(top), clip[2] = s16(right - left), clip[3] = s16(bottom - top);
+    return true;
+}
+
 void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place) {
     if (!to_ || !d.fb || d.ztst == 0)
         return;
@@ -694,6 +778,10 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     }
     const auto& t = r.map;
     o.map[0] = t.su, o.map[1] = t.sv, o.map[2] = (part.scrolls ? place.scroll[0] * t.su : 0) - t.ou, o.map[3] = (part.scrolls ? place.scroll[1] * t.sv : 0) - t.ov;
+    if (o.flat && look.tight)
+        cast(o.target, m, f.joints.back(), p, place.id);
+    if (look.tight && o.thrown && !o.wrap && o.blend && o.source < casts_.size())
+        reach(casts_[o.source], m, part, place.lit->view, o.map, p.row, on, o.clip);
     write(d, r, put.order + part.first, part.count);
 }
 
@@ -762,6 +850,20 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         f.order_used = first + count;
         for (size_t k = 0; k < n; k++)
             now[k].first = first;
+    }
+    // What else goes into a target: clear ground, all over it, or anything.
+    if (n && !o.flat && (mask & 8)) {
+        if (casts_.size() < targets_.size())
+            casts_.resize(targets_.size());
+        const TargetSize& t = targets_[o.target];
+        bool clear = !o.mesh && o.kind == Draw::kPlain && !o.blend && now[0].test == 1 && !o.depth && count == 6 && o.clip[0] <= 0 && o.clip[1] <= 0 && o.clip[2] >= t.w && o.clip[3] >= t.h;
+        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+        for (u32 k = 0; clear && k < count; k++) {
+            const Corner& c = f.corners[first + k];
+            clear = c.rgba >> 24 == 0;
+            x0 = std::min(x0, c.x), y0 = std::min(y0, c.y), x1 = std::max(x1, c.x), y1 = std::max(y1, c.y);
+        }
+        casts_[o.target] = {.known = clear && x0 <= 0.5f && y0 <= 0.5f && x1 >= float(t.w) - 0.5f && y1 >= float(t.h) - 0.5f};
     }
     if (o.copy && n)
         copied_ = d.tex, copied_to_ = o.target;
