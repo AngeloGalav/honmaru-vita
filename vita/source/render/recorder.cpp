@@ -84,7 +84,7 @@ void Recorder::begin(Frame& to) {
     if (x != scale_x_ || y != scale_y_) {
         scale_x_ = x, scale_y_ = y;
         mid_x_ = look.height == 544 ? 0.5f : 0.4375f, mid_y_ = mid_x_;
-        targets_.clear(), epoch_++; // made again at the new size
+        targets_.clear(), epoch_++, straight_ = kNoSlot; // made again at the new size
     }
     moved_ = 0, last_put_ = 0;
     if (look.filter != now_filter_)
@@ -844,6 +844,58 @@ void Recorder::shadows_first(Frame& f) {
     f.draws.swap(sorted_);
 }
 
+// A fight is drawn into a buffer of its own; that is copied to the screen, whole, and the bars, names and times go over the copy. The chip
+// writes and reads the whole picture once more for it. When nobody reads the buffer after that, what goes over it is drawn into it, and it is
+// shown. The buffer, or kNoSlot: it isn't so.
+u16 Recorder::straight(Frame& f, u16 screen) {
+    size_t at = 0;
+    while (at < f.draws.size() && f.draws[at].target != screen)
+        at++;
+    if (at == f.draws.size())
+        return kNoSlot;
+    const Draw& d = f.draws[at];
+    const u16 from = d.source;
+    if (from == kNoSlot || from == screen || d.mesh || d.kind != Draw::kPicture || d.count != 6 || d.copy || d.blend || d.lift || d.test != 1 || d.fog || (d.mask & 7) != 7 || (d.tfx != 0 && d.tfx != 1) || d.half || d.fixed_alpha)
+        return kNoSlot;
+    const TargetSize &a = targets_[from], &b = targets_[screen];
+    if (a.key != 0 || a.w != b.w || a.h != b.h || d.clip[0] > 0 || d.clip[1] > 0 || d.clip[2] < b.w || d.clip[3] < b.h)
+        return kNoSlot;
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (u32 k = 0; k < 6; k++) { // each pixel from its own place, to the half of one, and its colour as it is
+        const Corner& c = f.corners[d.first + k];
+        if (std::abs(c.s / c.q * float(a.w) - c.x) > 1 || std::abs(c.t / c.q * float(a.h) - c.y) > 1 || (d.tfx == 0 && (c.rgba & 0xFFFFFF) != 0x808080))
+            return kNoSlot;
+        x0 = std::min(x0, c.x), y0 = std::min(y0, c.y), x1 = std::max(x1, c.x), y1 = std::max(y1, c.y);
+    }
+    if (x0 > 1 || y0 > 1 || x1 < float(b.w) - 1 || y1 < float(b.h) - 1)
+        return kNoSlot;
+    bool made = false; // the buffer is all anew in this frame, so nothing of the last one's is looked at
+    for (size_t k = 0; k < f.draws.size(); k++) {
+        const Draw& o = f.draws[k];
+        if (k < at) {
+            if (o.target == from && !made) {
+                if (o.mesh || o.kind != Draw::kPlain || o.blend || o.test != 1 || (o.mask & 7) != 7)
+                    return kNoSlot;
+                made = true;
+            }
+            if ((!made && o.source == from) || o.source == screen)
+                return kNoSlot;
+        } else if (k > at && (o.target != screen || o.source == from || (o.blend && (o.src == Draw::kDstAlpha || o.src == Draw::kLessDstAlpha || o.dst == Draw::kDstAlpha || o.dst == Draw::kLessDstAlpha)))) {
+            return kNoSlot;
+        }
+    }
+    if (!made)
+        return kNoSlot;
+    f.draws.erase(f.draws.begin() + ptrdiff_t(at));
+    for (size_t k = at; k < f.draws.size(); k++) {
+        Draw& o = f.draws[k];
+        o.target = from;
+        if (o.source == screen)
+            o.source = from;
+    }
+    return from;
+}
+
 void Recorder::end(const float fade[3], float amount, bool last_again) {
     Frame& f = *to_;
     shadows_first(f);
@@ -853,10 +905,14 @@ void Recorder::end(const float fade[3], float amount, bool last_again) {
     for (u16 k = 0; k < targets_.size(); k++)
         if (targets_[k].key == Canvas::kScreen + 2 * u32(1 - turn_))
             last = k;
-    if (last_again && last != kNoSlot) {
+    if (last_again && straight_ != kNoSlot) { // it is where this frame would be drawn: nothing is
+        f.draws.clear();
+        f.shown = straight_;
+    } else if (last_again && last != kNoSlot) {
         f.shown = last;
     } else {
-        f.shown = now;
+        straight_ = look.direct ? straight(f, now) : u16(kNoSlot);
+        f.shown = straight_ != kNoSlot ? straight_ : now;
         turn_ = 1 - turn_;
     }
     for (int k = 0; k < 3; k++)

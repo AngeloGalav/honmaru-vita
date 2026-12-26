@@ -1,4 +1,7 @@
 #include "console.h"
+#ifdef HONMARU_SIDE_TIMES
+#include "platform/side.h"
+#endif
 #include "counters.h"
 
 #include <malloc.h>
@@ -69,7 +72,8 @@ bool Settings::save(const std::string& path) const {
 }
 
 #ifdef HONMARU_FIGHT_TEST
-static constexpr u32 kTestSeconds = 66;
+static constexpr u32 kTestSeconds = 80, kCostAt = 28; // of the fight: its whole test, and when what a picture costs is measured, once
+static std::atomic<bool> g_cost{false};
 #endif
 
 Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), slots_("jobs free", 2), work_("jobs ready") {}
@@ -359,6 +363,10 @@ void Console::draw_pictures() {
             if (fought == 200)
                 screen_.cost(f);
         }
+#ifdef HONMARU_FIGHT_TEST
+        if (g_cost.exchange(false))
+            screen_.cost(frames_[turn]);
+#endif
         const u32 spent = now_us() - t0;
         if (spent > 60000)
             say("picture: a slow one, %u us: %u textures in %u, %u programs in %u, %u draws", unsigned(spent), unsigned(screen_.stats.made), unsigned(screen_.stats.making_us), unsigned(screen_.stats.programs), unsigned(screen_.stats.programs_us), unsigned(screen_.stats.draws));
@@ -453,6 +461,19 @@ void Console::run() {
             if (pairs)
                 say("  the lock: %u.%u %% of the game's speed, %u.%u pictures a second; two steps and a drawing %u us, at most %u, %u of %u over 33.4 ms; on the screen for two refreshes %u, for more %u, for one %u", speed / 10, speed % 10,
                     unsigned((told - unseen) * 1000000ull / all), unsigned((told - unseen) * 10000000ull / all % 10), pairs_us / pairs, pairs_most, pairs_late, pairs, twice, longer, once);
+#ifdef HONMARU_SIDE_TIMES // a core with counters in platform/side.h (tools/time_side.py)
+            if (game_->mode() == 4) {
+                static constexpr const char* kNames[] = {"motion", "pose", "cloth", "sprites", "rigs", "stage", "flocks"};
+                std::string line;
+                for (u32 k = 0; k < std::size(kNames); k++) {
+                    char of[80];
+                    std::snprintf(of, sizeof of, "; %s %u %u %u", kNames[k], side_us[k][0] / told, side_us[k][1] / told, side_us[k][2] / told);
+                    line += of, side_us[k][0] = side_us[k][1] = side_us[k][2] = 0;
+                }
+                say("  beside, us a field, by the game, waited for, by the helper%s; motion: %u calls, the helper free at %u, begun there %u, at most %u us waited for", line.c_str(), motion_n[0], motion_n[1], motion_n[2], motion_n[3]);
+                motion_n[0] = motion_n[1] = motion_n[2] = motion_n[3] = 0;
+            }
+#endif
             pairs = pairs_us = pairs_most = pairs_late = 0;
             told = unseen = game_us = game_most = waited_us = 0, since += all, sound_told = sound_.spent;
         }
@@ -461,9 +482,11 @@ void Console::run() {
         static u32 fought = 0, turned = 0;
         const bool in_fight = game_->mode() == 4 && fight;
         if (const u32 t = now_us(); in_fight && !fought)
-            fought = turned = t, say("fight test: begins, cuts %d", look_.cuts);
+            fought = turned = t, say("fight test: begins, way %d", look_.direct); // the way that is tried: another in each test
         else if (in_fight && t - turned >= 2000000)
-            turned += 2000000, look_.cuts = !look_.cuts, say("fight test: cuts %d", look_.cuts);
+            turned = t, look_.direct = !look_.direct, say("fight test: way %d", look_.direct);
+        if (static bool asked = false; in_fight && !asked && now_us() - fought >= kCostAt * 1000000)
+            asked = true, g_cost = true;
         if (const u32 t = now_us(); (fought && t - fought >= kTestSeconds * 1000000) || t >= 180000000) {
             say("fight test: %s", fought ? "over" : "no fight came");
             sceKernelExitProcess(0);

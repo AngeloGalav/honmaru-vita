@@ -163,6 +163,7 @@ public:
         bool half_textures = false;
         enum Filter { kSmooth, kConsole, kSharp } filter = kSmooth;
         int models = 0; // 0 all as meshes; 1 the stage alone, 2 the fighters alone, 3 none: the others as strips
+        bool direct = true; // what goes over a fight's picture is drawn into it (Recorder::straight); false: into a copy, as the game has it
         bool cuts = true; // what is cut out of its texture is one draw (Kept::cut); false: two, as the game has it
     };
     Look look; // from the next begin() on
@@ -252,6 +253,8 @@ private:
     // on the middles of the first ones, and the rounding of 2 / 649 left the first column out. A little less, where the picture is scaled anyway.
     float mid_x_ = 0.5f, mid_y_ = 0.5f;
     int turn_ = 0; // which of the two screens is drawn
+    u16 straight(Frame& f, u16 screen);
+    u16 straight_ = kNoSlot; // where the last picture is, when it is in no screen
     bool now_half_ = false;
     int now_filter_ = -1;
     std::vector<TargetSize> targets_;

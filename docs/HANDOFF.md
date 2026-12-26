@@ -2,6 +2,15 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: the first fight test by itself: 29.1 to 34.1 fps in the Jungle; core `5ff68ad`; one copy of the picture less
+
+- **Verified (console, `465386dd`, `build/console/run-465386dd`)**: the test plays and closes itself. What is cut out drawn once (`cuts`): **29.1 to 34.1 pictures a second** (the second line of each two seconds, 18 to 56 s, ten of each), some 1,500 draws to 1,130. All targets in the video memory. The chip still limits it: 14.5 ms to give the picture, then 15 more until the chip is done with the one before.
+- **Core `5ff68ad`** is in, in place of `db73ee2` (the user passed its agent's message on): the second fighter's motion on the helper. **Verified on a PC**: 60 pictures of six fights, with the helper and without: all the same.
+- **One copy less** (`Recorder::straight`, `Look::direct`, `view --direct 0` for the old way): a fight was drawn into a buffer, copied whole to the screen's, and the bars and names went over that. They go into the buffer now, and it is shown, when it was all made anew in this frame and nobody reads it later. Not on stage 9, or not in the frames looked at.
+  The copy also took each pixel from half a pixel beside, smoothed: **the picture is sharper now**, looked at; the bars are the same. **The gain on the console is not measured.**
+- **Next test**: `build/timed/ready` = `ee8b0438`: `direct` on and off every two seconds; `cost:` lines once, 28 s into the fight; the helper's works, how often it is free for the second fighter's motion, and the game's wait for it, from a core copy with counters (`build/timed/honmaru`, `-DHONMARU_SIDE_TIMES=ON`). `build/fighttest/an.py <log>` reads it. No lock in it: the user's rule. **Not run yet.**
+- **Seen in the last costs, to be tried**: without the fog 5.9 ms less (its sums are done in whole floats), lit and mirrors 6.1, the 16 draws that are no meshes 10.0 (the picture's clear and that copy among them). Then libGXM for the draws.
+
 ## 2026-12-26: the timing run: surfaces drawn twice are most of the Jungle's chip time; the fight test runs by itself now
 
 **The user's rules for the console from now on**: only the automatic fight test, with a timer, without the 30 fps lock; **the normal build is not installed or tested there any more**. Each run still needs a written yes.
@@ -25,7 +34,7 @@ One run of `44f05b4a` (`build/console/run-thirteenth-demo`). **Verified**, from 
 - **The helper at a step's start**: idle for some 5.3 to 6.2 ms in the fight, of a step of 9 to 10.5, the same with the lock and without, after a drawn field or an undrawn one; work left over from the field before: next to none.
 - **The targets of this fight are all in the video memory** (type 9408060). The opening film before a fight was not tried.
 - **Open**: the sums of the RAM are not the PC's (field 1000: C5A2CF51, there D05428C6). That run had the lock on for some of its fields, the PC's had not; whether that is all of it is unknown.
-- **The fight test**: `-DHONMARU_FIGHT_TEST=ON` (`build/fighttest/ready` = `465386dd`): the demo's fight with the settings as they come and no lock, 66 s of it, `cuts` on and off every two seconds, then it closes itself (after three minutes at the latest). `tools/fight_test.sh <build> <folder>` puts it there, starts it, waits and fetches the log. **Not run yet.**
+- **The fight test**: `-DHONMARU_FIGHT_TEST=ON` (`build/fighttest/ready` = `465386dd`): the demo's fight with the settings as they come and no lock, 66 s of it (80 since), `cuts` on and off every two seconds, then it closes itself (after three minutes at the latest). `tools/fight_test.sh <build> <folder>` puts it there, starts it, waits and fetches the log.
 
 ## 2026-12-26: surfaces drawn twice; the user's list of ideas; libGXM
 
