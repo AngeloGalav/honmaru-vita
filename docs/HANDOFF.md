@@ -2,6 +2,14 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: giving the draws, with fewer calls
+
+- **Asked for by Angelo**: the port's own work around each draw. **`Screen::lean`** (on): the layout of a corner is told piece by piece and only where it is another; blending and the depth's test are switched only when they change; the last programs are found in a small table; a mesh's place (four rows and `lit`) goes in one call where the compiled program has the five one after the other, which is looked up in it. The log's line "programs made beforehand" says for how many it has. The draws to come are fetched ahead from the memory.
+- **Counted (PC, near picture 800)**: calls of GL a picture 15,815 to 11,986 in the airport, 8,349 to 7,419 in the Jungle. The one call for a place is not in it: a PC gives five.
+- **Verified (PC)**: 67 pictures of seven fights the same with it and without it as before the change; four fights under AddressSanitizer without a finding.
+- **Not done, counted**: putting solid draws of one program next to each other: 865 changes of program would be 709 in the airport, 433 would be 387 in the Jungle.
+- **What it gains on the console is not known yet.** Next test: `build/timed/ready` = `224349a6`, core `5ff68ad`, the Jungle and the airport: way 0 with it, way 1 without, every two seconds; the split of solid pieces, with its lighter look, is on in both. **Not run yet.** It takes the place of `9adb7af4`, never run.
+
 ## 2026-12-26: the split on the console: the Jungle gains, the thread that prepares pays; the leaves are not worth cutting
 
 - **Verified (console, `84570c57`, `build/console/run-84570c57`)**: both fights closed by themselves, no crash report. The Jungle with everything on screen 47.3 pictures a second split and 44.8 not (seven lines and six); waiting for the chip 7.3 and 9.5 ms. The GS thread 18.0 and 15.3 ms, more than was meant. The airport 48.7 and 50.6 (four and five lines, which differ by more among themselves): no gain, perhaps a small loss.

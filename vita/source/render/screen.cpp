@@ -140,6 +140,18 @@ unsigned Screen::compile(bool fragment, const std::string& text, std::string& er
         }
     }
     vglShaderGxpBinary(1, &s, code.data(), int(code.size()));
+    if (!fragment) { // where a mesh's place lies among the program's numbers: one after the other, it is given in one call
+        std::vector<u32> whole((code.size() + 3) / 4);
+        std::memcpy(whole.data(), code.data(), code.size());
+        u32 at = 0;
+        rows_ = 0;
+        for (const char* const name : {"row0", "row1", "row2", "row3", "lit"}) {
+            const SceGxmProgramParameter* const is = sceGxmProgramFindParameterByName(reinterpret_cast<const SceGxmProgram*>(whole.data()), name);
+            if (!is || sceGxmProgramParameterGetType(is) != SCE_GXM_PARAMETER_TYPE_F32 || (rows_ && sceGxmProgramParameterGetResourceIndex(is) != at + 4))
+                break;
+            at = sceGxmProgramParameterGetResourceIndex(is), rows_++;
+        }
+    }
 #else
     const char* const at = text.c_str();
     glShaderSource(s, 1, &at, nullptr);
@@ -373,6 +385,9 @@ const Screen::Program& Screen::program(const Draw& d) {
         say("picture: %s", err.c_str());
         return p;
     }
+    p.rows = std::max(1, rows_);
+    if (d.mesh)
+        whole_ += rows_ == 5, places_++;
     glUseProgram(p.id);
     p.size = glGetUniformLocation(p.id, "size"), p.tint = glGetUniformLocation(p.id, "tint");
     p.times = glGetUniformLocation(p.id, "times"), p.more = glGetUniformLocation(p.id, "more");
@@ -442,7 +457,7 @@ void Screen::beforehand() {
         std::fclose(f);
     }
     written_ = made ? made_.size() : 0;
-    say("picture: %u programs made beforehand", made);
+    say("picture: %u programs made beforehand; of %u for meshes, %u take a place in one call", made, places_, whole_);
 }
 void Screen::remember() {
     if (programs_.empty() || made_.size() == written_)
@@ -771,6 +786,14 @@ void Screen::draw(const Frame& f) {
     const Program* on = nullptr;
     unsigned bound = 0;
     int layout = -1;
+    struct Piece {
+        int on = -1; // not known
+        bool one = false;
+        int size = 0, step = 0;
+        unsigned from = 0, type = 0, at = 0;
+    } pieces[6];
+    unsigned array = 0;          // the buffer that is bound
+    int blends = -1, tests = -1; // whether blending and the depth's test are on: not known
     u32 failed = 0;
     u32 clipped = ~0u; // the target whose scissor is set, and to what
     s16 clip[4] = {};
@@ -786,6 +809,8 @@ void Screen::draw(const Frame& f) {
         away = side;
     };
     for (const Draw& d : f.draws) {
+        if (&d + 2 < f.draws.data() + f.draws.size()) // they come from the other thread, in the main memory
+            __builtin_prefetch(&d + 2), __builtin_prefetch(reinterpret_cast<const char*>(&d + 2) + 64), __builtin_prefetch(reinterpret_cast<const char*>(&d + 2) + 128);
         Target& t = targets_[d.target];
         unsigned tex = 0;
         const bool copies = d.copy && !d.again;
@@ -820,13 +845,17 @@ void Screen::draw(const Frame& f) {
         const u32 key = program_key(d);
         if (!told || program_key(*told) != key) {
             const size_t known = made_.size();
-            const auto before = known && made_.contains(key) ? std::chrono::steady_clock::time_point{} : std::chrono::steady_clock::now();
-            if (skip_tests && d.test != 1) {
+            Near& near = near_[key * 0x9E3779B1u >> 24];
+            const bool here = lean && near.program && near.key == key && !skip_tests;
+            const auto before = here || (known && made_.contains(key)) ? std::chrono::steady_clock::time_point{} : std::chrono::steady_clock::now();
+            if (here) {
+                on = near.program;
+            } else if (skip_tests && d.test != 1) {
                 Draw whole = d;
                 whole.test = 1;
                 on = &program(whole);
             } else {
-                on = &program(d);
+                on = &program(d), near = {key, on};
             }
             if (made_.size() != known)
                 stats.programs_us += us(before);
@@ -844,47 +873,61 @@ void Screen::draw(const Frame& f) {
             if (on->size != -1)
                 glUniform2f(on->size, 2.0f / float(t.w), 2.0f / float(t.h));
         }
-        if (!told)
-            layout = -1;
+        if (!told) {
+            layout = -1, array = 0, blends = tests = -1;
+            for (Piece& p : pieces)
+                p = {};
+        }
         const int want = d.joint ? 96 + d.part : d.shaded() ? 128 + d.part : d.mesh ? 64 + 2 * d.part + d.skin : d.kind == Draw::kSheet ? 2 : (d.kind != Draw::kPlain ? 1 : 0) | (d.fog ? 4 : 0);
         if (layout != want) {
             layout = want;
-            glBindBuffer(GL_ARRAY_BUFFER, d.mesh ? mesh_[d.part] : corners_);
-            const auto at = [](uintptr_t n) { return reinterpret_cast<const void*>(n); };
-            glEnableVertexAttribArray(0), glEnableVertexAttribArray(1);
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 32, at(0));
-            glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 32, at(12));
+            if (!lean) {
+                array = 0;
+                for (Piece& p : pieces)
+                    p = {};
+            }
+            const unsigned from = d.mesh ? mesh_[d.part] : corners_;
+            // A piece of a corner: said only when it is another than the last program's there. The stages go from one layout to another all the time.
+            const auto piece = [&](unsigned k, int size, unsigned type, bool one, int step, unsigned at) {
+                Piece& p = pieces[k];
+                if (p.on != 1)
+                    glEnableVertexAttribArray(k), p.on = 1;
+                if (p.from == from && p.size == size && p.type == type && p.one == one && p.step == step && p.at == at)
+                    return;
+                if (array != from)
+                    glBindBuffer(GL_ARRAY_BUFFER, array = from);
+                glVertexAttribPointer(k, size, type, one, step, reinterpret_cast<const void*>(uintptr_t(at)));
+                p = {1, one, size, step, from, type, at};
+            };
             unsigned n = 2;
+            if (!d.joint && !d.skin)
+                piece(0, 3, GL_FLOAT, false, 32, 0), piece(1, 4, GL_UNSIGNED_BYTE, true, 32, 12);
             if (d.joint) {
                 const int step = sizeof(gs::MeshPair);
-                for (unsigned k = 2; k < 6; k++)
-                    glEnableVertexAttribArray(k);
-                glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, step, at(0)), glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, step, at(16));
-                glVertexAttribPointer(2, 4, GL_SHORT, GL_TRUE, step, at(32)), glVertexAttribPointer(3, 4, GL_SHORT, GL_TRUE, step, at(40));
-                glVertexAttribPointer(4, 4, GL_UNSIGNED_BYTE, GL_FALSE, step, at(56)), glVertexAttribPointer(5, 2, GL_FLOAT, GL_FALSE, step, at(48));
+                piece(0, 4, GL_FLOAT, false, step, 0), piece(1, 4, GL_FLOAT, false, step, 16);
+                piece(2, 4, GL_SHORT, true, step, 32), piece(3, 4, GL_SHORT, true, step, 40);
+                piece(4, 4, GL_UNSIGNED_BYTE, false, step, 56), piece(5, 2, GL_FLOAT, false, step, 48);
                 n = 6;
             } else if (d.skin) {
                 const int step = 2 * sizeof(gs::MeshCorner);
-                for (unsigned k = 2; k < 6; k++)
-                    glEnableVertexAttribArray(k);
-                glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, step, at(0)), glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, step, at(12));
-                glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, step, at(32)), glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_FALSE, step, at(44));
-                glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, step, at(48)), glVertexAttribPointer(5, 3, GL_FLOAT, GL_FALSE, step, at(16));
+                piece(0, 3, GL_FLOAT, false, step, 0), piece(1, 4, GL_UNSIGNED_BYTE, true, step, 12);
+                piece(2, 3, GL_FLOAT, false, step, 32), piece(3, 4, GL_UNSIGNED_BYTE, false, step, 44);
+                piece(4, 4, GL_FLOAT, false, step, 48), piece(5, 3, GL_FLOAT, false, step, 16);
                 n = 6;
             } else if (d.kind == Draw::kSheet) {
-                glEnableVertexAttribArray(2), glEnableVertexAttribArray(3);
-                glVertexAttribPointer(n++, 2, GL_FLOAT, GL_FALSE, 32, at(16));
-                glVertexAttribPointer(n++, 4, GL_UNSIGNED_SHORT, GL_TRUE, 32, at(24));
+                piece(n++, 2, GL_FLOAT, false, 32, 16);
+                piece(n++, 4, GL_UNSIGNED_SHORT, true, 32, 24);
             } else {
                 if (d.kind != Draw::kPlain || d.mesh)
-                    glEnableVertexAttribArray(n), glVertexAttribPointer(n++, 3, GL_FLOAT, GL_FALSE, 32, at(16));
+                    piece(n++, 3, GL_FLOAT, false, 32, 16);
                 if (d.shaded())
-                    glEnableVertexAttribArray(n), glVertexAttribPointer(n++, 2, GL_SHORT, GL_TRUE, 32, at(28));
+                    piece(n++, 2, GL_SHORT, true, 32, 28);
                 if (d.fog && !d.mesh)
-                    glEnableVertexAttribArray(n), glVertexAttribPointer(n++, 4, GL_UNSIGNED_BYTE, GL_TRUE, 32, at(28));
+                    piece(n++, 4, GL_UNSIGNED_BYTE, true, 32, 28);
             }
             for (; n < 6; n++)
-                glDisableVertexAttribArray(n);
+                if (pieces[n].on != 0)
+                    glDisableVertexAttribArray(n), pieces[n].on = 0;
         }
         leave_out(d.mesh ? d.away : 0);
         if (d.kind != Draw::kPlain) {
@@ -919,26 +962,31 @@ void Screen::draw(const Frame& f) {
                 own->wrap = d.wrap;
             }
         }
+        if (!lean)
+            blends = -1;
         if (!told || told->blend != d.blend || told->src != d.src || told->dst != d.dst || told->subtract != d.subtract) {
             if (d.blend) {
-                glEnable(GL_BLEND);
+                if (blends != 1)
+                    glEnable(GL_BLEND), blends = 1;
                 glBlendFuncSeparate(gl_factor(d.src), gl_factor(d.dst), GL_ONE, GL_ZERO);
                 glBlendEquationSeparate(d.subtract ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD, GL_FUNC_ADD);
-            } else {
-                glDisable(GL_BLEND);
+            } else if (blends != 0) {
+                glDisable(GL_BLEND), blends = 0;
             }
         }
         if (!told || told->mask != d.mask)
             glColorMask(d.mask & 1, d.mask >> 1 & 1, d.mask >> 2 & 1, d.mask >> 3 & 1);
         if (!told || told->depth != d.depth || told->depth_write != d.depth_write) {
-            if (d.depth && t.depth) {
-                glEnable(GL_DEPTH_TEST);
+            const bool asks = d.depth && t.depth;
+            if (!lean)
+                tests = -1;
+            if (tests != int(asks))
+                asks ? glEnable(GL_DEPTH_TEST) : glDisable(GL_DEPTH_TEST);
+            if (asks && (tests != 1 || told->depth != d.depth))
                 glDepthFunc(d.depth == 2 ? GL_GEQUAL : d.depth == 3 ? GL_GREATER : GL_ALWAYS);
-                glDepthMask(d.depth_write);
-            } else {
-                glDisable(GL_DEPTH_TEST);
-                glDepthMask(GL_FALSE);
-            }
+            if (tests != int(asks) || (asks && told->depth_write != d.depth_write))
+                glDepthMask(asks && d.depth_write);
+            tests = asks;
         }
         // Only when it is another: vitaGL draws a scissor as a shape over the whole target, and does so at every call, for the same one or for
         // none too. Asked for again after each change of program, that was most of the chip's time (docs/HANDOFF.md, 2026-12-24).
@@ -962,9 +1010,13 @@ void Screen::draw(const Frame& f) {
         if (d.mesh) {
             if (!was || was->place != d.place) {
                 const Place& p = f.places[d.place];
-                for (int k = 0; k < 4; k++)
+                static_assert(offsetof(Place, lit) == 64);
+                const int rows = lean ? on->rows : 1;
+                glUniform4fv(on->row[0], rows, p.row[0]); // vitaGL puts as many as it is told of from there on
+                for (int k = rows; k < 4; k++)
                     glUniform4fv(on->row[k], 1, p.row[k]);
-                glUniform4fv(on->lit, 1, p.lit);
+                if (rows < 5)
+                    glUniform4fv(on->lit, 1, p.lit);
             }
             if (d.shaded() && (!was || was->hold != d.hold)) {
                 const Lamps& s = f.lamps[d.hold];

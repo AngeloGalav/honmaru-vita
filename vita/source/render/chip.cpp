@@ -158,6 +158,7 @@ void Screen::cost(const Frame& f) {
             to ? f.targets[f.draws[to - 1].target].h : 0);
         before = it.all;
     }
+    std::fill(std::begin(near_), std::end(near_), Near{});
     for (auto at = made_.begin(); at != made_.end();)
         if (std::find(had.begin(), had.end(), at->first) == had.end()) {
             if (at->second.id)

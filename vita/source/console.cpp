@@ -73,7 +73,7 @@ bool Settings::save(const std::string& path) const {
 
 #ifdef HONMARU_FIGHT_TEST
 static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
-static std::atomic<bool> g_solid{true}; // Recorder::Look::solid, for the thread that writes the pictures
+static std::atomic<bool> g_lean{true}; // Screen::lean, for the thread that gives them
 #endif
 
 Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), slots_("jobs free", 2), work_("jobs ready") {}
@@ -290,9 +290,6 @@ void Console::write_pictures() {
         Job& job = jobs_[turn];
         Frame& f = frames_[frame];
         recorder_.look = job.look;
-#ifdef HONMARU_FIGHT_TEST
-        recorder_.look.solid = g_solid;
-#endif
         recorder_.begin(f);
         job.drawn.play();
         f.two = job.two;
@@ -490,9 +487,9 @@ void Console::run() {
         const bool in_fight = game_->mode() == 4 && fight;
         if (const u32 t = now_us(); (in_fight && !fought) || (in_fight && t - turned >= 2000000)) {
             const bool begins = !fought;
-            way = begins ? 0 : way ^ 1, turned = t; // tried now, another in each test: 0 leaves split into solid and soft triangles, 1 not. Never fast math (Angelo, 2026-12-26)
+            way = begins ? 0 : way ^ 1, turned = t; // tried now, another in each test: 0 leaves out the settings that are so already, 1 not. Never fast math (Angelo, 2026-12-26)
             fought = begins ? t : fought;
-            g_solid = way == 0;
+            g_lean = way == 0;
             say(begins ? "fight test: begins, way %u" : "fight test: way %u", way);
         }
         if (const u32 t = now_us(); (fought && t - fought >= kTestSeconds * 1000000) || t >= 180000000) {

@@ -38,6 +38,7 @@ public:
         u32 made = 0, making_us = 0, programs_us = 0; // new textures, and the time for them and for new programs
     } stats;
     bool keeps = true; // a program change leaves what is not the program's as it is, and its own numbers as they were. False as before 2026-12-26: all anew
+    bool lean = true;  // no setting of a corner's layout, of blending or of the depth's test that is so already, and a place in one call. False as before, to compare
     int smaller_by = 0; // on the console: so many levels smaller than the chip would take of a texture that has them. To measure what their size costs
     bool timed = false; // the next picture draw by draw, in the log
     u32 since_ = 0;
@@ -55,6 +56,7 @@ private:
         unsigned id = 0;
         mutable const Draw* last = nullptr; // the last drawn with it, in the run `run`: its numbers are still there
         mutable u32 run = 0;
+        int rows = 1; // of a mesh's place, how many of its five rows one call gives
         int size = -1, tint = -1, times = -1, more = -1, fog = -1, alphas = -1, picture = -1, row[4] = {-1, -1, -1, -1}, lit = -1, map = -1, bone = -1, light = -1, hue = -1, ambient = -1, towards = -1, power = -1, world = -1, view = -1;
     };
     struct Texture {
@@ -88,6 +90,12 @@ private:
     void beforehand();
     void remember();
     std::unordered_map<u32, Program> made_;
+    struct Near {
+        u32 key = 0;
+        const Program* program = nullptr;
+    } near_[256]; // the last ones of `made_`, found at once
+    u32 whole_ = 0, places_ = 0; // the programs of meshes, and those whose place goes in one call
+    int rows_ = 1; // of the program of corners compiled last: Program::rows
     size_t written_ = 0; // of `made_`, in the list for the next start
     std::vector<Target> targets_;
     Target copy_;

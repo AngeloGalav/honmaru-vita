@@ -79,6 +79,7 @@ int main(int argc, char** argv) {
     Setup setup;
     Recorder::Look look;
     bool software = false;
+    bool lean = true; // Screen::lean
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         const auto next = [&] { return i + 1 < argc ? argv[++i] : ""; };
@@ -97,6 +98,7 @@ int main(int argc, char** argv) {
         else if (a == "--halves") look.halves = std::atoi(next()) != 0;
         else if (a == "--unseen") look.unseen = std::atoi(next()) != 0;
         else if (a == "--solid") look.solid = std::atoi(next()) != 0;
+        else if (a == "--lean") lean = std::atoi(next()) != 0;
         else if (a == "--tight") look.tight = std::atoi(next()) != 0;
         else if (a == "--direct") look.direct = std::atoi(next()) != 0;
         else if (a == "--cuts") look.cuts = std::atoi(next()) != 0;
@@ -131,6 +133,7 @@ int main(int argc, char** argv) {
         source = PackSource::open(source, err);
     Disc disc;
     Screen screen;
+    screen.lean = lean;
     Frame frame;
     if (!source || !disc.open(source, err) || !context(err) || !screen.open(programs, err) || !screen.room(&frame, 1, 100000, 200000))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
