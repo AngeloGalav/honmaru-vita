@@ -94,6 +94,7 @@ int main(int argc, char** argv) {
         else if (a == "--heap") heap = std::atoi(next()), mallopt(M_ARENA_MAX, 1); // the memory in use, every so many frames
         else if (a == "--cost") cost = std::atoi(next()); // what that frame's parts cost this machine's chip (render/chip.cpp)
         else if (a == "--check") check = std::atoi(next()); // that frame's models one by one (render/check.cpp)
+        else if (a == "--cuts") look.cuts = std::atoi(next()) != 0;
         else if (a == "--models") look.models = std::atoi(next()); // recorder.h
         else if (a == "--programs") programs = next(); // a folder for list.txt: the programs met, for vita/programs.txt
         else if (a == "--backdrop") { // the packer's, as the console has it

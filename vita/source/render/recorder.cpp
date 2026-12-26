@@ -160,7 +160,7 @@ u16 Recorder::texture(const std::shared_ptr<const gs::Texture>& tex, const std::
         kept_[it->second].last = number_;
         return it->second;
     }
-    Kept k{tex, t.idx.empty() ? nullptr : pal, key, 0, number_, 255, 0, true};
+    Kept k{tex, t.idx.empty() ? nullptr : pal, key, 0, number_, 255, 0, false, true};
     const auto alpha = [&](u32 c) { k.low = std::min(k.low, u8(c >> 24)), k.high = std::max(k.high, u8(c >> 24)); };
     if (!t.idx.empty()) {
         const auto [in, first] = indices_.try_emplace(t.id);
@@ -176,6 +176,18 @@ u16 Recorder::texture(const std::shared_ptr<const gs::Texture>& tex, const std::
     } else {
         for (const u32 c : t.rgba)
             alpha(c);
+    }
+    if (k.low <= 2 && k.high >= 128 && !t.opaque && !t.blocks) {
+        size_t clear = 0, solid = 0, all = t.idx.empty() ? t.rgba.size() : t.idx.size();
+        const auto count = [&](u32 c) { clear += c >> 24 <= 2, solid += c >> 24 >= 128; };
+        if (t.idx.empty()) {
+            for (const u32 c : t.rgba)
+                count(c);
+        } else {
+            for (const u8 i : t.idx)
+                count((*pal)[i]);
+        }
+        k.cut = clear * 4 >= all || (clear > 0 && solid * 10 >= all * 7);
     }
     const bool half = now_half_ && t.w >= 64 && t.h >= 64 && !smooth && !t.blocks;
     k.bytes = t.blocks ? size_t(t.w) * size_t(t.h) / 2 : size_t(t.w) * size_t(t.h) * 4 >> (half ? 2 : 0);
@@ -720,6 +732,12 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
     // easier time with, and in the game's order.
     if (n == 2 && now[0].mask == now[1].mask && now[0].depth_write == now[1].depth_write)
         n = 1, now[0].test = 1, now[0].ref = 0;
+    // A shape cut out of its texture, blended over what is there: what is solid, then its soft edge. In one draw the edge leaves its depth too,
+    // and only what is wholly clear is left out. The two of them are most of the chip's work in the Jungle (docs/HANDOFF.md, 2026-12-26).
+    // Not for soft layers, as the beach's wet sand: what comes after them would be missing.
+    if (look.cuts && n == 2 && o.texture != kNoSlot && kept_[o.texture].cut && now[0].test == 4 && now[0].ref == 1 && o.blend && !o.subtract && o.dst == Draw::kLessSrcAlpha && now[0].mask == now[1].mask &&
+        now[0].depth_write)
+        n = 1, now[0].test = 6, now[0].ref = 0;
     // Two draws over a run are the two of each only when one doesn't cover the other's: what is hard first, then the soft edges.
     bool goes_on = n > 0 && f.draws.size() >= n;
     for (size_t k = 0; goes_on && k < n; k++) {

@@ -68,6 +68,10 @@ bool Settings::save(const std::string& path) const {
     return write_file(path, ByteSpan(reinterpret_cast<const u8*>(text.data()), text.size()));
 }
 
+#ifdef HONMARU_FIGHT_TEST
+static constexpr u32 kTestSeconds = 66;
+#endif
+
 Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), slots_("jobs free", 2), work_("jobs ready") {}
 
 Console::~Console() {
@@ -118,7 +122,13 @@ std::unique_ptr<FilmDecoder> Console::film() { return std::make_unique<CardFilm>
 bool Console::open(std::string& err) {
     sceIoMkdir(kData.c_str(), 0777);
     sceIoMkdir((kData + "/programs").c_str(), 0777);
+#ifdef HONMARU_FIGHT_TEST
+    settings_ = {}; // as they come, and no lock
+    setup_.kind = 1, setup_.stage = 3, setup_.files[0] = 56, setup_.files[1] = 29, setup_.at = 90;
+    say("fight test: the demo's fight, over by itself after %u s of it", kTestSeconds);
+#else
     settings_.load(kSettings);
+#endif
     if (Bytes any; read_file(kData + "/check.txt", any))
         check_ = true;
     if (Bytes any; read_file(kData + "/flash.txt", any))
@@ -446,6 +456,19 @@ void Console::run() {
             pairs = pairs_us = pairs_most = pairs_late = 0;
             told = unseen = game_us = game_most = waited_us = 0, since += all, sound_told = sound_.spent;
         }
+#ifdef HONMARU_FIGHT_TEST
+        // The fight's clock begins with its first picture. Every two seconds the other way of drawing what is cut out; what a line says is of the way in the line before.
+        static u32 fought = 0, turned = 0;
+        const bool in_fight = game_->mode() == 4 && fight;
+        if (const u32 t = now_us(); in_fight && !fought)
+            fought = turned = t, say("fight test: begins, cuts %d", look_.cuts);
+        else if (in_fight && t - turned >= 2000000)
+            turned += 2000000, look_.cuts = !look_.cuts, say("fight test: cuts %d", look_.cuts);
+        if (const u32 t = now_us(); (fought && t - fought >= kTestSeconds * 1000000) || t >= 180000000) {
+            say("fight test: %s", fought ? "over" : "no fight came");
+            sceKernelExitProcess(0);
+        }
+#endif
         const u64 now = now_ns();
         if (const u64 next = pace.over(!job.shown.unseen, now); now < next)
             sceKernelDelayThread(SceUInt((next - now) / 1000));

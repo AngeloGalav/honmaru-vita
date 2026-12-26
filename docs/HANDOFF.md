@@ -2,6 +2,31 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: the timing run: surfaces drawn twice are most of the Jungle's chip time; the fight test runs by itself now
+
+**The user's rules for the console from now on**: only the automatic fight test, with a timer, without the 30 fps lock; **the normal build is not installed or tested there any more**. Each run still needs a written yes.
+
+One run of `44f05b4a` (`build/console/run-thirteenth-demo`). **Verified**, from its log; one picture of the Jungle, drawn again and again, 1,577 draws, the chip waited for:
+
+| | ms |
+| --- | --- |
+| everything | 56.7, of which **20.4 are the processor's, to give the draws to vitaGL** (0.3 with no draws) |
+| without the pairs (a surface with soft edges is two draws) | 17.9 |
+| of the pairs, the solid draw alone | 35.0 |
+| one draw for each pair, without a test | 31.0 |
+| colour first, then depth | 52.7 |
+| no alpha tests at all | 40.9 |
+| all in a corner of 32 by 32 | 30.5 |
+| one small texture for all | 56.4 |
+
+- **libGXM is worth it**: some 13 us a draw go in our draw loop and vitaGL (which of the two: unknown), more than a picture's whole 16.7 ms at 60.
+- **Done**: what is cut out of its texture (at least a quarter clear, or some clear and 70 % solid) is one draw, which leaves out only what is wholly clear; soft layers stay two. `Recorder::Look::cuts`, `view --cuts 0` for the old way. Stage 3, frame 860 on a PC: 1,456 draws to 1,193, program changes 923 to 495. **Not the same picture**: 0.7 to 1.7 % of stage 3's pixels differ by more than 8, up to 1.3 % on stage 9, 0.2 or less on 0, 1, 5 and 6: thin edges, looked at. The first try, all pairs in one, broke the beach's wet sand. **Its gain on the console is not measured yet.**
+- **The profile (PGO) gives nothing**: the demo at 31.2 and 31.6 pictures a second against 30.3 and 29.5 without it, routines 9.4 and 8.9 ms against 9.2 and 8.9. Dropped.
+- **The helper at a step's start**: idle for some 5.3 to 6.2 ms in the fight, of a step of 9 to 10.5, the same with the lock and without, after a drawn field or an undrawn one; work left over from the field before: next to none.
+- **The targets of this fight are all in the video memory** (type 9408060). The opening film before a fight was not tried.
+- **Open**: the sums of the RAM are not the PC's (field 1000: C5A2CF51, there D05428C6). That run had the lock on for some of its fields, the PC's had not; whether that is all of it is unknown.
+- **The fight test**: `-DHONMARU_FIGHT_TEST=ON` (`build/fighttest/ready` = `465386dd`): the demo's fight with the settings as they come and no lock, 66 s of it, `cuts` on and off every two seconds, then it closes itself (after three minutes at the latest). `tools/fight_test.sh <build> <folder>` puts it there, starts it, waits and fetches the log. **Not run yet.**
+
 ## 2026-12-26: surfaces drawn twice; the user's list of ideas; libGXM
 
 The user sent a list of optimizations (many from JSRF-Vita) and suggests libGXM in place of vitaGL.

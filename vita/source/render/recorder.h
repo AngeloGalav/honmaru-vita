@@ -163,6 +163,7 @@ public:
         bool half_textures = false;
         enum Filter { kSmooth, kConsole, kSharp } filter = kSmooth;
         int models = 0; // 0 all as meshes; 1 the stage alone, 2 the fighters alone, 3 none: the others as strips
+        bool cuts = true; // what is cut out of its texture is one draw (Kept::cut); false: two, as the game has it
     };
     Look look; // from the next begin() on
 
@@ -188,6 +189,7 @@ private:
         size_t bytes = 0;
         int last = 0; // the frame it was used in
         u8 low = 0, high = 255; // its alphas
+        bool cut = false; // leaves and the like: a shape cut out, whole inside and clear outside, with a thin edge between
         bool used = false;
     };
     struct Indices {

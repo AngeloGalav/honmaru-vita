@@ -13,6 +13,10 @@ target_include_directories(honmaru PRIVATE source ${HONMARU}/ports ${VITAGL}/sou
 target_compile_definitions(honmaru PRIVATE HONMARU_VERSION="${VITA_VERSION}")
 # vita-elf-create puts tables of some 4 KB between the code and the data, where the linker leaves 0 to 64 KB: when that is too little,
 # 8 KB more of code move it on (build.sh does it).
+option(HONMARU_FIGHT_TEST "Plays the demo's fight by itself for a minute, for its log, and closes" OFF)
+if(HONMARU_FIGHT_TEST)
+  target_compile_definitions(honmaru PRIVATE HONMARU_FIGHT_TEST)
+endif()
 option(HONMARU_PAD "8 KB of nothing after the code" OFF)
 if(HONMARU_PAD)
   target_compile_definitions(honmaru PRIVATE HONMARU_PAD)
