@@ -2,6 +2,13 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: a picture's draws by libGXM itself; what LTO and the limits gave
+
+- **Verified (console, `2bbab95a`, `build/console/run-2bbab95a`)**: the shadows' limits by boxes: 43.3 pictures a second against 42.2 without (7 lines each); the GS's thread 19.5 ms against 18.5. **LTO gave next to nothing**: a step 8.65 ms (30 s), 8.72 before. It closed by itself, no crash report. The only stop in the fight was the costs' measurement: 6.1 s; no other picture took over 0.08 s.
+- **Where the GS's thread's time goes (its probes)**: of some 20 ms in a heavy frame, 15 to 17 are whole meshes, 10 to 13 of those the `Recorder`'s: about 11 us for each of 1,050 calls. That is the next thing to look into on the processor's side, before any NEON.
+- **New, not run yet**: `render/quick.cpp` gives the draws to the chip by libGXM. vitaGL keeps the targets, the clears, the depth, the sides and the scissor (`render/inside.c` reaches into it, with its own headers); the programs' patched forms, the corners' layout, the numbers, the textures and the draws are ours, each found once a program and not once a draw. What can't be made falls back to vitaGL, draw by draw. A shadow's limits are the chip's tiles there (`Draw::within`), without vitaGL's shape over the whole picture. `Screen::quick` turns it off. The PC has none of it: its 67 pictures are the same as before.
+- **Next test**: `build/timed/ready` = `b675d604`: 28 s into the fight one picture is drawn by vitaGL twice and by libGXM, timed and compared pixel by pixel ("both ways" lines; `ux0:data/honmaru/gl.rgba` and `quick.rgba` to look at); libGXM on and off every two seconds. **Not run yet.**
+
 ## 2026-12-26: the shadows' limits cost what they gained; boxes in place of corners; the whole program optimised as one
 
 - **Verified (console, `56618350`, `build/console/run-56618350`)**: the limits cut the wait for the chip from 9.4 to 4.8 ms, but the GS's thread went from 18.7 to 23.2 ms and held the picture: 41.4 pictures a second without them, 42.1 with (7 and 8 lines). It closed by itself, no crash report.
@@ -9,7 +16,7 @@
 - **LTO** (`-DHONMARU_LTO=ON`, off by default; `last_words.cpp` and `log.cpp` stay out for the linker's `--wrap`). **Verified under qemu**: three fights of 900 fields with the same sums of RAM and sound; 5.35 to 5.15 million instructions a field (3.7 %), without the port's own drawing.
 - **NEON (the user asked)**: the core's `gs/` functions are few of those instructions, the sound some 0.6 million of the 5.3, and both have NEON already. On the console the GS's thread takes 15.5 ms a picture for the geometry, so most of it is the port's `Recorder` or waits for memory: **not known which**. The next run's probes tell (`HONMARU_PROBES=ON`, "the GS's frame" lines).
 - **libGXM (the user asked, agreed)**: next. Giving one picture's 1,216 draws to vitaGL takes 13.9 ms of the 39.3 a picture that is waited for. First the fight's own draws, with vitaGL for the rest, to compare in one run.
-- **Next test**: `build/timed/ready` = `2bbab95a`: LTO, the probes, the limits on and off every two seconds, the costs once. **Not run yet.** Its step compares with 8.4 to 8.7 ms before (the probes time one frame of 64).
+- **Next test**: `build/timed/ready` = `2bbab95a`: run, above. Its step compares with 8.4 to 8.7 ms before (the probes time one frame of 64).
 
 ## 2026-12-26: a thrown shadow asks only the pixels it can fall on
 

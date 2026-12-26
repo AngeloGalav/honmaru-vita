@@ -98,6 +98,7 @@ struct Draw {
     bool copy = false;      // the source is the target itself: a copy of it as it is before the draw
     bool again = false;     // no new one: the picture as the copy before had it. All pieces of a sword's trail see the same
     s16 clip[4] = {};       // x, y, w, h in the target's pixels
+    bool within = false;    // nothing of it falls outside the clip anyway: that only spares work
     float times[2] = {1, 0}; // the colour's factor: the first and the second times the alpha
     float ref = 0, fix = 0, alphas[2] = {};
     float fog_colour[3] = {};

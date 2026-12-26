@@ -73,7 +73,40 @@ bool Settings::save(const std::string& path) const {
 
 #ifdef HONMARU_FIGHT_TEST
 static constexpr u32 kTestSeconds = 80, kCostAt = 28; // of the fight: its whole test, and when what a picture costs is measured, once
-static std::atomic<bool> g_cost{false};
+static std::atomic<bool> g_cost{false}, g_quick{true};
+// One picture by vitaGL and by libGXM itself: how long each takes, and whether they are the same. Both are kept on the card.
+static void both_ways(Screen& screen, const Frame& f, const std::string& folder) {
+    Frame t = f;
+    t.made.clear(), t.dropped.clear();
+    std::vector<u32> px[3];
+    for (int k = 0; k < 3; k++) { // vitaGL's twice: what differs by itself
+        screen.quick = k == 2;
+        screen.draw(t);
+        px[k].resize(size_t(Screen::kWidth) * Screen::kHeight);
+        glReadPixels(0, 0, Screen::kWidth, Screen::kHeight, GL_RGBA, GL_UNSIGNED_BYTE, px[k].data());
+        glFinish();
+        u32 all = 0, given = 0;
+        constexpr u32 kTimes = 6;
+        for (u32 n = 0; n < kTimes; n++) {
+            const u32 t0 = now_us();
+            screen.draw(t);
+            const u32 t1 = now_us();
+            glFinish();
+            given += t1 - t0, all += now_us() - t0;
+        }
+        u32 other = 0, most = 0, far = 0;
+        for (size_t i = 0; i < px[0].size(); i++) {
+            u32 off = 0;
+            for (int c = 0; c < 24; c += 8)
+                off = std::max(off, u32(std::abs(int(px[0][i] >> c & 255) - int(px[k][i] >> c & 255))));
+            other += off != 0, far += off > 8, most = std::max(most, off);
+        }
+        say("both ways: %s: %u us, of which %u to give %u draws, %u of them by libGXM; %u pixels other than the first's, %u by more than 8, at most %u", k == 2 ? "libGXM" : "vitaGL", unsigned(all / kTimes), unsigned(given / kTimes),
+            unsigned(screen.stats.draws), unsigned(screen.stats.quick), unsigned(other), unsigned(far), unsigned(most));
+        if (k)
+            write_file(folder + (k == 2 ? "/quick.rgba" : "/gl.rgba"), {reinterpret_cast<const u8*>(px[k].data()), px[k].size() * 4});
+    }
+}
 #endif
 
 Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), slots_("jobs free", 2), work_("jobs ready") {}
@@ -368,7 +401,8 @@ void Console::draw_pictures() {
         }
 #ifdef HONMARU_FIGHT_TEST
         if (g_cost.exchange(false))
-            screen_.cost(frames_[turn]);
+            both_ways(screen_, frames_[turn], kData);
+        screen_.quick = g_quick;
 #endif
         const u32 spent = now_us() - t0;
         if (spent > 60000)
@@ -485,9 +519,9 @@ void Console::run() {
         static u32 fought = 0, turned = 0, way = 1;
         const bool in_fight = game_->mode() == 4 && fight;
         if (const u32 t = now_us(); in_fight && !fought)
-            fought = turned = t, say("fight test: begins, way 1"); // what is tried, another in each test: 1 thrown shadows within their reach
+            fought = turned = t, say("fight test: begins, way 1"); // what is tried, another in each test: 1 the draws by libGXM itself, 0 by vitaGL
         else if (in_fight && t - turned >= 2000000)
-            turned = t, way ^= 1, look_.tight = way, say("fight test: way %u", way);
+            turned = t, way ^= 1, g_quick = way, say("fight test: way %u", way);
         if (static bool asked = false; in_fight && !asked && now_us() - fought >= kCostAt * 1000000)
             asked = true, g_cost = true;
         if (const u32 t = now_us(); (fought && t - fought >= kTestSeconds * 1000000) || t >= 180000000) {

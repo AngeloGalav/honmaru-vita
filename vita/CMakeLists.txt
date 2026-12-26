@@ -8,9 +8,11 @@ set(VITAGL ${CMAKE_SOURCE_DIR}/build/deps/vitagl) # made by vita/build.sh
 
 add_executable(honmaru
   source/main.cpp source/console.cpp source/film.cpp source/log.cpp source/last_words.cpp source/card.cpp source/pad.cpp source/sound_out.cpp
-  source/render/recorder.cpp source/render/texels.cpp source/render/screen.cpp source/render/check.cpp source/render/chip.cpp)
+  source/render/recorder.cpp source/render/texels.cpp source/render/screen.cpp source/render/check.cpp source/render/chip.cpp source/render/quick.cpp source/render/inside.c)
 # What the linker's --wrap puts in the place of the library's is not to be seen by it as unused.
 set_source_files_properties(source/last_words.cpp source/log.cpp PROPERTIES COMPILE_OPTIONS -fno-lto)
+# It reads vitaGL's own headers, with what build.sh made it with.
+set_source_files_properties(source/render/inside.c PROPERTIES COMPILE_OPTIONS "-mfp16-format=ieee;-w" COMPILE_DEFINITIONS "SKIP_ERROR_HANDLING;SKIP_SPLASHSCREEN;STORE_DEPTH_STENCIL;STRICT_DRAW_COMPLIANCE")
 target_include_directories(honmaru PRIVATE source ${HONMARU}/ports ${VITAGL}/source)
 target_compile_definitions(honmaru PRIVATE HONMARU_VERSION="${VITA_VERSION}")
 # vita-elf-create puts tables of some 4 KB between the code and the data, where the linker leaves 0 to 64 KB: when that is too little,
