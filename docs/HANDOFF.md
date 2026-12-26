@@ -2,12 +2,20 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: fast math takes a third off the step; the Jungle waits for the chip, and not for its textures
+
+- **Verified (console, `2a24c812`, `build/console/run-2a24c812`)**: the Jungle and the airport closed by themselves, no crash report.
+- **Fast math** (core `58b2ce8`, not merged): the step 8.0 to about 5.3 ms in the Jungle, 11.4 to 7.6 in the airport. The airport 49.1 to 53.3 pictures a second with everything on screen (six lines and five, without the one with the measurement in it); the Jungle some 43 either way.
+- **`Screen::keeps`**: to give a Jungle picture 14.3 to 12.0 ms (1,231 draws, 567 changes of program), the whole 39.7 to 37.4; a lighter airport picture (777 draws) 10.4 to 9.4. No pixel differs, old and new. The Jungle's rate did not move.
+- **Textures a level smaller**: nothing gained in the Jungle (43.6 pictures a second and 43.9; thread and chip together 22.2 ms and 22.1), about 50.2 and 49.1 in the airport, within what lines differ by. So 3 ms with one 8x8 texture were an upper limit that a quarter of the texels does not come near. That the blur was seen on the console is **not confirmed**.
+- **What is left in the Jungle is the chip's own work**, some 23 ms a picture: pixels blended and tested over each other. First: the pieces drawn in two passes for their soft edges, most of whose triangles touch solid texels alone (counted by the core's agent, its HANDOFF of 2026-12-26). Without those pairs a picture took 11.4 ms less (`2bbab95a`), the upper limit.
+
 ## 2026-12-26: a change of program tells the chip what is new alone; fast math and smaller textures to be timed
 
 - **`Screen::keeps`** (on): some 570 times a picture the program changes, and each time all of the state, the corners' layout and the program's numbers were given again. Now the state goes by the draw before (`told`), a program's own numbers by its last draw in the same picture (`Program::last`). Fog and alphas too are given only when they are others. **Verified (PC)**: 67 pictures of seven fights the same. Not timed yet.
 - vitaGL needs nothing for its vertex programs: it keeps those made and knows the last one again.
 - **Textures** (Angelo: 3 ms of a Jungle picture are worth having): they are of 4 and 8 bits, swizzled, with smaller levels. `Screen::smaller_by` makes the chip take the next smaller level of each: what half their size would give, without making any anew. For measuring only.
-- **Next test**: `build/timed/ready-fast` = `2a24c812`, on core `58b2ce8` from a throwaway copy (not merged), the Jungle and the airport: way 0 nothing, 1 fast math, 2 textures a level smaller, two seconds each; after 28 s one picture with `keeps` off and on, timed and compared.
+- **Next test**: `build/timed/ready-fast` = `2a24c812`, on core `58b2ce8` from a throwaway copy (not merged), the Jungle and the airport: way 0 nothing, 1 fast math, 2 textures a level smaller, two seconds each; after 28 s one picture with `keeps` off and on, timed and compared. Run: above.
 
 ## 2026-12-26: the layers' table gave 3 ms; it is not the memory; back to vitaGL alone; fast math to be timed
 
