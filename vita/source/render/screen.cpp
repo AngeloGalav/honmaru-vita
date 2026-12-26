@@ -53,7 +53,7 @@ struct Name {
     const char *type, *name, *place;
 };
 // main() of either language, around the same body. What comes in and goes out is called by its name in it.
-std::string program_text(bool fragment, std::initializer_list<Name> in, std::initializer_list<Name> out, std::initializer_list<Name> fixed, const std::string& body) {
+std::string program_text(bool fragment, std::initializer_list<Name> in, std::initializer_list<Name> out, std::initializer_list<Name> fixed, const std::string& body, bool depth = false) { // depth: a fragment puts its own out
 #ifdef __vita__
     std::string t = kWords;
     t += "void main(\n";
@@ -63,9 +63,12 @@ std::string program_text(bool fragment, std::initializer_list<Name> in, std::ini
         t += std::string("  uniform ") + n.type + " " + n.name + ",\n";
     for (const Name& n : out)
         t += std::string("  out ") + n.type + " " + n.name + " : " + n.place + ",\n";
+    if (depth)
+        t += "  out float o_depth : DEPTH,\n";
     t += fragment ? "  out half4 o_colour : COLOR)\n" : "  out float4 o_place : POSITION)\n";
     return t + "{\n" + body + "}\n";
 #else
+    (void)depth;
     std::string t = fragment ? std::string(body.find("ddx(") != std::string::npos ? kSteps : "") + "precision highp float;\n" : "";
     t += kWords;
     for (const Name& n : in)
@@ -426,6 +429,23 @@ bool Screen::open(const std::string& programs, std::string& err) {
     glUseProgram(show_.id);
     show_.fog = glGetUniformLocation(show_.id, "fade"), show_.picture = glGetUniformLocation(show_.id, "picture");
     glUniform1i(show_.picture, 0);
+    {
+#ifdef __vita__
+        const std::string head, out = "  o_depth = ";
+#else
+        const std::string head = "#extension GL_EXT_frag_depth : enable\n", out = "  gl_FragDepthEXT = ";
+#endif
+        const std::string shrink = head + program_text(true, {{"float2", "uv", "TEXCOORD0"}}, {}, {{"sampler2D", "picture", ""}, {"float4", "fade", ""}},
+            "  float2 at = uv * fade.xy;\n  float a = flat_tex(picture, at + float2(-fade.z, -fade.w)).x, b = flat_tex(picture, at + float2(fade.z, -fade.w)).x;\n"
+            "  float c = flat_tex(picture, at + float2(-fade.z, fade.w)).x, d = flat_tex(picture, at + fade.zw).x;\n" + out + "min(min(a, b), min(c, d));" + "\n  o_colour = half4(0.0, 0.0, 0.0, 1.0);\n", true);
+        const std::string lay = program_text(true, {{"float2", "uv", "TEXCOORD0"}}, {}, {{"sampler2D", "picture", ""}}, "  o_colour = flat_tex(picture, uv);\n");
+        shrink_.id = link(v, shrink, names, err), lay_.id = shrink_.id ? link(v, lay, names, err) : 0;
+        if (!lay_.id)
+            return false;
+        glUseProgram(shrink_.id), glUniform1i(glGetUniformLocation(shrink_.id, "picture"), 0);
+        shrink_.fog = glGetUniformLocation(shrink_.id, "fade");
+        glUseProgram(lay_.id), glUniform1i(glGetUniformLocation(lay_.id, "picture"), 0);
+    }
     glGenBuffers(1, &corners_), glGenBuffers(4, mesh_), glGenBuffers(1, &order_), glGenBuffers(1, &quad_), glGenTextures(1, &plain_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glDisable(GL_CULL_FACE);
@@ -508,35 +528,46 @@ void Screen::drop(Target& t) {
     if (t.tex)
         glDeleteTextures(1, &t.tex);
     if (t.depth)
+#ifdef __vita__
         glDeleteRenderbuffers(1, &t.depth);
+#else
+        glDeleteTextures(1, &t.depth);
+#endif
     t = {};
 }
 
 void Screen::make(Target& t, const TargetSize& want) {
     drop(t);
-    t.key = want.key, t.w = want.w, t.h = want.h;
+    t.key = want.key, t.w = want.w, t.h = want.h, t.shift = want.half;
+    const int across = (t.w + t.shift) >> t.shift, down = (t.h + t.shift) >> t.shift;
     glGenTextures(1, &t.tex);
     glBindTexture(GL_TEXTURE_2D, t.tex);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, t.w, t.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, across, down, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glGenFramebuffers(1, &t.fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.tex, 0);
+#ifndef __vita__
+    if (want.depth) { // read again by small ones
+        glGenTextures(1, &t.depth);
+        glBindTexture(GL_TEXTURE_2D, t.depth);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_STENCIL_OES, across, down, 0, GL_DEPTH_STENCIL_OES, GL_UNSIGNED_INT_24_8_OES, nullptr); // 24 bits: of 32 the chip rounds otherwise
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, t.depth, 0);
+        glBindTexture(GL_TEXTURE_2D, t.tex);
+    }
+#else
     if (want.depth) {
         glGenRenderbuffers(1, &t.depth);
         glBindRenderbuffer(GL_RENDERBUFFER, t.depth);
-#ifdef __vita__
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT32F, t.w, t.h);
-#else
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24_OES, t.w, t.h);
-#endif
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT32F, across, down);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, t.depth);
     }
-#ifdef __vita__
     if (SceKernelMemBlockInfo in = {.size = sizeof in}; sceKernelGetMemBlockInfoByAddr(vglGetTexDataPointer(GL_TEXTURE_2D), &in) >= 0)
         t.slow = in.type != SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW,
-        say("picture: target %X, %dx%d, depth %d, in memory of type %X; %u KB of video memory free", t.key, t.w, t.h, want.depth, unsigned(in.type), unsigned(vglMemFree(VGL_MEM_VRAM) / 1024));
+        say("picture: target %X, %dx%d, depth %d, in memory of type %X; %u KB of video memory free", t.key, across, down, want.depth, unsigned(in.type), unsigned(vglMemFree(VGL_MEM_VRAM) / 1024));
 #endif
     if (const unsigned is = glCheckFramebufferStatus(GL_FRAMEBUFFER); is != GL_FRAMEBUFFER_COMPLETE)
         say("picture: target %X of %dx%d is not whole (%X)", t.key, t.w, t.h, is);
@@ -550,14 +581,69 @@ void Screen::targets(const Frame& f) {
     for (size_t k = 0; k < targets_.size(); k++) {
         const TargetSize& want = f.targets[k];
         Target& t = targets_[k];
-        if (t.key != want.key || t.w != want.w || t.h != want.h || !t.fbo || (want.depth && !t.depth))
+        if (t.key != want.key || t.w != want.w || t.h != want.h || t.shift != int(want.half) || !t.fbo || (want.depth && !t.depth))
             make(t, want);
 #ifdef __vita__
         else if (t.slow && f.number % 64 == 0 && !f.draws.empty() && vglMemFree(VGL_MEM_VRAM) > size_t(t.w + 64) * size_t(t.h + 32) * (t.depth ? 8 : 4) + (1 << 20))
             make(t, want); // there is room now; what was in it is drawn anew
 #endif
         t.fresh |= want.wipe;
+        if (want.key == 0 && want.depth && (less_.w != t.w || less_.h != t.h)) { // now, as there is room for it
+            make(less_, {~1u, t.w, t.h, true, false, true});
+        }
     }
+}
+
+// Draws go on in the small picture: clear, and of each four pixels as deep as the farthest is so far. By the nearest a dark edge stands round the
+// fighters in the fog.
+void Screen::begin_small(Target& t) {
+    if (!seen_)
+        glGenTextures(1, &seen_);
+    unsigned depth = seen_;
+    float u = 1;
+#ifdef __vita__
+    glBindTexture(GL_TEXTURE_2D, seen_); // t is bound
+    vglTexImageDepthBuffer(GL_TEXTURE_2D);
+    // vitaGL takes its rows for as long as the picture is wide; they are whole tiles.
+    SceGxmTexture* const is = vglGetGxmTexture(GL_TEXTURE_2D);
+    const int row = (t.w + SCE_GXM_TILE_SIZEX - 1) & ~(SCE_GXM_TILE_SIZEX - 1);
+    sceGxmTextureInitLinear(is, sceGxmTextureGetData(is), SCE_GXM_TEXTURE_FORMAT_DF32M, unsigned(row), unsigned(t.h), 0);
+    u = float(t.w) / float(row);
+#else
+    depth = t.depth;
+#endif
+    bind(less_);
+    glUseProgram(shrink_.id);
+    glUniform4f(shrink_.fog, u, 1, 0.5f * u / float(t.w), 0.5f / float(t.h));
+    glBindTexture(GL_TEXTURE_2D, depth);
+    glDisable(GL_BLEND), glDisable(GL_SCISSOR_TEST), glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_ALWAYS), glDepthMask(GL_TRUE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    corners_of_all(shrink_);
+}
+
+// Its colours come on top of what its alpha leaves of the target's.
+void Screen::lay_small(const Target& t) {
+    bind(t);
+    glUseProgram(lay_.id);
+    glBindTexture(GL_TEXTURE_2D, less_.tex);
+    glDisable(GL_SCISSOR_TEST), glDisable(GL_DEPTH_TEST), glEnable(GL_BLEND);
+    glDepthMask(GL_FALSE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+    glBlendFuncSeparate(GL_ONE, GL_SRC_ALPHA, GL_ZERO, GL_ONE), glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+    corners_of_all(lay_);
+}
+
+void Screen::corners_of_all(const Program&) {
+    static constexpr float c[4][4] = {{-1, -1, 0, 0}, {1, -1, 1, 0}, {-1, 1, 0, 1}, {1, 1, 1, 1}};
+    glBindBuffer(GL_ARRAY_BUFFER, quad_);
+    glBufferData(GL_ARRAY_BUFFER, sizeof c, c, GL_DYNAMIC_DRAW);
+    glEnableVertexAttribArray(0), glEnableVertexAttribArray(1);
+    for (unsigned k = 2; k < 6; k++)
+        glDisableVertexAttribArray(k);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 16, nullptr);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 16, reinterpret_cast<const void*>(uintptr_t(8)));
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
 #ifdef __vita__
@@ -693,7 +779,7 @@ void Screen::plain_depth(bool on) {
 
 void Screen::bind(const Target& t) {
     glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
-    glViewport(0, 0, t.w, t.h);
+    glViewport(0, 0, (t.w + t.shift) >> t.shift, (t.h + t.shift) >> t.shift);
     stats.scenes++;
 }
 
@@ -808,11 +894,16 @@ void Screen::draw(const Frame& f) {
             glCullFace(side == 1 ? GL_BACK : GL_FRONT), glEnable(GL_CULL_FACE);
         away = side;
     };
+    const Target* small = nullptr; // what is drawn goes into the small picture, and then over this
     for (const Draw& d : f.draws) {
         if (&d + 2 < f.draws.data() + f.draws.size()) // they come from the other thread, in the main memory
             __builtin_prefetch(&d + 2), __builtin_prefetch(reinterpret_cast<const char*>(&d + 2) + 64), __builtin_prefetch(reinterpret_cast<const char*>(&d + 2) + 128);
         Target& t = targets_[d.target];
         unsigned tex = 0;
+        if (small && !(d.small && small == &t)) {
+            leave_out(0);
+            lay_small(*small), small = nullptr, told = nullptr;
+        }
         const bool copies = d.copy && !d.again;
         if (copies || !told || told->target != d.target)
             leave_out(0); // not of what is cleared or copied
@@ -841,6 +932,10 @@ void Screen::draw(const Frame& f) {
                 t.fresh = false;
             }
             told = nullptr;
+        }
+        if (d.small && !small && less_.fbo) {
+            leave_out(0);
+            begin_small(t), small = &t, told = nullptr, clipped = ~0u;
         }
         const u32 key = program_key(d);
         if (!told || program_key(*told) != key) {
@@ -968,14 +1063,14 @@ void Screen::draw(const Frame& f) {
             if (d.blend) {
                 if (blends != 1)
                     glEnable(GL_BLEND), blends = 1;
-                glBlendFuncSeparate(gl_factor(d.src), gl_factor(d.dst), GL_ONE, GL_ZERO);
+                glBlendFuncSeparate(gl_factor(d.src), gl_factor(d.dst), small ? GL_ZERO : GL_ONE, !small ? GL_ZERO : d.dst == Draw::kOne ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA); // small: what is left of the other picture
                 glBlendEquationSeparate(d.subtract ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD, GL_FUNC_ADD);
             } else if (blends != 0) {
                 glDisable(GL_BLEND), blends = 0;
             }
         }
         if (!told || told->mask != d.mask)
-            glColorMask(d.mask & 1, d.mask >> 1 & 1, d.mask >> 2 & 1, d.mask >> 3 & 1);
+            glColorMask(d.mask & 1, d.mask >> 1 & 1, d.mask >> 2 & 1, small || (d.mask >> 3 & 1));
         if (!told || told->depth != d.depth || told->depth_write != d.depth_write) {
             const bool asks = d.depth && t.depth;
             if (!lean)
@@ -997,7 +1092,11 @@ void Screen::draw(const Frame& f) {
             if (all)
                 glDisable(GL_SCISSOR_TEST);
             else
-                glEnable(GL_SCISSOR_TEST), glScissor(d.clip[0], d.clip[1], d.clip[2], d.clip[3]);
+                {
+                const int by = small ? less_.shift : t.shift, x = d.clip[0] >> by, y = d.clip[1] >> by;
+                const auto end = [&](int to) { return (to + (1 << by) - 1) >> by; };
+                glEnable(GL_SCISSOR_TEST), glScissor(x, y, end(d.clip[0] + d.clip[2]) - x, end(d.clip[1] + d.clip[3]) - y);
+            }
         }
         if (on->times != -1 && (!was || d.times[0] != was->times[0] || d.times[1] != was->times[1]))
             glUniform2f(on->times, d.times[0], d.times[1]);
@@ -1069,6 +1168,8 @@ void Screen::draw(const Frame& f) {
         stats.draws++, stats.tests += d.test != 1;
         was = told = &d, on->last = &d, on->run = run_;
     }
+    if (small)
+        leave_out(0), lay_small(*small);
     leave_out(0);
 #ifdef __vita__
     if (timed)

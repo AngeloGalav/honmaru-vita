@@ -2,6 +2,17 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: core `93bed48`; fog, light and shadows with half the pixels each way
+
+- **Merged**: core `93bed48` (Angelo's yes, passed on with the core agent's message). FIGHT ACCURACY is `Platform::fast_math()`, kept in the port's settings, off at first. `Recorder::solids()` says yes, and the depth step treats `DrawState::layer` as blended in its three places.
+- **The port's own split of solid triangles is gone** (`Recorder::split`, below): the core's is made once, when a model is first seen, and costs the picture nothing.
+- **Small effects** (Angelo: half the resolution of some effects). `Look::small_shadows`: the silhouettes' target has half the pixels each way. `Look::small_mists` (`Recorder::small_ones`): a run of soft draws that leave no depth (added light, fog) and cover 1.6 pictures or more goes into a picture of half the size, whose depth is made of the target's (the farthest of each four), and is laid over the target once. Not what is cut out of its texture, as stage 9's wire: it was gone. Not before a draw that blends by the target's own alpha.
+- **Counted (PC)**, pictures' worth of pixels in such a run: stage 6's fog 8.8, 4.9 and 4.0; stage 9's light 1.7 to 5.6; the Jungle 2.4 and 2.1 at two of three places looked at, 0.8 at the third; the airport, stages 1 and 5: none long enough.
+- **Verified (PC)**: with all of it off, 67 pictures of seven fights are those from before the merge. With all of it on they differ where they should: looked at in stages 6 and 9, sizes taken in some others (up to 573 pixels of a picture, at the edges of shadows and light). Five fights under AddressSanitizer without a finding.
+- **Only the console can tell**: whether a pixel program's own depth and `vglTexImageDepthBuffer` do there what they do on a PC. vitaGL takes the depth's rows for as long as the picture is wide; `Screen::begin_small` puts that right (whole tiles).
+- **The entry below was wrong**: the test build `224349a6` had `Screen::lean` always on, so its two ways were the same. It was never run.
+- **Next test**: `build/timed/ready` = `fce4bd0c`, never fast math but where the core agent asked for it. `fight.txt` has a fifth number, the trial (`g_trial` in `console.cpp`), and `tools/fight_test.sh` takes `stage:trial`. 0: nothing of this, `lean` on and off; 1: solids, fast math off and on; 2: solids, small effects on and off; each two seconds in turns. The log says when the fight is on the screen: the VS screen's length. **Not run yet.**
+
 ## 2026-12-26: giving the draws, with fewer calls
 
 - **Asked for by Angelo**: the port's own work around each draw. **`Screen::lean`** (on): the layout of a corner is told piece by piece and only where it is another; blending and the depth's test are switched only when they change; the last programs are found in a small table; a mesh's place (four rows and `lit`) goes in one call where the compiled program has the five one after the other, which is looked up in it. The log's line "programs made beforehand" says for how many it has. The draws to come are fetched ahead from the memory.

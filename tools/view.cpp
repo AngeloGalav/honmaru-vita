@@ -98,6 +98,8 @@ int main(int argc, char** argv) {
         else if (a == "--halves") look.halves = std::atoi(next()) != 0;
         else if (a == "--unseen") look.unseen = std::atoi(next()) != 0;
         else if (a == "--solid") look.solid = std::atoi(next()) != 0;
+        else if (a == "--shadows") look.small_shadows = std::atoi(next()) != 0;
+        else if (a == "--mists") look.small_mists = std::atoi(next()) != 0;
         else if (a == "--lean") lean = std::atoi(next()) != 0;
         else if (a == "--tight") look.tight = std::atoi(next()) != 0;
         else if (a == "--direct") look.direct = std::atoi(next()) != 0;

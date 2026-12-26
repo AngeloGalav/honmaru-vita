@@ -158,8 +158,8 @@ public:
     bool endless_select() const override { return settings_.endless == 1; }
     void set_endless_select(bool on) override;
     // The core asks for them from its 58b2ce8 on (FIGHT ACCURACY): then they get their `override`.
-    bool fast_math() const { return settings_.fast_math == 1; }
-    void set_fast_math(bool on);
+    bool fast_math() const override;
+    void set_fast_math(bool on) override;
     gs::Painter* painter() override { return &now_; }
     Workers& workers() override { return alone_; }
     Reader* reader() override { return &reader_; }

@@ -49,6 +49,7 @@ private:
         u32 key = 0;
         int w = 0, h = 0;
         unsigned fbo = 0, tex = 0, depth = 0;
+        int shift = 0; // it has so many times half the pixels each way: w and h are what is told of it
         bool fresh = true;
         bool slow = false; // not in the video memory
     };
@@ -99,6 +100,12 @@ private:
     size_t written_ = 0; // of `made_`, in the list for the next start
     std::vector<Target> targets_;
     Target copy_;
+    Target less_;             // what fog and light are drawn into first (Draw::small)
+    unsigned seen_ = 0;       // a texture that is the depth of the target they go over
+    Program shrink_, lay_;    // the depth of four pixels to one; the small picture over the other
+    void begin_small(Target& t);
+    void lay_small(const Target& t);
+    void corners_of_all(const Program& p); // a quad over all of the target
     std::vector<Texture> textures_;
     std::vector<u32> texels_;
     const Meshes* meshes_ = nullptr;

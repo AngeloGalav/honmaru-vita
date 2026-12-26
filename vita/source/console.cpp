@@ -73,7 +73,14 @@ bool Settings::save(const std::string& path) const {
 
 #ifdef HONMARU_FIGHT_TEST
 static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
-static std::atomic<bool> g_lean{true}; // Screen::lean, for the thread that gives them
+// What is tried, by the fifth number of fight.txt and the way of these two seconds: docs/HANDOFF.md, 2026-12-26.
+static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns
+static std::atomic<int> g_way{0};
+static std::atomic<bool> g_seen{false};
+static void tries(Recorder::Look& look) {
+    look.solid = g_trial != 0;
+    look.small_shadows = look.small_mists = g_trial == 2 && g_way == 0;
+}
 #endif
 
 Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), slots_("jobs free", 2), work_("jobs ready") {}
@@ -113,6 +120,12 @@ void Console::set_endless_select(bool on) {
     settings_.endless = on;
     if (!settings_.save(kSettings))
         say("settings: cannot be written");
+}
+bool Console::fast_math() const {
+#ifdef HONMARU_FIGHT_TEST
+    return g_trial == 1 && g_way == 1; // whatever the settings have
+#endif
+    return settings_.fast_math == 1;
 }
 void Console::set_fast_math(bool on) {
     settings_.fast_math = on;
@@ -173,6 +186,10 @@ bool Console::open(std::string& err) {
     if (Bytes text; read_file(kData + "/fight.txt", text)) {
         const std::string line(text.begin(), text.end());
         honmaru::Setup s;
+#ifdef HONMARU_FIGHT_TEST
+        std::sscanf(line.c_str(), "%*d %*d %*d %*d %d", &g_trial);
+        tries(recorder_.look), say("fight test: trial %d", g_trial);
+#endif
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
             s.at = 90, setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
     }
@@ -290,6 +307,9 @@ void Console::write_pictures() {
         Job& job = jobs_[turn];
         Frame& f = frames_[frame];
         recorder_.look = job.look;
+#ifdef HONMARU_FIGHT_TEST
+        tries(recorder_.look);
+#endif
         recorder_.begin(f);
         job.drawn.play();
         f.two = job.two;
@@ -340,7 +360,14 @@ void Console::draw_pictures() {
         const u32 now = t0 / 15000000;
         screen_.timed = profile_ && now != was;
         was = now;
+#ifdef HONMARU_FIGHT_TEST
+        screen_.lean = g_trial != 0 || g_way == 0;
+#endif
         screen_.draw(frames_[turn]);
+#ifdef HONMARU_FIGHT_TEST
+        if (!g_seen && screen_.stats.draws > 200)
+            g_seen = true, say("fight test: the fight is on the screen");
+#endif
         counters.end();
         if (screen_.timed) { // and what it looks like
             static int number = 0;
@@ -487,9 +514,9 @@ void Console::run() {
         const bool in_fight = game_->mode() == 4 && fight;
         if (const u32 t = now_us(); (in_fight && !fought) || (in_fight && t - turned >= 2000000)) {
             const bool begins = !fought;
-            way = begins ? 0 : way ^ 1, turned = t; // tried now, another in each test: 0 leaves out the settings that are so already, 1 not. Never fast math (Angelo, 2026-12-26)
+            way = begins ? 0 : way ^ 1, turned = t; // tried now, another in each test: what it is, tries() has
             fought = begins ? t : fought;
-            g_lean = way == 0;
+            g_way = int(way);
             say(begins ? "fight test: begins, way %u" : "fight test: way %u", way);
         }
         if (const u32 t = now_us(); (fought && t - fought >= kTestSeconds * 1000000) || t >= 180000000) {

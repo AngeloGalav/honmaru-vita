@@ -95,6 +95,8 @@ struct Draw {
     bool depth_write = false;
     u8 wrap = 0;            // repeats: 1 along s, 2 along t
     u16 target = 0, source = kNoSlot, texture = kNoSlot; // `source`: a target as the texture
+    float area = 0;         // pixels of the target it covers, about, of what `small` could be: what is behind others too
+    bool small = false;     // of a run that is drawn into a smaller picture first, which then goes over this one (Recorder::small_ones)
     bool copy = false;      // the source is the target itself: a copy of it as it is before the draw
     bool again = false;     // no new one: the picture as the copy before had it. All pieces of a sword's trail see the same
     s16 clip[4] = {};       // x, y, w, h in the target's pixels
@@ -109,6 +111,7 @@ struct TargetSize {
     u32 key = 0;
     int w = 0, h = 0; // pixels
     bool depth = false, wipe = false; // wipe: black at the frame's beginning
+    bool half = false; // has half as many pixels each way; all that is drawn there is told as if it had them all
 };
 struct NewTexture {
     u16 slot;
@@ -153,6 +156,7 @@ struct Frame {
     struct {
         u32 prims = 0, texels = 0, lost = 0;
         u32 meshes = 0; // triangles of meshes
+        u32 small = 0;  // draws into the small picture
         u32 strips = 0; // of the prims, those that came as a strip
     } stats;
 };
@@ -168,8 +172,10 @@ public:
         bool halves = true;     // the programs' sums on the colours in halves; false: in floats
         bool unseen = false;    // the second draw of a pair too when all it does is to put nothing over what is there
         bool tight = true;      // a thrown shadow asks only the pixels it can fall on, not all of the ground
-        bool solid = true; // of a piece with soft edges, the triangles on solid texels alone go first, once and as a plain draw
+        bool solid = true;      // the core takes what is solid out of the stage's blended models (gs::Painter::solids); asked when a model is first seen
         bool direct = true; // what goes over a fight's picture is drawn into it (Recorder::straight); false: into a copy, as the game has it
+        bool small_shadows = true; // the silhouettes of the thrown shadows with half the pixels each way
+        bool small_mists = true;   // fog and light in many layers too, where they cover much (small_ones)
         bool cuts = true; // what is cut out of its texture is one draw (Kept::cut); false: two, as the game has it
     };
     Look look; // from the next begin() on
@@ -182,6 +188,7 @@ public:
     bool blocks() override { return true; }
     bool shades(const gs::MeshShade& shade) override;
     bool silhouettes() override { return true; }
+    bool solids() override { return look.solid; }
     void mesh(const gs::DrawState& state, const gs::Mesh& mesh, const gs::MeshPart& part, const gs::MeshPlace& place) override;
     // A coming fight's, during the VS screen: to the chip with the picture that is written now.
     void prepare(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal) override;
@@ -224,25 +231,14 @@ private:
     u32 epoch_ = 1, noted_since_ = 1; // epoch_: another each time the targets or the textures' places change
     std::shared_ptr<const gs::Texture> copied_; // what the last copy of a target was made for, and which target
     u16 copied_to_ = kNoSlot;
-    void write(const gs::DrawState& d, const Ready& r, u32 first, u32 count, const u16* own = nullptr, u16 by = 0); // own: a mesh's order in place of its part's, `by` to be added
-    // A part's triangles with those first that touch nothing but texels of alpha 128, wherever the chip looks for one between two.
-    struct Split {
-        std::vector<u16> order; // as the mesh has them; none: not worth it
-        u32 solid = 0;          // of them
-        int last = 0;
-    };
-    const Split* split(const gs::Mesh& m, const gs::MeshPart& part, const Draw& o); // null: not yet
-    std::unordered_map<u64, Split> splits_;
-    struct Holes { // how many texels that are not solid lie above and to the left of each
-        u64 key = 0;
-        int w = 0, h = 0;
-        std::vector<u32> sums;
-    } holes_;
-    int split_at_ = 0; // the picture one was last worked out in: one in each, as it takes a while on the console
-    u32 split_work_ = 0;
+    void write(const gs::DrawState& d, const Ready& r, u32 first, u32 count);
     u16 target(u32 key, int w, int h, bool depth);
     u16 texture(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal, bool smooth);
     void shadows_first(Frame& f);
+    void small_ones(Frame& f);
+    bool may_be_small(const Draw& d) const;
+    bool soft(const Draw& d) const; // the same, but for the depth it may leave
+    static float covers(const Draw& d, const TargetSize& on, const float (&x)[3], const float (&y)[3]);
     std::vector<Draw> sorted_;
     void make_room();
     // What lies on a target, from 0 to 1, when that is nothing but silhouettes on clear ground.

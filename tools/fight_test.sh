@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # The fight test on the console, all by itself: puts the test build there once, starts it once for each stage, waits each time until it has closed
 # itself and fetches its log. Installs nothing else. Only with the owner's yes.
-#   tools/fight_test.sh <folder of the build> <folder for the logs> [stages, default "3 0": the Jungle, the airport]
+#   tools/fight_test.sh <folder of the build> <folder for the logs> [stages, default "3 0": the Jungle, the airport; 3:1: with trial 1, console.cpp's g_trial]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 FROM=$1 TO=$2 STAGES=${3:-3 0} C=tools/console.sh D=ux0:/data/honmaru
 grep -aq "fight test: begins" "$FROM/eboot.bin" "$FROM/honmaru" || { echo "$FROM is no test build" >&2; exit 1; }
 again() { for _ in 1 2 3 4; do "$@" && return; sleep 3; done; echo "failed: $*" >&2; return 1; }
 dumps() { $C ls ux0:/data | grep -a psp2core | awk '{print $NF}' | sort; }
-one() { # a stage, a folder
+one() { # a stage, a folder, a trial
     mkdir -p "$2"
-    echo "1 $1 56 29" >"$2/fight.txt" # the computer against itself, Kazuya and Xiaoyu
+    echo "1 $1 56 29 $3" >"$2/fight.txt" # the computer against itself, Kazuya and Xiaoyu
     again $C put "$2/fight.txt" $D/fight.txt
     $C run; sleep 45
     for _ in $(seq 24); do # the test ends itself after three minutes at most
@@ -29,4 +29,4 @@ $C stop; sleep 3
 WERE=$(dumps)
 trap '$C rm $D/fight.txt 2>/dev/null || true' EXIT # or the next start of any build would go into a fight
 again $C upload "$FROM"
-for s in $STAGES; do one "$s" "$TO/stage$s"; done
+for s in $STAGES; do t=0; [ "$s" = "${s%:*}" ] || t=${s#*:}; one "${s%:*}" "$TO/stage${s%:*}.$t" "$t"; done
