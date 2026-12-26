@@ -26,9 +26,8 @@ struct Piece { // of a corner
     SceGxmAttributeFormat format;
     u8 count;
 };
-void number(void* to, const SceGxmProgramParameter* p, const float* from, u32 n) {
-    if (p)
-        sceGxmSetUniformDataF(to, p, 0, std::min(n, sceGxmProgramParameterGetArraySize(p) * sceGxmProgramParameterGetComponentCount(p)), from);
+void number(std::vector<float>& to, const Quick::Program::Number& p, const float* from, u32 n) {
+    std::memcpy(to.data() + p.at, from, std::min(n, p.room) * 4); // nothing where the program has none
 }
 } // namespace
 
@@ -41,7 +40,7 @@ bool Quick::make(Program& p, const Draw& d, const char* const* names) {
             say("picture: a program is not taken (%X)", unsigned(e));
             return false;
         }
-        p.bytes[k] = sceGxmProgramGetDefaultUniformBufferSize(p.text(k));
+        p.now[k].assign((sceGxmProgramGetDefaultUniformBufferSize(p.text(k)) + 3) / 4, 0);
     }
     // A corner's pieces, in the names' order: as Screen::draw() has them for vitaGL.
     std::vector<Piece> in;
@@ -82,10 +81,23 @@ bool Quick::make(Program& p, const Draw& d, const char* const* names) {
         return false;
     }
     static constexpr const char* kNames[Program::kVertexNumbers] = {"size", "tint", "row0", "row1", "row2", "row3", "lit", "map", "world", "view", "lamps", "lights", "joint", "bone", "light", "hue", "ambient", "towards", "power"};
-    for (int k = 0; k < Program::kVertexNumbers; k++)
-        p.number[k] = sceGxmProgramFindParameterByName(p.text(0), kNames[k]);
-    p.times = sceGxmProgramFindParameterByName(p.text(1), "times"), p.more = sceGxmProgramFindParameterByName(p.text(1), "more");
-    p.fog = sceGxmProgramFindParameterByName(p.text(1), "fog"), p.alphas = sceGxmProgramFindParameterByName(p.text(1), "alphas");
+    static constexpr const char* kPixelNames[Program::kPixelNumbers] = {"times", "more", "fog", "alphas"};
+    const auto find = [&](int which, const char* name, Program::Number& to) {
+        const SceGxmProgramParameter* const at = sceGxmProgramFindParameterByName(p.text(which), name);
+        if (!at)
+            return true;
+        const u32 many = sceGxmProgramParameterGetArraySize(at), each = sceGxmProgramParameterGetComponentCount(at);
+        to = {u32(sceGxmProgramParameterGetResourceIndex(at)), many * each};
+        return sceGxmProgramParameterGetType(at) == SCE_GXM_PARAMETER_TYPE_F32 && (many == 1 || each == 4) && to.at + to.room <= p.now[which].size();
+    };
+    for (int k = 0; k < int(Program::kVertexNumbers) + int(Program::kPixelNumbers); k++) {
+        const bool corners = k < Program::kVertexNumbers;
+        const char* const name = corners ? kNames[k] : kPixelNames[k - Program::kVertexNumbers];
+        if (!find(!corners, name, corners ? p.number[k] : p.pixel_number[k - Program::kVertexNumbers])) {
+            say("picture: %s is not where it was looked for", name);
+            return false;
+        }
+    }
     if (const SceGxmProgramParameter* const picture = sceGxmProgramFindParameterByName(p.text(1), "picture"))
         p.unit = int(sceGxmProgramParameterGetResourceIndex(picture));
     return p.works = true;
@@ -137,17 +149,24 @@ bool Quick::draw(const Frame& f, const Draw& d, Program& p, const char* const* n
     }
     const Draw* const was = other ? nullptr : was_;
     using P = Program;
-    if (p.bytes[0] && (!was || was->target != d.target || (d.mesh && (was->place != d.place || was->hold != d.hold || !std::equal(d.map, d.map + 4, was->map) || was->power[0] != d.power[0] || was->power[1] != d.power[1])))) {
-        void* const n = inside_vertex_numbers(p.bytes[0]);
-        const float size[2] = {2.0f / float(on.w), 2.0f / float(on.h)};
-        number(n, p.number[P::kSize], size, 2), number(n, p.number[P::kTint], p.tint, 4);
-        if (d.mesh) {
+    if (std::vector<float>& n = p.now[0]; !n.empty()) {
+        const bool place = !was || was->target != d.target || was->place != d.place, hold = !was || was->hold != d.hold;
+        const bool map = !was || !std::equal(d.map, d.map + 4, was->map), power = d.skin && (!was || was->power[0] != d.power[0] || was->power[1] != d.power[1]);
+        if (!was) {
+            const float size[2] = {2.0f / float(on.w), 2.0f / float(on.h)};
+            number(n, p.number[P::kSize], size, 2), number(n, p.number[P::kTint], p.tint, 4);
+        }
+        if (d.mesh && place) {
             const Place& at = f.places[d.place];
             for (int k = 0; k < 4; k++)
                 number(n, p.number[P::kRow0 + k], at.row[k], 4);
-            number(n, p.number[P::kLit], at.lit, 4), number(n, p.number[P::kMap], d.map, 4);
+            number(n, p.number[P::kLit], at.lit, 4);
         }
-        if (d.shaded()) {
+        if (d.mesh && map)
+            number(n, p.number[P::kMap], d.map, 4);
+        if (!hold) {
+            // as they were
+        } else if (d.shaded()) {
             const Lamps& s = f.lamps[d.hold];
             number(n, p.number[P::kWorld], s.world[0], 16), number(n, p.number[P::kView], s.view[0], 16);
             number(n, p.number[P::kLamps], s.lamps[0], 12), number(n, p.number[P::kLights], s.lights[0], 16);
@@ -158,14 +177,18 @@ bool Quick::draw(const Frame& f, const Draw& d, Program& p, const char* const* n
         } else if (d.skin) {
             const Skin& s = f.skins[d.hold];
             number(n, p.number[P::kBone], s.bone[0], 12 * s.bones), number(n, p.number[P::kLight], s.light[0], 12), number(n, p.number[P::kHue], s.colour[0], 12);
-            number(n, p.number[P::kAmbient], s.ambient, 4), number(n, p.number[P::kTowards], s.towards, 4), number(n, p.number[P::kPower], d.power, 2);
+            number(n, p.number[P::kAmbient], s.ambient, 4), number(n, p.number[P::kTowards], s.towards, 4);
         }
+        if (power)
+            number(n, p.number[P::kPower], d.power, 2);
+        if (!was || (d.mesh && (place || hold || map || power)))
+            std::memcpy(inside_vertex_numbers(u32(n.size() * 4)), n.data(), n.size() * 4);
     }
-    if (p.bytes[1] && (!was || was->times[0] != d.times[0] || was->times[1] != d.times[1] || was->ref != d.ref || was->fix != d.fix || !std::equal(d.fog_colour, d.fog_colour + 3, was->fog_colour) ||
-                       !std::equal(d.alphas, d.alphas + 2, was->alphas))) {
-        void* const n = inside_fragment_numbers(p.bytes[1]);
+    if (std::vector<float>& n = p.now[1]; !n.empty() && (!was || was->times[0] != d.times[0] || was->times[1] != d.times[1] || was->ref != d.ref || was->fix != d.fix ||
+                                                         !std::equal(d.fog_colour, d.fog_colour + 3, was->fog_colour) || !std::equal(d.alphas, d.alphas + 2, was->alphas))) {
         const float more[2] = {d.ref, d.fix};
-        number(n, p.times, d.times, 2), number(n, p.more, more, 2), number(n, p.fog, d.fog_colour, 3), number(n, p.alphas, d.alphas, 2);
+        number(n, p.pixel_number[P::kTimes], d.times, 2), number(n, p.pixel_number[P::kMore], more, 2), number(n, p.pixel_number[P::kFog], d.fog_colour, 3), number(n, p.pixel_number[P::kAlphas], d.alphas, 2);
+        std::memcpy(inside_fragment_numbers(u32(n.size() * 4)), n.data(), n.size() * 4);
     }
     if (d.within) // nothing of it falls outside: the tiles are enough, and cost nothing
         inside_tiles(d.clip[0], d.clip[1], d.clip[2], d.clip[3]), tiled_ = true;

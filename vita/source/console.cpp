@@ -46,7 +46,7 @@ struct Kept {
     int most;
 };
 constexpr Kept kKept[] = {{"shape", &Settings::shape, 1}, {"bars", &Settings::bars, 1}, {"films", &Settings::films, 2}, {"stories", &Settings::stories, 1}, {"height", &Settings::height, 2},
-                          {"textures", &Settings::textures, 1}, {"filter", &Settings::filter, 2}, {"models", &Settings::models, 3}, {"endless_select", &Settings::endless, 1}, {"lock", &Settings::lock, 1}};
+                          {"textures", &Settings::textures, 1}, {"filter", &Settings::filter, 2}, {"models", &Settings::models, 3}, {"endless_select", &Settings::endless, 1}, {"fast_math", &Settings::fast_math, 1}, {"lock", &Settings::lock, 1}};
 
 u32 now_us() { return sceKernelGetProcessTimeLow(); }
 } // namespace
@@ -72,7 +72,7 @@ bool Settings::save(const std::string& path) const {
 }
 
 #ifdef HONMARU_FIGHT_TEST
-static constexpr u32 kTestSeconds = 80, kCostAt = 28; // of the fight: its whole test, and when what a picture costs is measured, once
+static constexpr u32 kTestSeconds = 45, kCostAt = 28; // of the fight: its whole test, and when what a picture costs is measured, once
 static std::atomic<bool> g_cost{false}, g_quick{true};
 // One picture by vitaGL and by libGXM itself: how long each takes, and whether they are the same. Both are kept on the card.
 static void both_ways(Screen& screen, const Frame& f, const std::string& folder) {
@@ -147,6 +147,11 @@ void Console::set_endless_select(bool on) {
     if (!settings_.save(kSettings))
         say("settings: cannot be written");
 }
+void Console::set_fast_math(bool on) {
+    settings_.fast_math = on;
+    if (!settings_.save(kSettings))
+        say("settings: cannot be written");
+}
 
 float Console::shape() const { return film_up_ ? (settings_.films == 0 ? 4.0f / 3 : kWide) : settings_.shape == 0 ? kWide : 4.0f / 3; }
 
@@ -202,7 +207,7 @@ bool Console::open(std::string& err) {
         const std::string line(text.begin(), text.end());
         honmaru::Setup s;
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
-            s.at = 90, setup_ = s, say("game: straight to a fight, by fight.txt");
+            s.at = 90, setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
     }
     if (!(setup_.kind >= 0 ? game_->start(err, 2) : game_->start(err)))
         return false;

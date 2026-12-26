@@ -2,12 +2,22 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: libGXM's first run: right but for the shadows, and slower to give; both changed; the airport joins the test
+
+- **Verified (console, `b675d604`, `build/console/run-b675d604`)**: all 1,228 draws of the compared picture went by libGXM, no crash, closed by itself. vitaGL twice: no pixel differs. libGXM against it: 12,578 of 522,240 pixels by more than 8, all of them the two fighters' shadows on the ground, looked at; the rest is the same.
+- **Why**: vitaGL turns only the screen itself over, not its other targets; the shadows' tiles were counted from the wrong end.
+- **Slower**: one picture 42.2 ms by libGXM, 39.2 by vitaGL; to give it 18.3 and 14.3, though the chip's own part shrank by about 1. In the fight no clear difference: 43.6 pictures a second with it; vitaGL's lines have the measurement's stop in them (43.8 without that line). The step 8.19 ms (30 s).
+- **Changed for both, not run**: the tiles from the right end; a program's numbers are kept in common memory and go to the chip's in one piece, in place of 8 and more calls of `sceGxmSetUniformDataF` a draw. That those calls were the slow part is **inferred**.
+- **The airport is stage 0** (record 994). `tools/fight_test.sh` now puts the build there once and starts it once a stage ("3 0" by itself), 45 s of fight each; `fight.txt` says which and is taken away at the end.
+- **FIGHT ACCURACY** (core `58b2ce8`, not to be merged yet): `Console::fast_math` and `set_fast_math` are there and `settings.txt` keeps them; nothing asks for them until that core is in. Its agent wants the demo fight timed with it off and on then; no lock-on numbers any more.
+- **Next test**: `build/timed/ready` = `858b4282`: libGXM and vitaGL every two seconds, and one picture both ways, in the Jungle and the airport. **Not run yet.**
+
 ## 2026-12-26: a picture's draws by libGXM itself; what LTO and the limits gave
 
 - **Verified (console, `2bbab95a`, `build/console/run-2bbab95a`)**: the shadows' limits by boxes: 43.3 pictures a second against 42.2 without (7 lines each); the GS's thread 19.5 ms against 18.5. **LTO gave next to nothing**: a step 8.65 ms (30 s), 8.72 before. It closed by itself, no crash report. The only stop in the fight was the costs' measurement: 6.1 s; no other picture took over 0.08 s.
 - **Where the GS's thread's time goes (its probes)**: of some 20 ms in a heavy frame, 15 to 17 are whole meshes, 10 to 13 of those the `Recorder`'s: about 11 us for each of 1,050 calls. That is the next thing to look into on the processor's side, before any NEON.
 - **New, not run yet**: `render/quick.cpp` gives the draws to the chip by libGXM. vitaGL keeps the targets, the clears, the depth, the sides and the scissor (`render/inside.c` reaches into it, with its own headers); the programs' patched forms, the corners' layout, the numbers, the textures and the draws are ours, each found once a program and not once a draw. What can't be made falls back to vitaGL, draw by draw. A shadow's limits are the chip's tiles there (`Draw::within`), without vitaGL's shape over the whole picture. `Screen::quick` turns it off. The PC has none of it: its 67 pictures are the same as before.
-- **Next test**: `build/timed/ready` = `b675d604`: 28 s into the fight one picture is drawn by vitaGL twice and by libGXM, timed and compared pixel by pixel ("both ways" lines; `ux0:data/honmaru/gl.rgba` and `quick.rgba` to look at); libGXM on and off every two seconds. **Not run yet.**
+- **Next test**: `b675d604`: 28 s into the fight one picture is drawn by vitaGL twice and by libGXM, timed and compared pixel by pixel ("both ways" lines; `ux0:data/honmaru/gl.rgba` and `quick.rgba` to look at); libGXM on and off every two seconds. Run: above.
 
 ## 2026-12-26: the shadows' limits cost what they gained; boxes in place of corners; the whole program optimised as one
 

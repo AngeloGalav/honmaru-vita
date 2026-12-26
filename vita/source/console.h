@@ -34,6 +34,7 @@ struct Settings {
     int models = 0;   // Recorder::Look::models
     int lock = 0;     // 60 fps, 30
     int endless = 0;
+    int fast_math = 0; // the fight's accuracy: the PS2's, or fast
     void load(const std::string& path);
     bool save(const std::string& path) const;
 };
@@ -156,6 +157,9 @@ public:
     bool wide_stories() const override { return settings_.stories == 1; }
     bool endless_select() const override { return settings_.endless == 1; }
     void set_endless_select(bool on) override;
+    // The core asks for them from its 58b2ce8 on (FIGHT ACCURACY): then they get their `override`.
+    bool fast_math() const { return settings_.fast_math == 1; }
+    void set_fast_math(bool on);
     gs::Painter* painter() override { return &now_; }
     Workers& workers() override { return alone_; }
     Reader* reader() override { return &reader_; }

@@ -15,9 +15,9 @@ const SceGxmTexture* inside_texture(unsigned id) {
 }
 const uint16_t* inside_order(void) { return default_idx_ptr; }
 void inside_tiles(int x, int y, int w, int h) {
-    const int high = in_use_framebuffer ? in_use_framebuffer->height : DISPLAY_HEIGHT;
-    const int top = high - y - h; // its targets are the other way up
-    sceGxmSetRegionClip(gxm_context, SCE_GXM_REGION_CLIP_OUTSIDE, x, top < 0 ? 0 : top, x + w - 1, high - y - 1);
+    if (!in_use_framebuffer) // the screen alone is the other way up
+        y = DISPLAY_HEIGHT - y - h;
+    sceGxmSetRegionClip(gxm_context, SCE_GXM_REGION_CLIP_OUTSIDE, x, y < 0 ? 0 : y, x + w - 1, y + h - 1);
 }
 void inside_all_tiles(void) {
     const int wide = in_use_framebuffer ? in_use_framebuffer->width : DISPLAY_WIDTH, high = in_use_framebuffer ? in_use_framebuffer->height : DISPLAY_HEIGHT;

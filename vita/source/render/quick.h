@@ -19,10 +19,14 @@ public:
         const SceGxmProgram* text(int which) const { return reinterpret_cast<const SceGxmProgram*>(code[which].data()); }
         SceGxmVertexProgram* corners = nullptr;
         std::vector<std::pair<u32, SceGxmFragmentProgram*>> pixels; // by blend and mask
-        enum Number { kSize, kTint, kRow0, kRow1, kRow2, kRow3, kLit, kMap, kWorld, kView, kLamps, kLights, kJoint, kBone, kLight, kHue, kAmbient, kTowards, kPower, kVertexNumbers };
-        const SceGxmProgramParameter* number[kVertexNumbers] = {};
-        const SceGxmProgramParameter *times = nullptr, *more = nullptr, *fog = nullptr, *alphas = nullptr;
-        u32 bytes[2] = {};
+        enum VertexNumber { kSize, kTint, kRow0, kRow1, kRow2, kRow3, kLit, kMap, kWorld, kView, kLamps, kLights, kJoint, kBone, kLight, kHue, kAmbient, kTowards, kPower, kVertexNumbers };
+        enum PixelNumber { kTimes, kMore, kFog, kAlphas, kPixelNumbers };
+        struct Number { // where it lies among the program's own, and how much of it there is: in floats
+            u32 at = 0, room = 0;
+        };
+        Number number[kVertexNumbers], pixel_number[kPixelNumbers];
+        // All of a program's numbers as they are now, to go to the chip's memory in one piece: libGXM's own call for each took longer than all else.
+        std::vector<float> now[2];
         int unit = -1; // the texture's
         std::vector<u32> streams; // where in a corner each begins
         u32 step = 32;
