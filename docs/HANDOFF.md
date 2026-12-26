@@ -2,13 +2,20 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: the split on the console: the Jungle gains, the thread that prepares pays; the leaves are not worth cutting
+
+- **Verified (console, `84570c57`, `build/console/run-84570c57`)**: both fights closed by themselves, no crash report. The Jungle with everything on screen 47.3 pictures a second split and 44.8 not (seven lines and six); waiting for the chip 7.3 and 9.5 ms. The GS thread 18.0 and 15.3 ms, more than was meant. The airport 48.7 and 50.6 (four and five lines, which differ by more among themselves): no gain, perhaps a small loss.
+- **Why the thread pays (counted, PC)**: some 400 pieces a picture looked up in the Jungle for the 8 to 24 that gain. Now only parts of 20 triangles and more are looked at, and textures solid all over are not gone through. The ten pictures that changed by it were held against the way without the split; see `Recorder::split`. Its time on the console is **not known yet**.
+- **Leaves (counted, PC)**: cut into 16, 32 and 64 tiles along a side, 0.07 to 0.33 screens of the 2 to 3 they cover in the Jungle would be solid: not worth the triangles. Wholly clear would be 0.4 to 1.1. Those cut out of their texture are one draw already (`Look::cuts`), not two as the entry below has it.
+- **Next test**: `build/timed/ready` = `9adb7af4`, the same test. **Not run yet.**
+
 ## 2026-12-26: what is solid of a blended piece is drawn once, as a plain draw
 
 - **`Recorder::split`** (`Look::solid`, on): of a part blended by its own alpha, the triangles whose corners are all of alpha 128 and that touch nothing but texels of 128 go first, without blending, test or second pass; the rest as before. Every triangle is still drawn. Worked out once for each part and texture and kept, a little in each picture.
 - **What it is for (counted on a PC, stages alone)**: pieces blended and tested in two passes cover 2.5 to 3.6 screens in the Jungle, 0.2 to 1.0 in the airport. The large solid ones are layers of the ground that fade out by their corners' alphas (0.25 to 0.29 of a screen each). **The leaves are not helped**: two triangles with a whole leaf on them, none of which is solid all over; they would have to be cut into tiles first (1.1 to 2.3 screens in the Jungle, twice).
 - **Verified (PC)**: 67 pictures of seven fights: 32 differ. Ten of those looked into: at most 290 pixels of a picture, by 3 of 255 at most. Four fights under AddressSanitizer without a finding, after one that it showed: parts were told apart by their place in the mesh's list, which they are not always from. The picture at 800 of the Jungle: 931 draws, 923 before.
 - The fight test has no stop for measuring any more, and no fast math.
-- **Next test**: `build/timed/ready` = `84570c57`, core `5ff68ad`, the Jungle and the airport: way 0 split, way 1 not, every two seconds. **Not run yet.**
+- **Next test**: `build/timed/ready` = `84570c57`, core `5ff68ad`, the Jungle and the airport: way 0 split, way 1 not, every two seconds. Run: above.
 
 ## 2026-12-26: fast math takes a third off the step; the Jungle waits for the chip, and not for its textures
 

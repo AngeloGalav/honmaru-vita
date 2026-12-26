@@ -892,7 +892,8 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
         default: return false;
         }
     };
-    if (look.solid && r.passes && part.high == 128 && place.alpha == 1 && one < 0 && !joints && !o.env && !o.thrown && !o.lamp && !o.mirror && !part.scrolls && !m.moving && o.blend && !o.subtract && !o.fixed_alpha && !o.lift &&
+    // Not for the small ones: leaves of a few triangles are not solid, and to look four hundred of them up took longer than the twenty others gain.
+    if (look.solid && part.count >= 60 && r.passes && part.high == 128 && place.alpha == 1 && one < 0 && !joints && !o.env && !o.thrown && !o.lamp && !o.mirror && !part.scrolls && !m.moving && o.blend && !o.subtract && !o.fixed_alpha && !o.lift &&
         (o.src == Draw::kSrcAlpha || (o.src == Draw::kOne && o.times[0] == 0 && o.times[1] == 1)) && o.dst == Draw::kLessSrcAlpha && o.tfx == 0 && o.texture != kNoSlot && passes()) {
         if (const Split* const s = split(m, part, o); s && s->solid) {
             const u16 by = u16(meshes.order[put.part][put.order + part.first] - m.order[part.first]);
@@ -930,7 +931,8 @@ const Recorder::Split* Recorder::split(const gs::Mesh& m, const gs::MeshPart& pa
     if ((o.own_alpha && k.high < 128) || t.w > 1024 || t.h > 1024 || (t.idx.empty() && t.rgba.empty()))
         return &to;
     const int w = t.w, h = t.h;
-    if (o.own_alpha && (holes_.key != k.key || holes_.w != w || holes_.h != h)) {
+    const bool any = o.own_alpha && !(k.low == 128 && k.high == 128); // texels that are not solid
+    if (any && (holes_.key != k.key || holes_.w != w || holes_.h != h)) {
         holes_.key = k.key, holes_.w = w, holes_.h = h, holes_.sums.assign(size_t(w + 1) * size_t(h + 1), 0);
         bool solid[256] = {};
         if (!t.idx.empty())
@@ -1001,7 +1003,7 @@ const Recorder::Split* Recorder::split(const gs::Mesh& m, const gs::MeshPart& pa
             lit &= at.rgba >> 24 == 128;
             p[c] = {(at.s * o.map[0] + o.map[2]) * float(w), (at.t * o.map[1] + o.map[3]) * float(h)};
         }
-        std::vector<u16>& in = lit && (!o.own_alpha || whole(whole, p[0], p[1], p[2], 3)) ? solid : rest;
+        std::vector<u16>& in = lit && (!any || whole(whole, p[0], p[1], p[2], 3)) ? solid : rest;
         in.insert(in.end(), order + n, order + n + 3);
     }
     split_work_ += part.count * 20;
