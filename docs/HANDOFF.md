@@ -2,6 +2,13 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: a change of program tells the chip what is new alone; fast math and smaller textures to be timed
+
+- **`Screen::keeps`** (on): some 570 times a picture the program changes, and each time all of the state, the corners' layout and the program's numbers were given again. Now the state goes by the draw before (`told`), a program's own numbers by its last draw in the same picture (`Program::last`). Fog and alphas too are given only when they are others. **Verified (PC)**: 67 pictures of seven fights the same. Not timed yet.
+- vitaGL needs nothing for its vertex programs: it keeps those made and knows the last one again.
+- **Textures** (Angelo: 3 ms of a Jungle picture are worth having): they are of 4 and 8 bits, swizzled, with smaller levels. `Screen::smaller_by` makes the chip take the next smaller level of each: what half their size would give, without making any anew. For measuring only.
+- **Next test**: `build/timed/ready-fast` = `2a24c812`, on core `58b2ce8` from a throwaway copy (not merged), the Jungle and the airport: way 0 nothing, 1 fast math, 2 textures a level smaller, two seconds each; after 28 s one picture with `keeps` off and on, timed and compared.
+
 ## 2026-12-26: the layers' table gave 3 ms; it is not the memory; back to vitaGL alone; fast math to be timed
 
 - **libGXM is out** (Angelo's decision, 2026-12-26): vitaGL draws everything. The code is in the history, `a25d35d` to `5240178`. **What slowed it, inferred**: `Screen::draw` asked the clock at each of its draws, for the log alone; vitaGL's way does not. So the tests never showed what libGXM can do.
@@ -9,7 +16,7 @@
 - **`Recorder::layer_on`, the flat table**: against `858b4282`, the same seconds of the same fights, vitaGL's lines: the GS thread 19 to 15.6 ms a picture in the Jungle, about 21 to 18 in the airport. The airport 45.9 to 49.2 pictures a second (seconds 16 to 32); the Jungle the same 42 to 46, as it waits for the chip.
 - **It is not the memory** (Angelo's question). One small texture for all: 3.0 ms less of 39.0 in the Jungle, 0.9 of 29.2 in the airport, the most smaller ones could give. Models, Jungle: with every corner read from one place, and so nothing to be seen of them, 7.5 ms are left beside the giving; with a corner of the picture and the corners fetched as always, 7.7 (`2bbab95a`, vitaGL). So fetching them is next to nothing (**inferred** from two runs). The "corner of the picture" lines of this run are worthless: the clip was put on the wrong target.
 - **Where the giving goes** (libGXM's, by parts, with the clock's own cost): 10.8 of 20.5 ms in the Jungle, 12.5 of 23.7 in the airport, before libGXM is asked for anything: `Screen::draw`'s own choices for each draw, vitaGL's state among them, and the clock above. vitaGL's way has most of it too: **the next thing to make cheaper**, as in the airport the picture thread (19 ms) is what is full.
-- **Fast math** (core `58b2ce8`, **not merged**: its agent has not said it is ready): a test build from a throwaway copy of that core, `build/timed/honmaru-fast`: `build/timed/ready-fast` = `4e86a5ce`, vitaGL alone, no measurement in the middle, 45 s of the Jungle and of the airport, fast math on (way 1) and off (way 0) every two seconds. 67 pictures of seven fights are the same on a PC without libGXM's parts. **Not run yet.**
+- **Fast math** (core `58b2ce8`, **not merged**: its agent has not said it is ready): a test build from a throwaway copy of that core, `build/timed/honmaru-fast`: `build/timed/ready-fast` = `4e86a5ce`, vitaGL alone, no measurement in the middle, 45 s of the Jungle and of the airport, fast math on (way 1) and off (way 0) every two seconds. 67 pictures of seven fights are the same on a PC without libGXM's parts. Never run: `2a24c812` above has it.
 
 ## 2026-12-26: libGXM draws the same picture to the last bit, still slower to give; the airport; is it the memory?
 

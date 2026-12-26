@@ -37,6 +37,8 @@ public:
         u32 tests = 0; // draws whose program can throw pixels away, which costs the chip its hidden-surface removal
         u32 made = 0, making_us = 0, programs_us = 0; // new textures, and the time for them and for new programs
     } stats;
+    bool keeps = true; // a program change leaves what is not the program's as it is, and its own numbers as they were. False as before 2026-12-26: all anew
+    int smaller_by = 0; // on the console: so many levels smaller than the chip would take of a texture that has them. To measure what their size costs
     bool timed = false; // the next picture draw by draw, in the log
     u32 since_ = 0;
     bool skip_tests = false; // to measure that cost: everything is drawn whole, with holes filled
@@ -51,6 +53,8 @@ private:
     };
     struct Program {
         unsigned id = 0;
+        mutable const Draw* last = nullptr; // the last drawn with it, in the run `run`: its numbers are still there
+        mutable u32 run = 0;
         int size = -1, tint = -1, times = -1, more = -1, fog = -1, alphas = -1, picture = -1, row[4] = {-1, -1, -1, -1}, lit = -1, map = -1, bone = -1, light = -1, hue = -1, ambient = -1, towards = -1, power = -1, world = -1, view = -1;
     };
     struct Texture {
@@ -76,6 +80,8 @@ private:
     void show(unsigned tex, float shape, bool cut, const float* fade);
 
     bool one_by_one_ = false;
+    u32 run_ = 0; // draw() calls
+    int smaller_now_ = 0; // what the textures have been told
     bool one_texture_ = false; // cost(): a small one in every texture's place
     unsigned small_ = 0;
     std::string programs_;

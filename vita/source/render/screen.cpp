@@ -587,6 +587,7 @@ void Screen::smaller(Texture& t, const NewTexture& n) {
     sceGxmTextureInitSwizzled(vglGetGxmTexture(GL_TEXTURE_2D), to, shaper_.four ? SCE_GXM_TEXTURE_FORMAT_P4_ABGR : SCE_GXM_TEXTURE_FORMAT_P8_ABGR, u32(shaper_.w), u32(shaper_.h), u32(shaper_.levels));
     sceGxmTextureSetPalette(vglGetGxmTexture(GL_TEXTURE_2D), colours);
     t.mips = true;
+    sceGxmTextureSetLodBias(vglGetGxmTexture(GL_TEXTURE_2D), u32(31 + 8 * smaller_now_));
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, t.linear ? GL_LINEAR_MIPMAP_NEAREST : GL_NEAREST_MIPMAP_NEAREST), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, t.linear ? GL_LINEAR : GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, t.wrap & 1 ? GL_REPEAT : GL_CLAMP_TO_EDGE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, t.wrap & 2 ? GL_REPEAT : GL_CLAMP_TO_EDGE);
 }
@@ -651,6 +652,12 @@ void Screen::textures(const Frame& f) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     }
 #ifdef __vita__
+    if (smaller_now_ != smaller_by) {
+        smaller_now_ = smaller_by;
+        for (const Texture& t : textures_)
+            if (t.id && t.mips)
+                glBindTexture(GL_TEXTURE_2D, t.id), sceGxmTextureSetLodBias(vglGetGxmTexture(GL_TEXTURE_2D), u32(31 + 8 * smaller_now_)); // in eighths of a level, 31 none
+    }
     while (!without_.empty() && std::chrono::steady_clock::now() - begun < std::chrono::milliseconds(3)) {
         const NewTexture n = std::move(without_.front());
         without_.pop_front();
@@ -758,7 +765,9 @@ void Screen::draw(const Frame& f) {
     if (timed)
         tell();
 #endif
-    const Draw* was = nullptr;
+    const Draw* was = nullptr;  // whose numbers the program has
+    const Draw* told = nullptr; // whose state the rest has: nothing that is of no program goes with one
+    run_++;
     const Program* on = nullptr;
     unsigned bound = 0;
     int layout = -1;
@@ -780,7 +789,7 @@ void Screen::draw(const Frame& f) {
         Target& t = targets_[d.target];
         unsigned tex = 0;
         const bool copies = d.copy && !d.again;
-        if (copies || !was || was->target != d.target)
+        if (copies || !told || told->target != d.target)
             leave_out(0); // not of what is cleared or copied
         if (d.copy)
             tex = copy_.tex;
@@ -790,10 +799,10 @@ void Screen::draw(const Frame& f) {
             bind(copy_);
             static constexpr float kNone[4] = {};
             quad(t.tex, false, -1, -1, 2, 2, 1, 1, kNone);
-            was = nullptr, clipped = ~0u;
+            told = nullptr, clipped = ~0u;
             tex = copy_.tex;
         }
-        if (!was || was->target != d.target) {
+        if (!told || told->target != d.target) {
             bind(t), clipped = ~0u;
             if (t.fresh) {
                 glDisable(GL_SCISSOR_TEST);
@@ -806,10 +815,10 @@ void Screen::draw(const Frame& f) {
                 plain_depth(true);
                 t.fresh = false;
             }
-            was = nullptr;
+            told = nullptr;
         }
         const u32 key = program_key(d);
-        if (!was || program_key(*was) != key) {
+        if (!told || program_key(*told) != key) {
             const size_t known = made_.size();
             const auto before = known && made_.contains(key) ? std::chrono::steady_clock::time_point{} : std::chrono::steady_clock::now();
             if (skip_tests && d.test != 1) {
@@ -823,7 +832,9 @@ void Screen::draw(const Frame& f) {
                 stats.programs_us += us(before);
             if (on->id)
                 glUseProgram(on->id);
-            was = nullptr, stats.turns++; // its own numbers
+            was = keeps && on->run == run_ && on->last->target == d.target ? on->last : nullptr, stats.turns++; // its own numbers
+            if (!keeps)
+                told = nullptr;
         }
         if (!on->id) {
             failed++;
@@ -832,8 +843,9 @@ void Screen::draw(const Frame& f) {
         if (!was) {
             if (on->size != -1)
                 glUniform2f(on->size, 2.0f / float(t.w), 2.0f / float(t.h));
-            layout = -1;
         }
+        if (!told)
+            layout = -1;
         const int want = d.joint ? 96 + d.part : d.shaded() ? 128 + d.part : d.mesh ? 64 + 2 * d.part + d.skin : d.kind == Draw::kSheet ? 2 : (d.kind != Draw::kPlain ? 1 : 0) | (d.fog ? 4 : 0);
         if (layout != want) {
             layout = want;
@@ -891,7 +903,7 @@ void Screen::draw(const Frame& f) {
                 }
                 tex = small_;
             }
-            if (!was || tex != bound)
+            if (!told || tex != bound)
                 glBindTexture(GL_TEXTURE_2D, bound = tex);
             if (one_texture_ && own) {
                 // its own, as it is
@@ -907,7 +919,7 @@ void Screen::draw(const Frame& f) {
                 own->wrap = d.wrap;
             }
         }
-        if (!was || was->blend != d.blend || was->src != d.src || was->dst != d.dst || was->subtract != d.subtract) {
+        if (!told || told->blend != d.blend || told->src != d.src || told->dst != d.dst || told->subtract != d.subtract) {
             if (d.blend) {
                 glEnable(GL_BLEND);
                 glBlendFuncSeparate(gl_factor(d.src), gl_factor(d.dst), GL_ONE, GL_ZERO);
@@ -916,9 +928,9 @@ void Screen::draw(const Frame& f) {
                 glDisable(GL_BLEND);
             }
         }
-        if (!was || was->mask != d.mask)
+        if (!told || told->mask != d.mask)
             glColorMask(d.mask & 1, d.mask >> 1 & 1, d.mask >> 2 & 1, d.mask >> 3 & 1);
-        if (!was || was->depth != d.depth || was->depth_write != d.depth_write) {
+        if (!told || told->depth != d.depth || told->depth_write != d.depth_write) {
             if (d.depth && t.depth) {
                 glEnable(GL_DEPTH_TEST);
                 glDepthFunc(d.depth == 2 ? GL_GEQUAL : d.depth == 3 ? GL_GREATER : GL_ALWAYS);
@@ -943,9 +955,9 @@ void Screen::draw(const Frame& f) {
             glUniform2f(on->times, d.times[0], d.times[1]);
         if (on->more != -1 && (!was || d.ref != was->ref || d.fix != was->fix))
             glUniform2f(on->more, d.ref, d.fix);
-        if (on->fog != -1)
+        if (on->fog != -1 && (!was || !keeps || !std::equal(d.fog_colour, d.fog_colour + 3, was->fog_colour)))
             glUniform3fv(on->fog, 1, d.fog_colour);
-        if (on->alphas != -1)
+        if (on->alphas != -1 && (!was || !keeps || !std::equal(d.alphas, d.alphas + 2, was->alphas)))
             glUniform2f(on->alphas, d.alphas[0], d.alphas[1]);
         if (d.mesh) {
             if (!was || was->place != d.place) {
@@ -1003,7 +1015,7 @@ void Screen::draw(const Frame& f) {
         if (one_by_one_)
             glFinish();
         stats.draws++, stats.tests += d.test != 1;
-        was = &d;
+        was = told = &d, on->last = &d, on->run = run_;
     }
     leave_out(0);
 #ifdef __vita__
