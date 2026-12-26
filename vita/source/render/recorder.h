@@ -168,6 +168,7 @@ public:
         bool halves = true;     // the programs' sums on the colours in halves; false: in floats
         bool unseen = false;    // the second draw of a pair too when all it does is to put nothing over what is there
         bool tight = true;      // a thrown shadow asks only the pixels it can fall on, not all of the ground
+        bool solid = true; // of a piece with soft edges, the triangles on solid texels alone go first, once and as a plain draw
         bool direct = true; // what goes over a fight's picture is drawn into it (Recorder::straight); false: into a copy, as the game has it
         bool cuts = true; // what is cut out of its texture is one draw (Kept::cut); false: two, as the game has it
     };
@@ -223,7 +224,22 @@ private:
     u32 epoch_ = 1, noted_since_ = 1; // epoch_: another each time the targets or the textures' places change
     std::shared_ptr<const gs::Texture> copied_; // what the last copy of a target was made for, and which target
     u16 copied_to_ = kNoSlot;
-    void write(const gs::DrawState& d, const Ready& r, u32 first, u32 count);
+    void write(const gs::DrawState& d, const Ready& r, u32 first, u32 count, const u16* own = nullptr, u16 by = 0); // own: a mesh's order in place of its part's, `by` to be added
+    // A part's triangles with those first that touch nothing but texels of alpha 128, wherever the chip looks for one between two.
+    struct Split {
+        std::vector<u16> order; // as the mesh has them; none: not worth it
+        u32 solid = 0;          // of them
+        int last = 0;
+    };
+    const Split* split(const gs::Mesh& m, const gs::MeshPart& part, const Draw& o); // null: not yet
+    std::unordered_map<u64, Split> splits_;
+    struct Holes { // how many texels that are not solid lie above and to the left of each
+        u64 key = 0;
+        int w = 0, h = 0;
+        std::vector<u32> sums;
+    } holes_;
+    int split_at_ = 0; // the picture one was last worked out in: one in each, as it takes a while on the console
+    u32 split_work_ = 0;
     u16 target(u32 key, int w, int h, bool depth);
     u16 texture(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal, bool smooth);
     void shadows_first(Frame& f);

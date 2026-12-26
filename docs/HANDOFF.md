@@ -2,12 +2,21 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: what is solid of a blended piece is drawn once, as a plain draw
+
+- **`Recorder::split`** (`Look::solid`, on): of a part blended by its own alpha, the triangles whose corners are all of alpha 128 and that touch nothing but texels of 128 go first, without blending, test or second pass; the rest as before. Every triangle is still drawn. Worked out once for each part and texture and kept, a little in each picture.
+- **What it is for (counted on a PC, stages alone)**: pieces blended and tested in two passes cover 2.5 to 3.6 screens in the Jungle, 0.2 to 1.0 in the airport. The large solid ones are layers of the ground that fade out by their corners' alphas (0.25 to 0.29 of a screen each). **The leaves are not helped**: two triangles with a whole leaf on them, none of which is solid all over; they would have to be cut into tiles first (1.1 to 2.3 screens in the Jungle, twice).
+- **Verified (PC)**: 67 pictures of seven fights: 32 differ. Ten of those looked into: at most 290 pixels of a picture, by 3 of 255 at most. Four fights under AddressSanitizer without a finding, after one that it showed: parts were told apart by their place in the mesh's list, which they are not always from. The picture at 800 of the Jungle: 931 draws, 923 before.
+- The fight test has no stop for measuring any more, and no fast math.
+- **Next test**: `build/timed/ready` = `84570c57`, core `5ff68ad`, the Jungle and the airport: way 0 split, way 1 not, every two seconds. **Not run yet.**
+
 ## 2026-12-26: fast math takes a third off the step; the Jungle waits for the chip, and not for its textures
 
 - **Verified (console, `2a24c812`, `build/console/run-2a24c812`)**: the Jungle and the airport closed by themselves, no crash report.
 - **Fast math** (core `58b2ce8`, not merged): the step 8.0 to about 5.3 ms in the Jungle, 11.4 to 7.6 in the airport. The airport 49.1 to 53.3 pictures a second with everything on screen (six lines and five, without the one with the measurement in it); the Jungle some 43 either way.
 - **`Screen::keeps`**: to give a Jungle picture 14.3 to 12.0 ms (1,231 draws, 567 changes of program), the whole 39.7 to 37.4; a lighter airport picture (777 draws) 10.4 to 9.4. No pixel differs, old and new. The Jungle's rate did not move.
 - **Textures a level smaller**: nothing gained in the Jungle (43.6 pictures a second and 43.9; thread and chip together 22.2 ms and 22.1), about 50.2 and 49.1 in the airport, within what lines differ by. So 3 ms with one 8x8 texture were an upper limit that a quarter of the texels does not come near. That the blur was seen on the console is **not confirmed**.
+- **Fast math is an option and no more** (Angelo's decision, 2026-12-26): in the menu, off by default, and the tests are run without it.
 - **What is left in the Jungle is the chip's own work**, some 23 ms a picture: pixels blended and tested over each other. First: the pieces drawn in two passes for their soft edges, most of whose triangles touch solid texels alone (counted by the core's agent, its HANDOFF of 2026-12-26). Without those pairs a picture took 11.4 ms less (`2bbab95a`), the upper limit.
 
 ## 2026-12-26: a change of program tells the chip what is new alone; fast math and smaller textures to be timed

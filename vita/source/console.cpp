@@ -73,33 +73,7 @@ bool Settings::save(const std::string& path) const {
 
 #ifdef HONMARU_FIGHT_TEST
 static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
-static constexpr u32 kBothAt = 28;
-static std::atomic<bool> g_both{false};
-static std::atomic<int> g_smaller{0}; // Screen::smaller_by, for the thread that draws
-// One picture with all told anew at each change of program, and with what is there kept: how long each takes, and whether they are the same.
-static void both_ways(Screen& screen, const Frame& f) {
-    Frame t = f;
-    t.made.clear(), t.dropped.clear();
-    std::vector<u32> px[2];
-    for (int k = 0; k < 2; k++) {
-        screen.keeps = k == 1;
-        screen.draw(t);
-        px[k].resize(size_t(Screen::kWidth) * Screen::kHeight);
-        glReadPixels(0, 0, Screen::kWidth, Screen::kHeight, GL_RGBA, GL_UNSIGNED_BYTE, px[k].data());
-        glFinish();
-        u32 all = 0, given = 0, other = 0;
-        for (u32 n = 0; n < 6; n++) {
-            const u32 t0 = now_us();
-            screen.draw(t);
-            given += now_us() - t0;
-            glFinish();
-            all += now_us() - t0;
-        }
-        for (size_t i = 0; i < px[0].size(); i++)
-            other += ((px[0][i] ^ px[k][i]) & 0xFFFFFF) != 0;
-        say("both ways: %s: %u us, of which %u to give %u draws, %u changes of program; %u pixels other than the first's", k ? "kept" : "all anew", unsigned(all / 6), unsigned(given / 6), unsigned(screen.stats.draws), unsigned(screen.stats.turns), unsigned(other));
-    }
-}
+static std::atomic<bool> g_solid{true}; // Recorder::Look::solid, for the thread that writes the pictures
 #endif
 
 Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), slots_("jobs free", 2), work_("jobs ready") {}
@@ -316,6 +290,9 @@ void Console::write_pictures() {
         Job& job = jobs_[turn];
         Frame& f = frames_[frame];
         recorder_.look = job.look;
+#ifdef HONMARU_FIGHT_TEST
+        recorder_.look.solid = g_solid;
+#endif
         recorder_.begin(f);
         job.drawn.play();
         f.two = job.two;
@@ -366,9 +343,6 @@ void Console::draw_pictures() {
         const u32 now = t0 / 15000000;
         screen_.timed = profile_ && now != was;
         was = now;
-#ifdef HONMARU_FIGHT_TEST
-        screen_.smaller_by = g_smaller;
-#endif
         screen_.draw(frames_[turn]);
         counters.end();
         if (screen_.timed) { // and what it looks like
@@ -400,10 +374,6 @@ void Console::draw_pictures() {
             if (fought == 200)
                 screen_.cost(f);
         }
-#ifdef HONMARU_FIGHT_TEST
-        if (g_both.exchange(false))
-            both_ways(screen_, frames_[turn]);
-#endif
         const u32 spent = now_us() - t0;
         if (spent > 60000)
             say("picture: a slow one, %u us: %u textures in %u, %u programs in %u, %u draws", unsigned(spent), unsigned(screen_.stats.made), unsigned(screen_.stats.making_us), unsigned(screen_.stats.programs), unsigned(screen_.stats.programs_us), unsigned(screen_.stats.draws));
@@ -520,13 +490,11 @@ void Console::run() {
         const bool in_fight = game_->mode() == 4 && fight;
         if (const u32 t = now_us(); (in_fight && !fought) || (in_fight && t - turned >= 2000000)) {
             const bool begins = !fought;
-            way = begins ? 0 : (way + 1) % 3, turned = t; // tried now, others in each test: 1 the fight by fast math, 2 the textures a level smaller, 0 neither
+            way = begins ? 0 : way ^ 1, turned = t; // tried now, another in each test: 0 leaves split into solid and soft triangles, 1 not. Never fast math (Angelo, 2026-12-26)
             fought = begins ? t : fought;
-            settings_.fast_math = way == 1, g_smaller = way == 2;
+            g_solid = way == 0;
             say(begins ? "fight test: begins, way %u" : "fight test: way %u", way);
         }
-        if (static bool asked = false; in_fight && !asked && now_us() - fought >= kBothAt * 1000000)
-            asked = true, g_both = true;
         if (const u32 t = now_us(); (fought && t - fought >= kTestSeconds * 1000000) || t >= 180000000) {
             say("fight test: %s", fought ? "over" : "no fight came");
             return; // the threads end one after the other (~Console), then main() ends the program: cut off in the middle of its work, it crashed

@@ -879,11 +879,142 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
         cast(o.target, m, f.joints.back(), p, place.id);
     if (look.tight && o.thrown && !o.wrap && o.blend && o.source < casts_.size())
         reach(casts_[o.source], m, part, place.lit->view, o.map, p.row, on, o.clip);
+    // Layers of the ground that fade out at their ends, leaves: solid for a good part, and blended and tested in two passes all over
+    // (docs/HANDOFF.md, 2026-12-26).
+    const auto passes = [&] { // alpha 128
+        if (!d.ate)
+            return true;
+        switch (d.atst) {
+        case 1: return true;
+        case 4: return d.aref == 128;
+        case 5: return d.aref <= 128;
+        case 6: return d.aref < 128;
+        default: return false;
+        }
+    };
+    if (look.solid && r.passes && part.high == 128 && place.alpha == 1 && one < 0 && !joints && !o.env && !o.thrown && !o.lamp && !o.mirror && !part.scrolls && !m.moving && o.blend && !o.subtract && !o.fixed_alpha && !o.lift &&
+        (o.src == Draw::kSrcAlpha || (o.src == Draw::kOne && o.times[0] == 0 && o.times[1] == 1)) && o.dst == Draw::kLessSrcAlpha && o.tfx == 0 && o.texture != kNoSlot && passes()) {
+        if (const Split* const s = split(m, part, o); s && s->solid) {
+            const u16 by = u16(meshes.order[put.part][put.order + part.first] - m.order[part.first]);
+            Ready plain = r;
+            plain.draw.blend = false, plain.draw.src = Draw::kOne, plain.draw.dst = Draw::kZero, plain.fails = false;
+            write(d, plain, 0, s->solid, s->order.data(), by);
+            write(d, r, 0, part.count - s->solid, s->order.data() + s->solid, by);
+            return;
+        }
+    }
     write(d, r, put.order + part.first, part.count);
 }
 
 // The corners from `first` on are drawn; of a mesh, those its order has there.
-void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 count) {
+const Recorder::Split* Recorder::split(const gs::Mesh& m, const gs::MeshPart& part, const Draw& o) {
+    const Kept& k = kept_[o.texture];
+    u64 key = mix(mix(m.id, u64(part.first) << 32 | part.count), k.key);
+    for (const float f : {o.map[0], o.map[1], o.map[2], o.map[3]}) {
+        u32 bits;
+        std::memcpy(&bits, &f, sizeof bits);
+        key = mix(key, bits);
+    }
+    key = mix(key, u64(o.wrap) | u64(o.linear) << 2 | u64(o.own_alpha) << 3);
+    if (const auto at = splits_.find(key); at != splits_.end())
+        return at->second.last = number_, at->second.order.empty() || at->second.order.size() == part.count ? &at->second : nullptr; // (another of the same sum)
+    if (split_at_ != number_)
+        split_at_ = number_, split_work_ = 0;
+    if (split_work_ >= 40000) // texels and triangles: well under a millisecond (inferred)
+        return nullptr;
+    if (splits_.size() > 3000)
+        std::erase_if(splits_, [&](const auto& e) { return e.second.last < number_ - 600; });
+    const gs::Texture& t = *k.tex;
+    Split& to = splits_[key];
+    to.last = number_;
+    if ((o.own_alpha && k.high < 128) || t.w > 1024 || t.h > 1024 || (t.idx.empty() && t.rgba.empty()))
+        return &to;
+    const int w = t.w, h = t.h;
+    if (o.own_alpha && (holes_.key != k.key || holes_.w != w || holes_.h != h)) {
+        holes_.key = k.key, holes_.w = w, holes_.h = h, holes_.sums.assign(size_t(w + 1) * size_t(h + 1), 0);
+        bool solid[256] = {};
+        if (!t.idx.empty())
+            for (u32 i = 0; i < 256; i++)
+                solid[i] = (*k.pal)[i] >> 24 == 128;
+        for (int y = 0; y < h; y++) {
+            u32 row = 0;
+            const u32* const over = &holes_.sums[size_t(y) * size_t(w + 1)];
+            u32* const now = &holes_.sums[size_t(y + 1) * size_t(w + 1)];
+            for (int x = 0; x < w; x++) {
+                const size_t i = size_t(y) * size_t(w) + size_t(x);
+                row += t.idx.empty() ? t.rgba[i] >> 24 != 128 : !solid[t.idx[i]];
+                now[x + 1] = over[x + 1] + row;
+            }
+        }
+        split_work_ += u32(w * h);
+    }
+    // Along one side, the texels from `low` to `high`: up to two runs of them where it repeats.
+    struct Runs {
+        int n = 0, at[2][2];
+    };
+    const auto runs = [](float low, float high, int size, bool wraps, float spare) {
+        Runs r;
+        const int a = int(std::floor(low - spare)), b = int(std::floor(high + spare));
+        if (!wraps)
+            r.n = 1, r.at[0][0] = std::clamp(a, 0, size - 1), r.at[0][1] = std::clamp(b, 0, size - 1);
+        else if (b - a >= size - 1)
+            r.n = 1, r.at[0][0] = 0, r.at[0][1] = size - 1;
+        else if (const int from = ((a % size) + size) % size, to = from + b - a; to < size)
+            r.n = 1, r.at[0][0] = from, r.at[0][1] = to;
+        else
+            r.n = 2, r.at[0][0] = from, r.at[0][1] = size - 1, r.at[1][0] = 0, r.at[1][1] = to - size;
+        return r;
+    };
+    const float spare = o.linear ? 0.52f : 0.02f; // the chip looks at the texels to both sides; and some for its rounding
+    struct Point {
+        float x, y;
+    };
+    const auto whole = [&](const auto& self, Point a, Point b, Point c, int deep) -> bool {
+        const auto [x0, x1] = std::minmax({a.x, b.x, c.x});
+        const auto [y0, y1] = std::minmax({a.y, b.y, c.y});
+        if (!(std::abs(x0) < 1e6f && std::abs(x1) < 1e6f && std::abs(y0) < 1e6f && std::abs(y1) < 1e6f))
+            return false;
+        const Runs across = runs(x0, x1, w, o.wrap & 1, spare), down = runs(y0, y1, h, o.wrap & 2, spare);
+        u32 holes = 0;
+        for (int i = 0; i < across.n; i++)
+            for (int j = 0; j < down.n; j++) {
+                const auto at = [&](int x, int y) { return holes_.sums[size_t(y) * size_t(w + 1) + size_t(x)]; };
+                holes += at(across.at[i][1] + 1, down.at[j][1] + 1) - at(across.at[i][0], down.at[j][1] + 1) - at(across.at[i][1] + 1, down.at[j][0]) + at(across.at[i][0], down.at[j][0]);
+            }
+        if (!holes)
+            return true;
+        if (!deep || (x1 - x0 < 1 && y1 - y0 < 1))
+            return false;
+        const auto mid = [](Point p, Point q) { return Point{(p.x + q.x) / 2, (p.y + q.y) / 2}; };
+        const Point ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+        return self(self, ab, bc, ca, deep - 1) && self(self, a, ab, ca, deep - 1) && self(self, b, bc, ab, deep - 1) && self(self, c, ca, bc, deep - 1);
+    };
+    const u16* const order = &m.order[part.first];
+    const u32 each = m.bones ? 2 : 1; // corners' places
+    std::vector<u16> solid, rest;
+    solid.reserve(part.count);
+    for (u32 n = 0; n + 2 < part.count; n += 3) {
+        Point p[3];
+        bool lit = true;
+        for (u32 c = 0; c < 3; c++) {
+            const gs::MeshCorner& at = m.corners[size_t(order[n + c]) * each];
+            lit &= at.rgba >> 24 == 128;
+            p[c] = {(at.s * o.map[0] + o.map[2]) * float(w), (at.t * o.map[1] + o.map[3]) * float(h)};
+        }
+        std::vector<u16>& in = lit && (!o.own_alpha || whole(whole, p[0], p[1], p[2], 3)) ? solid : rest;
+        in.insert(in.end(), order + n, order + n + 3);
+    }
+    split_work_ += part.count * 20;
+    if (solid.size() * 4 < part.count) // not worth another draw
+        return &to;
+    to.solid = u32(solid.size());
+    solid.insert(solid.end(), rest.begin(), rest.end());
+    solid.insert(solid.end(), order + solid.size(), order + part.count); // what is no whole triangle
+    to.order = std::move(solid);
+    return &to;
+}
+
+void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 count, const u16* own, u16 by) {
     if (!count)
         return;
     Frame& f = *to_;
@@ -943,7 +1074,10 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
             f.stats.lost += count / 3;
             return;
         }
-        std::memcpy(f.order + first, meshes.order[o.part].data() + kept, count * 2);
+        if (own)
+            std::transform(own, own + count, f.order + first, [by](u16 k) { return u16(k + by); });
+        else
+            std::memcpy(f.order + first, meshes.order[o.part].data() + kept, count * 2);
         f.order_used = first + count;
         for (size_t k = 0; k < n; k++)
             now[k].first = first;
