@@ -2,13 +2,24 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-26: surfaces drawn twice; the user's list of ideas; libGXM
+
+The user sent a list of optimizations (many from JSRF-Vita) and suggests libGXM in place of vitaGL.
+
+- **Already so here**: the clocks (vitaGL's source sets none), Thumb-2 and the processor's flags, threads with pinned cores, three buffers, repeated state left out, static meshes, whole textures as they are, programs compiled once and kept, targets made at the start, no test where a texture can't fail it. **Not used**: culling (the user's rule).
+- **Counted (PC, frames 560 to 960, six stages, `build/count`)**: draws that write depth alone: none, so turning the pixel program off for them gives nothing.
+- **A surface with soft edges is two draws of the same corners**, both with an alpha test: what is solid (alpha 128) and leaves its depth, then the rest. Stage 3, frame 960: 361 such pairs. In layers a pixel, 1.3 to 1.6 of the first at frames 860 and 960 (0.6 at 560 to 760), 1.6 to 2.4 of the second, of which 0.4 to 1.4 are wholly transparent and change nothing; as each pair's pixels go through the chip's program twice, some 6 of the stage's rounds.
+  Pairs are far fewer on stages 0, 1, 5 and 6: under 1 layer in all; stage 9 has 0.5 to 1.6.
+- **What that costs the chip is unknown.** `chip.txt` now measures it four ways: without pairs, the solid part alone, one draw without a test, and colour first then depth. The last two are not the same picture at soft edges; an exact way would be to split the triangles by whether their part of the texture is all solid, all clear or mixed (not tried).
+- **libGXM**: the picture's thread took 12 to 21 ms a picture for 830 to 1,470 draws in the demo's fight (console, `791c737a`; waits may be in it): too long for 60 pictures a second there. Worth doing for the draw path, not proven how much it gives. It does not by itself make the chip's own 34 ms shorter, so the pairs' cost is measured first.
+
 ## 2026-12-26: the log shows how long the helper stands idle at a field's start
 
 The core agent asked for it, lock off and on, to decide what to move to the helper next (it won't build the drawing beside the next step, `CORE-REQUESTS.md` item 8, for now).
 
 - **In every build**, on the log's "of the game" line: the helper's work a field; from the field's start until its first new work is given, how long the helper has nothing to do; before that, how long it was still at the field before's work. Once for fields after a drawn one, once for those after an undrawn one (the lock). In brackets: the fields, and how many gave it no work at all (their whole length counts as idle).
 - **Verified on a PC** with made-up work: right to 0.1 ms. **Not yet on the console.**
-- Builds: `build/fifteenth/ready` = `51719a2d` (normal: the video memory's fix and this; it takes the place of `4fc3ee2f`), `build/thirteenth/ready` = `c7125f78` (timing, with the demo's profile; it takes the place of `b0f6b327`). `build/thirteenth/run.sh` plays the demo once, with the lock off and on, and leaves the normal build started. Each needs the user's yes.
+- Builds: `build/fifteenth/ready` = `51719a2d` (normal: the video memory's fix and this; it takes the place of `4fc3ee2f`), `build/thirteenth/ready` = `44f05b4a` (timing, with the demo's profile; it takes the place of `b0f6b327`). `build/thirteenth/run.sh` plays the demo once, with the lock off and on, and leaves the normal build started. Each needs the user's yes.
 - 56/28 and 57/64 come from the user's own play. The log of `3a9658b3` is of no use for that: the video memory was full.
 
 ## 2026-12-25: 24 fps on the beach: the fight's targets were in the main memory

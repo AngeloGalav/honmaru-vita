@@ -106,6 +106,33 @@ void Screen::cost(const Frame& f) {
     part("nothing tested", {}, [](Draw& d) { d.test = 1; });
     part("nothing seen through", {}, [](Draw& d) { d.blend = d.lift = false; });
     part("neither", {}, [](Draw& d) { d.test = 1, d.blend = d.lift = false; });
+    // A surface with soft edges is two draws of the same corners (Recorder::paint): what is solid, which leaves its depth, then the rest.
+    const auto of_pair = [&](const Draw& d) { // 1 the first, 2 the second, 0 neither
+        const size_t k = size_t(&d - f.draws.data());
+        const auto both = [&](size_t i) {
+            const Draw &x = f.draws[i], &y = f.draws[i + 1];
+            return x.test != 1 && y.test != 1 && x.first == y.first && x.count == y.count && x.mesh == y.mesh && x.target == y.target && x.depth_write && !y.depth_write;
+        };
+        return k + 1 < f.draws.size() && both(k) ? 1 : k > 0 && both(k - 1) ? 2 : 0;
+    };
+    std::vector<u8> pair; // of those kept, in their order
+    size_t next = 0;
+    const auto pairs = [&](const char* name, bool first, bool second, const std::function<void(Draw&, int)>& change = {}) {
+        pair.clear(), next = 0;
+        for (const Draw& d : f.draws)
+            if (const int which = of_pair(d); which == 0 || (which == 1 ? first : second))
+                pair.push_back(u8(which));
+        part(name, [&](const Draw& d) { const int which = of_pair(d); return which == 0 || (which == 1 ? first : second); }, [&](Draw& d) { if (const int which = pair[next++]; change && which) change(d, which); });
+    };
+    pairs("without pairs", false, false);
+    pairs("pairs: the solid alone", true, false);
+    pairs("pairs: one draw, untested", true, false, [](Draw& d, int) { d.test = 1; });
+    pairs("pairs: colour, then depth", true, true, [](Draw& d, int which) {
+        if (which == 1)
+            d.test = 1, d.depth_write = false;
+        else
+            d.test = 4, d.mask = 0, d.depth_write = true;
+    });
     part("without fog", {}, [](Draw& d) { d.fog = false; });
     part("no depth left by layers", {}, [](Draw& d) { d.depth_write &= !d.blend; });
     part("no depth", {}, [](Draw& d) { d.depth = 0, d.depth_write = false; });
