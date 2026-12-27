@@ -2,6 +2,13 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-27: core `169e995`
+
+- **Merged** (passed on by Angelo): the stage's objects begun while the hits are worked out, cheaper sound, a model's place worked out once, a clash of threads in the second fighter's motion put right.
+- `Game::ram()` is not to be asked for between the step and the drawing: the port never does (read through: `Game::frame` does both, all its calls lie before or after it).
+- **Verified (PC)**: 67 pictures of seven fights the same as with `07aaafa`.
+- **Next test**: `build/timed/ready` = `a66b9fda` (core `169e995`), stages and trials `3:0 3:1 3:2 0:0 0:1 0:2 6:2 9:2`; then `build/timed/ready-07` = `1809a647` (`07aaafa`) and `build/timed/ready-93` = `fce4bd0c` (`93bed48`), `3:2 0:2` each, to compare the cores. The last run on an older core is `84570c57` (`5ff68ad`). **Not run yet.**
+
 ## 2026-12-26: core `07aaafa`
 
 - **Merged** (Angelo's yes, passed on with the core agent's message): the game's thread shares the stage's and the fighters' preparation with the helper and does other drawing work while it waits. The port needed no change.
