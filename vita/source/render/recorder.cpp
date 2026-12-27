@@ -105,7 +105,7 @@ void Recorder::begin(Frame& to) {
             target(key, 256, 512, false);
     }
     make_room();
-    copied_ = nullptr;
+    copied_ = nullptr, areas_used_ = measured_ = 0;
     target(Canvas::kScreen + 2 * u32(turn_), 640, 448, false);
     for (TargetSize& t : targets_)
         t.wipe = t.key == Canvas::kScreen + 2 * u32(turn_);
@@ -880,8 +880,10 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
         cast(o.target, m, f.joints.back(), p, place.id);
     if (look.tight && o.thrown && !o.wrap && o.blend && o.source < casts_.size())
         reach(casts_[o.source], m, part, place.lit->view, o.map, p.row, on, o.clip);
-    if (look.small_mists && soft(o)) { // of some of its triangles: 32 are enough to tell
-        const u32 every = std::max(1u, part.count / 3 / 32), size = m.bones ? 2 : 1;
+    bool measure = false;
+    Area* const about = look.small_mists && soft(o) ? &area_of(u64(m.id) << 24 ^ part.first, measure) : nullptr;
+    if (measure) { // by some of its triangles
+        const u32 every = std::max(1u, part.count / 3 / 16), size = m.bones ? 2 : 1;
         float area = 0;
         for (u32 k = 0; k + 2 < part.count; k += 3 * every) {
             float x[3], y[3];
@@ -895,8 +897,9 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
             }
             area += seen ? covers(o, on, x, y) : 0;
         }
-        o.area = area * float(every);
+        about->area = area * float(every);
     }
+    o.area = about ? about->area : 0;
     write(d, r, put.order + part.first, part.count);
 }
 
@@ -949,9 +952,9 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
     for (size_t k = 0; k < n; k++)
         now[k].floats = !look.halves;
     if (n && !o.mesh && may_be_small(now[0])) {
-        const u32 every = std::max(1u, count / 3 / 32);
+        const u32 every = std::max(1u, count / 3 / 16);
         float area = 0;
-        for (u32 k = 0; k + 2 < count; k += 3 * every) {
+        for (u32 k = 0; k + 2 < count; k += 3 * every) { // mostly two triangles: fog and sparks come one by one
             const Corner* const c = &f.corners[first + k];
             area += covers(now[0], targets_[o.target], {c[0].x, c[1].x, c[2].x}, {c[0].y, c[1].y, c[2].y});
         }
@@ -1130,14 +1133,28 @@ u16 Recorder::straight(Frame& f, u16 screen) {
 }
 
 bool Recorder::may_be_small(const Draw& d) const {
-    // Not a wire or a leaf: what is cut out of its texture has edges to be seen.
-    const bool fine = d.mesh && d.dst == Draw::kLessSrcAlpha && d.texture != kNoSlot && kept_[d.texture].cut;
-    return look.small_mists && !d.depth_write && !fine && soft(d);
+    return look.small_mists && !d.depth_write && soft(d);
 }
 
 bool Recorder::soft(const Draw& d) const {
-    return d.blend && !d.subtract && (d.dst == Draw::kOne || d.dst == Draw::kLessSrcAlpha) && (d.src == Draw::kOne || d.src == Draw::kSrcAlpha || d.src == Draw::kZero) && d.depth >= 2 && !d.copy &&
+    // Not a wire or a leaf: what is cut out of its texture has edges to be seen.
+    const bool fine = d.mesh && d.dst == Draw::kLessSrcAlpha && d.texture != kNoSlot && kept_[d.texture].cut;
+    return !fine && d.blend && !d.subtract && (d.dst == Draw::kOne || d.dst == Draw::kLessSrcAlpha) && (d.src == Draw::kOne || d.src == Draw::kSrcAlpha || d.src == Draw::kZero) && d.depth >= 2 && !d.copy &&
            d.source == kNoSlot && !d.skin && !d.joint && (d.mask & 7) == 7 && targets_[d.target].key == 0 && targets_[d.target].depth;
+}
+
+// Where the area of the next soft piece is kept. From one picture to the next they are the same ones in the same order: each is measured now and then, and at most a
+// few in one picture. All of them, each time, took the console 3 to 7 ms (docs/HANDOFF.md, 2026-12-27).
+Recorder::Area& Recorder::area_of(u64 key, bool& measure) {
+    constexpr u32 kMost = 24;
+    constexpr int kEvery = 16;
+    if (areas_used_ == areas_.size())
+        areas_.emplace_back();
+    Area& a = areas_[areas_used_++];
+    measure = (a.key != key || number_ - a.when >= kEvery) && measured_ < kMost;
+    if (measure)
+        a.key = key, a.when = number_, measured_++;
+    return a;
 }
 
 // How many pixels a triangle covers, about: its corners are put to the edges.

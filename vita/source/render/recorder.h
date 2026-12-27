@@ -238,6 +238,15 @@ private:
     void small_ones(Frame& f);
     bool may_be_small(const Draw& d) const;
     bool soft(const Draw& d) const; // the same, but for the depth it may leave
+    struct Area { // a soft piece's: Draw::area
+        u64 key = 0;
+        float area = 0;
+        int when = -1000;
+    };
+    Area& area_of(u64 key, bool& measure); // the next one's
+    std::vector<Area> areas_;
+    size_t areas_used_ = 0;
+    u32 measured_ = 0;
     static float covers(const Draw& d, const TargetSize& on, const float (&x)[3], const float (&y)[3]);
     std::vector<Draw> sorted_;
     void make_room();

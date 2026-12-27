@@ -2,12 +2,29 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-27: twelve fights on the console: the new core, solids, half-size fog
+
+**Verified (console; `build/console/run-a66b9fda`, `run-1809a647`, `run-fce4bd0c`; no crash report, all closed by themselves).** Averages of the seconds with over 800 draws (stage 6: over 250), four to ten a line, so a frame or two a second is noise. Lock off.
+
+| Core, small effects off, fast math off | airport fps, step, drawing, GS thread (sound), stage waited for | Jungle, the same |
+|---|---|---|
+| `93bed48` | 49.1; 11.2, 8.2, 18.3 (3.0), 3.72 ms | 47.6; 8.4, 6.6, 16.5 (2.8), 1.25 ms |
+| `07aaafa` | 50.0; 11.2, 6.2, 18.1 (2.9), 0.24 ms | 50.0; 8.1, 5.5, 16.1 (2.7), 0.17 ms |
+| `169e995` | 57.3; 11.7, 4.5, 16.7 (1.1), 0.02 ms | 49.2; 8.2, 4.9, 14.5 (1.0), 0.05 ms |
+
+- **Neither, solids, solids and fast math** (`169e995`): the airport 55.0, 57.0, 59.0 pictures a second, step 11.5, 11.3, 7.8 ms, GS thread 16.6, 15.3, 16.3, picture thread 14.3, 13.2, 14.3; the Jungle 42.6, 47.9, 50.1, step 8.1, 8.5, 5.5, GS thread 14.3, 15.5, 14.2, picture thread 10.9, 11.3, 11.0, then waiting for the chip 11.4, 8.6, 7.7.
+- **The VS screen** is no longer with solids: 4.5 to 4.8 s in the ten runs of the airport and the Jungle but one, which was without solids (5.7).
+- **`Screen::lean`**: the picture thread 10.9 ms with it and 12.3 without in the Jungle, 14.3 and 15.2 in the airport.
+- **Half-size fog**: stage 6 51.2 pictures a second with it, 38.0 without; waiting for the chip 8.2 and 17.7 ms. **But everywhere else it was slower**: the Jungle 44.2 and 49.2, the airport 50.4 and 57.3, stage 9 43.8 and 44.5. The GS thread took 3 to 7 ms more: the area of every soft piece was measured anew in each picture.
+- **Changed since**: a model's soft piece keeps its area, at most 24 are measured in a picture and each every sixteenth; what is cut out of its texture is not asked at all. PC: 67 pictures, 4 differ (a run near the limit is halved or not); five fights under AddressSanitizer without a finding. **Not timed on the console.**
+- **Next test**: `build/timed/ready` = `a50822b8`, `3:2 0:2 6:2 9:2`. **Not run yet.**
+
 ## 2026-12-27: core `169e995`
 
 - **Merged** (passed on by Angelo): the stage's objects begun while the hits are worked out, cheaper sound, a model's place worked out once, a clash of threads in the second fighter's motion put right.
 - `Game::ram()` is not to be asked for between the step and the drawing: the port never does (read through: `Game::frame` does both, all its calls lie before or after it).
 - **Verified (PC)**: 67 pictures of seven fights the same as with `07aaafa`.
-- **Next test**: `build/timed/ready` = `a66b9fda` (core `169e995`), stages and trials `3:0 3:1 3:2 0:0 0:1 0:2 6:2 9:2`; then `build/timed/ready-07` = `1809a647` (`07aaafa`) and `build/timed/ready-93` = `fce4bd0c` (`93bed48`), `3:2 0:2` each, to compare the cores. The last run on an older core is `84570c57` (`5ff68ad`). **Not run yet.**
+- **Next test**: `build/timed/ready` = `a66b9fda` (core `169e995`), stages and trials `3:0 3:1 3:2 0:0 0:1 0:2 6:2 9:2`; then `build/timed/ready-07` = `1809a647` (`07aaafa`) and `build/timed/ready-93` = `fce4bd0c` (`93bed48`), `3:2 0:2` each, to compare the cores. The last run on an older core is `84570c57` (`5ff68ad`). Run: above.
 
 ## 2026-12-26: core `07aaafa`
 
