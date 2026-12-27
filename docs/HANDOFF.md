@@ -2,6 +2,12 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-27: small effects no longer cost anything
+
+- **Verified (console, `a50822b8`, `build/console/run-a50822b8`, core `169e995`, solids, no fast math, no lock; no crash report)**. Small effects on and off, pictures a second: stage 6 51.4 and 38.0 (waiting for the chip 8.3 and 17.4 ms); the Jungle 49.7 and 46.8 (7.3, 8.3); the airport 55.4 and 55.5; stage 9 46.2 and 45.8. The GS thread takes 0.4 to 1.4 ms more with them where over 800 draws are made (3 to 7 before), and no more in stage 6.
+- They stay on. The one to two pictures in the Jungle and stage 9 are within what the seconds differ by among themselves.
+- Stage 6 is still the chip's: single seconds from 41 to 59 with them. Counted on a PC, up to nine pictures' worth of fog and six of light before any halving. **Not known**: what the chip's time there is made of now.
+
 ## 2026-12-27: twelve fights on the console: the new core, solids, half-size fog
 
 **Verified (console; `build/console/run-a66b9fda`, `run-1809a647`, `run-fce4bd0c`; no crash report, all closed by themselves).** Averages of the seconds with over 800 draws (stage 6: over 250), four to ten a line, so a frame or two a second is noise. Lock off.
@@ -17,7 +23,7 @@
 - **`Screen::lean`**: the picture thread 10.9 ms with it and 12.3 without in the Jungle, 14.3 and 15.2 in the airport.
 - **Half-size fog**: stage 6 51.2 pictures a second with it, 38.0 without; waiting for the chip 8.2 and 17.7 ms. **But everywhere else it was slower**: the Jungle 44.2 and 49.2, the airport 50.4 and 57.3, stage 9 43.8 and 44.5. The GS thread took 3 to 7 ms more: the area of every soft piece was measured anew in each picture.
 - **Changed since**: a model's soft piece keeps its area, at most 24 are measured in a picture and each every sixteenth; what is cut out of its texture is not asked at all. PC: 67 pictures, 4 differ (a run near the limit is halved or not); five fights under AddressSanitizer without a finding. **Not timed on the console.**
-- **Next test**: `build/timed/ready` = `a50822b8`, `3:2 0:2 6:2 9:2`. **Not run yet.**
+- **Next test**: `build/timed/ready` = `a50822b8`, `3:2 0:2 6:2 9:2`. Run: above.
 
 ## 2026-12-27: core `169e995`
 
