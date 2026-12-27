@@ -2,6 +2,13 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-27: core `975935f`: fewer draws
+
+- **Merged** (passed on by Angelo). Nothing had to change; `Recorder::joins()` says yes (`Look::joins`; `tools/view --joins 0`: as the game has them).
+- **Counted (PC)**, draws a picture, averages of ten, without and with joining: the airport 705 and 517, stage 1 534 and 326, the Jungle 648 and 528, stage 5 380 and 225, stage 6 401 and 254, stage 9 702 and 565, the story's fight 811 and 563. The corners kept for the chip are at most 1,500 more.
+- **Compared (PC, 67 pictures)**: without joining 9 differ from core `169e995`, in the airport and the story, where people stand behind the fight: mostly by 1 or 2 of 255 (the core poses them in ordinary floats now, its `docs/dev/PICTURE_FLOATS.md`). With joining, up to 303 pixels of the ten pictures measured by more than 8: far surfaces at nearly the same depth (the worst one looked at: a window).
+- **Next test**: `build/timed/ready` = `b8f62304`, trial 3 (all as it is played, nothing in turns), stages 0, 3, 4, 6, 8, 9. **Not run yet.**
+
 ## 2026-12-27: small effects no longer cost anything
 
 - **Verified (console, `a50822b8`, `build/console/run-a50822b8`, core `169e995`, solids, no fast math, no lock; no crash report)**. Small effects on and off, pictures a second: stage 6 51.4 and 38.0 (waiting for the chip 8.3 and 17.4 ms); the Jungle 49.7 and 46.8 (7.3, 8.3); the airport 55.4 and 55.5; stage 9 46.2 and 45.8. The GS thread takes 0.4 to 1.4 ms more with them where over 800 draws are made (3 to 7 before), and no more in stage 6.

@@ -74,12 +74,12 @@ bool Settings::save(const std::string& path) const {
 #ifdef HONMARU_FIGHT_TEST
 static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
 // What is tried, by the fifth number of fight.txt and the way of these two seconds: docs/HANDOFF.md, 2026-12-26.
-static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns
+static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns
 static std::atomic<int> g_way{0};
 static std::atomic<bool> g_seen{false};
 static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
-    look.small_shadows = look.small_mists = g_trial == 2 && g_way == 0;
+    look.small_shadows = look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3;
 }
 #endif
 
@@ -494,7 +494,7 @@ void Console::run() {
                     unsigned((told - unseen) * 1000000ull / all), unsigned((told - unseen) * 10000000ull / all % 10), pairs_us / pairs, pairs_most, pairs_late, pairs, twice, longer, once);
 #ifdef HONMARU_SIDE_TIMES // a core with counters in platform/side.h (tools/time_side.py)
             if (game_->mode() == 4) {
-                static constexpr const char* kNames[] = {"motion", "pose", "cloth", "sprites", "rigs", "stage", "flocks"};
+                static constexpr const char* kNames[] = {"motion", "pose", "cloth", "people", "sprites", "rigs", "stage", "flocks"};
                 std::string line;
                 for (u32 k = 0; k < std::size(kNames); k++) {
                     char of[80];

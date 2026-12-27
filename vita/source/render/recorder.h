@@ -173,6 +173,7 @@ public:
         bool unseen = false;    // the second draw of a pair too when all it does is to put nothing over what is there
         bool tight = true;      // a thrown shadow asks only the pixels it can fall on, not all of the ground
         bool solid = true;      // the core takes what is solid out of the stage's blended models (gs::Painter::solids); asked when a model is first seen
+        bool joins = true;      // and may join what is drawn alike (gs::Painter::joins)
         bool direct = true; // what goes over a fight's picture is drawn into it (Recorder::straight); false: into a copy, as the game has it
         bool small_shadows = true; // the silhouettes of the thrown shadows with half the pixels each way
         bool small_mists = true;   // fog and light in many layers too, where they cover much (small_ones)
@@ -189,6 +190,7 @@ public:
     bool shades(const gs::MeshShade& shade) override;
     bool silhouettes() override { return true; }
     bool solids() override { return look.solid; }
+    bool joins() override { return look.joins; }
     void mesh(const gs::DrawState& state, const gs::Mesh& mesh, const gs::MeshPart& part, const gs::MeshPlace& place) override;
     // A coming fight's, during the VS screen: to the chip with the picture that is written now.
     void prepare(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal) override;
