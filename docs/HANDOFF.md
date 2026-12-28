@@ -29,7 +29,13 @@
   - **Verified** (`build/fighttest/dump.py`): a data abort in vitaGL's garbage collector's thread, just after trial 2 had changed the shadows' and screens' sizes, for which their targets are made anew; the registers hold what looks like pixels.
   - **Inferred**: vitaGL gives a deleted texture's memory back at once when it was not **read** within some frames (`gpu_free_texture_data`); that it was drawn into does not count, and the chip was still at it. `Screen::drop` waits for the chip first now, and trial 2 leaves those sizes alone. In play they never change in a fight. **Not run yet.**
   - **The seconds there are** (the same of `418fd146`): both with small effects, 14.1 and 15.2 s: 50.1 to 54.6 and 50.2 to 55.0 fps, which is the shadows' going first. With full-size ones, 16.2 and 17.2 s: 50.6 to 46.1 and 49.6 to 40.0 (the last a second of both). So small effects stay on in the arena. Few seconds: to be confirmed.
-- **Next test**: `build/timed/ready` = `fad3668f`: `9:3` (as it is played), `6:6 5:6 3:6` (small effects from 1.6 and from 3.2 pictures in turns). **Not run yet.**
+- **Run: `fad3668f`** (2026-12-29, `9:3 6:6 5:6 3:6`, no crash; `build/console/run-fad3668f`). **Verified**, the same seconds of the same fight as in `89084d88`:
+  - **Stage 9: 48.3 to 57.3 fps over 37 s**, the slowest second 41 to 50, waited for the chip 9.7 to 5.1 ms, 9.4 to 7.2 scenes; the game 13.0 to 11.7 ms. Against `418fd146`, the same core: 48.8 to 57.7 over 16 s, which is the port's own (the shadows first, `gathers` off). Late on the screen: 93 of 2,132 pictures.
+  - Stage 6 51.6 and 51.6 (slowest 36, 39), stage 5 57.8 and 57.0, stage 3 54.2 and 54.6: no different.
+  - Small effects from 1.6 or from 3.2 pictures: no difference beyond what those seconds differ by anyway. It stays at 1.6.
+  - **The foggy stage swings with the camera**: 59 to 60 fps in some seconds, 39 to 45 in others, the game at 11 to 14 ms in both. On the PC (`--cover`) 4.0 to 4.7 pictures of pixels in frames 600 to 780, 7.5 to 8.4 in 840 to 960. **Inferred**, by eye along the fight: the slow seconds are those with fog over the picture several times (its estimated area is 10.7 pictures in frame 960).
+  - The Jungle has its chip at 8 to 11 ms of waiting nearly all along, with 4 scenes: not its targets, but its layers.
+- **Next**: fog at a quarter of the size where there is much of it (changes the picture: to be shown to Angelo first); the Jungle's leaves in one draw.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 
 ## 2026-12-28: single long frames, and the arena's light
