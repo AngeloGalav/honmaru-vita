@@ -1047,6 +1047,7 @@ void Recorder::shadows_first(Frame& f) {
         u16 was, now;
     };
     std::vector<Run> runs;
+    std::vector<u16> stay;
     const auto begins = [&](const Draw& d) { // all of it anew
         const TargetSize& t = targets_[d.target];
         if (d.mesh || d.kind != Draw::kPlain || d.blend || d.test != 1 || d.mask != 15 || d.depth || d.count != 6 || d.clip[0] > 0 || d.clip[1] > 0 || d.clip[0] + d.clip[2] < t.w || d.clip[1] + d.clip[3] < t.h)
@@ -1065,14 +1066,18 @@ void Recorder::shadows_first(Frame& f) {
         for (; to < f.draws.size() && f.draws[to].target == on; to++)
             alone &= f.draws[to].source == kNoSlot;
         if (const u32 key = targets_[on].key; key != 0 && key < 0x10000) {
-            if (!alone || !begins(f.draws[k]))
-                return;
-            runs.push_back({k, to, on, on});
+            if (alone && begins(f.draws[k]))
+                runs.push_back({k, to, on, on});
+            else // the arena's screens, which show the picture itself: these stay where they are
+                stay.push_back(on);
         }
         k = to;
     }
     if (runs.empty())
         return;
+    for (const Run& r : runs)
+        if (std::find(stay.begin(), stay.end(), r.was) != stay.end())
+            return;
     for (const Run& r : runs) // what is read before it is made is the frame's before
         for (size_t k = 0; k < runs.front().from; k++)
             if (f.draws[k].source == r.was)
