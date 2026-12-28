@@ -81,7 +81,7 @@ static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
     look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3 || g_trial >= 5;
     look.worth = g_trial == 6 && g_way == 1 ? 3.2f : 1.6f;
-    look.small_shadows = look.small_mists || g_trial == 4;
+    look.small_shadows = g_trial >= 2; // not in turns: its targets would be made anew each time
 }
 #endif
 

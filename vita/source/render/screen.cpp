@@ -524,6 +524,11 @@ bool Screen::room(Meshes& m, u32 parts) {
 }
 
 void Screen::drop(Target& t) {
+#ifdef __vita__
+    // vitaGL gives a texture's memory back at once when it was not read lately, but the chip may still be drawing into it.
+    if (t.fbo)
+        glFinish();
+#endif
     if (t.fbo)
         glDeleteFramebuffers(1, &t.fbo);
     if (t.tex)
