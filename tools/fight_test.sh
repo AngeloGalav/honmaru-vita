@@ -10,7 +10,7 @@ again() { for _ in 1 2 3 4; do "$@" && return; sleep 3; done; echo "failed: $*" 
 dumps() { $C ls ux0:/data | grep -a psp2core | awk '{print $NF}' | sort; }
 one() { # a stage, a folder, a trial
     mkdir -p "$2"
-    if [ "$1" -ge 12 ]; then echo "9 $1 -1 -1 $3"; else echo "1 $1 56 29 $3"; fi >"$2/fight.txt" # Tekken Force, its player walking by itself; or the computer against itself, Kazuya and Xiaoyu
+    if [ "$1" -ge 12 ]; then echo "9 $1 -1 -1 $3"; else echo "1 $1 ${FILES:-28 28} $3"; fi >"$2/fight.txt" # Tekken Force, its player walking by itself; or the computer against itself, two Xiaoyus in skirts, for the cloth (until 2026-12-29 FILES="56 29", Kazuya and Xiaoyu in trousers)
     again $C put "$2/fight.txt" $D/fight.txt
     $C run; sleep 45
     for _ in $(seq 24); do # the test ends itself after three minutes at most

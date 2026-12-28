@@ -182,6 +182,7 @@ public:
         bool direct = true; // what goes over a fight's picture is drawn into it (Recorder::straight); false: into a copy, as the game has it
         bool small_shadows = true; // the silhouettes of the thrown shadows with half the pixels each way
         bool small_mists = true;   // fog and light in many layers too, where they cover much (small_ones)
+        bool lifts = true; // a layer that multiplies what is under it is one draw, and leaves no depth of its own
         bool cuts = true; // what is cut out of its texture is one draw (Kept::cut); false: two, as the game has it
     };
     Look look; // from the next begin() on

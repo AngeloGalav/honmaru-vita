@@ -971,6 +971,9 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         add(15, true, both ? u8(d.atst) : 1);
     if (fails && d.afail != 0)
         add(d.afail == 1 ? 15 : d.afail == 2 ? 0 : 7, d.afail == 2, both ? kNot[d.atst] : 1);
+    // What multiplies what is under it lies on something that has left the same depth already: its own is not needed, and the two draws are one.
+    if (look.lifts && n == 2 && o.lift && o.mesh && now[0].mask == now[1].mask)
+        now[0].depth_write = now[1].depth_write = false;
     // What passes and what fails is put out alike, as when neither leaves its depth: one draw without a test, which the chip has a much
     // easier time with, and in the game's order.
     if (n == 2 && now[0].mask == now[1].mask && now[0].depth_write == now[1].depth_write)

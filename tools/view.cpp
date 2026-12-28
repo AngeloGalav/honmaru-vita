@@ -103,6 +103,7 @@ int main(int argc, char** argv) {
         else if (a == "--shadows") look.small_shadows = std::atoi(next()) != 0;
         else if (a == "--mists") look.small_mists = std::atoi(next()) != 0;
         else if (a == "--gathers") look.gathers = std::atoi(next()) != 0;
+        else if (a == "--lifts") look.lifts = std::atoi(next()) != 0;
         else if (a == "--beside") look.leaves_out = std::atoi(next()) == 0; // 1: with what lies beside the picture
         else if (a == "--joins") look.joins = std::atoi(next()) != 0;
         else if (a == "--lean") lean = std::atoi(next()) != 0;

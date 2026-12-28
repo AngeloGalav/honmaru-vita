@@ -132,13 +132,19 @@ struct Setup {
             if (files[0] >= 0)
                 for (u32 k = 0; k < 21; k++)
                     wr32(ram, 0x36C520 + 4 * k, ~0u);
-            for (const int file : files) {
+            for (const int& file : files) {
                 if (file < 0)
                     continue;
-                const u32 of = 0x30E100 + 0x1C * u32(file), slot = rd16(ram, of), costumes = 0x2BA620 + 12 * slot;
+                const u32 of = 0x30E100 + 0x1C * u32(file), own = rd16(ram, of), costumes = 0x2BA620 + 12 * own;
+                // Against itself: nobody is drawn twice, so the second one is somebody else, who has this one's costume for a list.
+                const bool again = &file == &files[1] && files[0] >= 0 && own == rd16(ram, 0x30E100 + 0x1C * u32(files[0]));
+                const u32 slot = again ? (own + 1) % 19 : own;
                 wr32(ram, 0x36C520 + 4 * slot, slot);
                 wr32(ram, 0x35789C, rd32(ram, 0x35789C) | 1u << slot);
-                if (frame == at) { // this costume only, unlocked
+                if (frame == at && again) {
+                    wr32(ram, 0x2BA620 + 12 * slot, rd32(ram, costumes)); // the first one's costume too
+                    wr16(ram, 0x2BA626 + 12 * slot, 1);
+                } else if (frame == at) { // this costume only, unlocked
                     wr32(ram, costumes, rd32(ram, costumes) + 4 * rd16(ram, of + 2));
                     wr16(ram, costumes + 6, 1);
                     wr32(ram, of + 0x18, 0x1E2C88);
