@@ -35,7 +35,12 @@
   - Small effects from 1.6 or from 3.2 pictures: no difference beyond what those seconds differ by anyway. It stays at 1.6.
   - **The foggy stage swings with the camera**: 59 to 60 fps in some seconds, 39 to 45 in others, the game at 11 to 14 ms in both. On the PC (`--cover`) 4.0 to 4.7 pictures of pixels in frames 600 to 780, 7.5 to 8.4 in 840 to 960. **Inferred**, by eye along the fight: the slow seconds are those with fog over the picture several times (its estimated area is 10.7 pictures in frame 960).
   - The Jungle has its chip at 8 to 11 ms of waiting nearly all along, with 4 scenes: not its targets, but its layers.
-- **Next**: fog at a quarter of the size where there is much of it (changes the picture: to be shown to Angelo first); the Jungle's leaves in one draw.
+- **The test's fighters are two Xiaoyus in skirts now** (files 28 and 28; Angelo, 2026-12-29), for the cloth: 29, until now, is her tracksuit, and the log's cloth was 0. The attract fight draws nobody twice, so `tools/script.h` lends the next character's place her costume; the names over the bars may be wrong. **Runs before this can't be compared second by second.** `FILES="56 29" tools/fight_test.sh` is the old one. The old fights' 77 pictures are the same to the byte.
+- **What multiplies what is under it is one draw** (`Look::lifts`): it was two, one of them only for a depth that the ground has left already. In the Jungle these are the light on the ground, 26 pairs; in one picture on the console (`418fd146`) the two sorts were 2.3 and 2.0 ms of 27.0.
+  - **Verified on the PC**: 11 of 77 pictures differ, at most 830 pixels by more than 8 (stage 3, a twig at the ground's edge). Draws 7 % fewer in stage 0, 2 to 3 % in 3 and 5. ASan clean. **Unknown**: the gain, and whether anything flickers on the console.
+- **The Jungle's deep background** is what is slow there (Angelo). On the PC, frames 840 to 1380 of the old fight put out 6.6 to 7.3 pictures of pixels in 730 to 850 draws, frames 660 to 780 5.2 to 5.4 in 180 to 215. **Inferred**: the first are those with the deep background.
+- **Next test**: `build/timed/ready` = `d221297e`, two Xiaoyus: `3:7 5:7` (lifts on and off in turns), `6:3 9:3 0:3`. **Not run yet.**
+- **Next**: fog at a quarter of the size where there is much of it (changes the picture: to be shown to Angelo first).
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 
 ## 2026-12-28: single long frames, and the arena's light
