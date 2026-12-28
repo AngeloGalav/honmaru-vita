@@ -104,6 +104,12 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
 - **Not known**: what they are. The joined meshes are new there; the log's own writes to the card, which the game's thread waited for until 2026-12-28, may be some of it (the build after has them on another thread).
 - **Asked for**: what the game's thread does in those frames, and to give it out over more of them or to the helper, or to do less of it.
 
+## 12. The beach's droplets - open, first of all (Angelo), 2026-12-28
+
+- **Measured** (console, `89084d88`, core `6ec18f6`, stage 5, Kazuya and Xiaoyu in the demo, `build/console/run-89084d88/stage5.3`): the seconds with most droplets are its slowest, 49 to 53 fps against 58 to 60. In that of 22.2 s, against the one before it: step 9.9 ms (8.5), drawing 6.8 (5.3), the helper's sprites 3.6 (1.3), waited for 0.5.
+  The game's thread is 16.9 ms on average and 25 at most, where a picture has 16.7.
+- **Asked for**: fewer milliseconds of the game's thread for droplets, in the step (making and moving them) and the drawing. Item 5 had the drawing halved once; this is what is left.
+
 ## 10. The beach's water in fewer layers - open, 2026-12-28
 
 - **Counted** (PC, `view --cover`, stage 5, files 57 and 64, frames 800 to 1120): 6.7 to 9.9 screens of pixels a picture, the most of the stages looked at. Of frame 960 (7.4 screens), draws 146 to 185 are pairs over the same number of pixels: one that adds and leaves no depth, then one that

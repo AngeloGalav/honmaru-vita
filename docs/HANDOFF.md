@@ -2,6 +2,16 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-28: `89084d88` on the console: the long frames were the log's; the droplets
+
+**Verified** (`build/console/run-89084d88`, one run each, as before; no crash report):
+
+- **The log**: its slowest writes took 56 to 108 ms a stage, now on its own thread. Of the fights' seconds none has a frame of the game's or the GS's thread over 40 ms any more (`build/fighttest/logstall.py`; `5e05712c` had one or two of 80 to 240 in three stages).
+- **Averages**: stage 9 48.4 fps (46.6 in `5e05712c`), waiting for the chip 9.4 ms (10.0), slowest second 41 (38); stage 6 51.2 (51.1); stage 3 54.2 (54.1); **stage 5 57.6**, slowest second 49, not timed before. The halved light won the arena little: most of its chip time is something else.
+- **The beach's droplets** (Angelo's own finding, and the log's): its three worst seconds, 52.7, 49.1 and 50.7 fps, are peaks of loose corners, 3,672, 1,542 and 3,471 where 350 to 1,200 is usual. In them the game's thread takes 15.3 to 16.9 ms, its longest frame 20 to 25: over one picture's 16.7. The helper's sprites
+  take 2.6 to 3.6 ms, 0.8 to 1.3 otherwise. In two of the three there are 7 scenes in place of 4: the droplets go to the small picture (`small_ones`), and the wait for the chip is 5.8 and 7.9 ms. **Unknown** whether the small picture helps or hurts there; to be timed with trial 2.
+- **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
+
 ## 2026-12-28: single long frames, and the arena's light
 
 Angelo sees hitches in the arena (stage 9), the foggy stage and at the beach's splashes.
@@ -14,7 +24,7 @@ Angelo sees hitches in the arena (stage 9), the foggy stage and at the beach's s
 - **What the arena's screens show** (target 15B) is kept at half the size: 0.9 screens less 0.7.
 - The arena, frames 800 and 960: 8.8 and 8.5 screens before, 6.4 and 6.2 now. The Jungle and the foggy stage: nearly as before. The beach is not changed: its water blends by the picture's own alpha and leaves depth in turns, so it can't go to the small picture.
 - 67 pictures: 11 differ, in stages 3, 6 and 9; looked at side by side, no difference seen. AddressSanitizer: nothing in five stages.
-- **Next test**: `build/timed/ready` = `89084d88`, `9:3 6:3 5:3 3:3`. **Not run yet.**
+- **Next test**: `build/timed/ready` = `89084d88`, `9:3 6:3 5:3 3:3`. Run: above.
 
 ## 2026-12-28: core `6ec18f6` on the console
 
