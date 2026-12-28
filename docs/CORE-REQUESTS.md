@@ -96,7 +96,7 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
 - **Closed for now** by the core (2026-12-26): not built. It asked for the helper's idle time at the start of a step, lock off and on; the log has it from `51719a2d` on, not yet timed on the console.
 - **Measured** (console, `44f05b4a`, the demo's fight, 56 and 29 on stage 3): the helper stands idle for the first 5.3 to 6.2 ms of a step of 9 to 10.5, with the lock and without. Work left from the field before: next to none.
 
-## 9. The VS screen: long frames, and longer than it was - open, 2026-12-28
+## 9. The VS screen: long frames, and longer than it was - not wanted (Angelo, 2026-12-28: half a second of loading does not matter)
 
 - **Measured** (console, `5e05712c`, core `6ec18f6`, one run a stage, Kazuya and Xiaoyu in the demo; the logs are in `build/console/run-5e05712c`): from the fight's mode to its first picture 4.8 to 5.3 s in stages 0, 3, 4, 6 and 8, and 6.4 in stage 9. With core `169e995`
   (`run-a50822b8`) it was 4.6 in stage 0, 4.4 in 3, 4.3 in 6 and 4.3 in 9.

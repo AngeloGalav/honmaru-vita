@@ -157,7 +157,14 @@ u16 Recorder::texture(const std::shared_ptr<const gs::Texture>& tex, const std::
     const gs::Texture& t = *tex;
     if (t.w <= 0 || t.h <= 0 || t.w > 2048 || t.h > 2048)
         return kNoSlot;
-    const u64 key = mix(t.id, t.idx.empty() ? 0 : u64(reinterpret_cast<uintptr_t>(pal.get()))); // the palette is held, so its address is its own
+    // The palette is held, so its address is its own. Each has bits of its own: over each other, two textures with their palettes could meet, and the older one
+    // was drawn for the newer (found by the core's agent, 2026-12-28).
+    const auto at = reinterpret_cast<uintptr_t>(t.idx.empty() ? nullptr : pal.get());
+    u64 key = 0;
+    if constexpr (sizeof at == 4)
+        key = (u64(t.id) << 32 | at) * 0x9E3779B97F4A7C15ull, key ^= key >> 32; // no two can meet
+    else
+        key = mix(mix(1, t.id), at);
     if (const auto it = by_key_.find(key); it != by_key_.end()) {
         kept_[it->second].last = number_;
         return it->second;
