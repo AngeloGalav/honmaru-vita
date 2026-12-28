@@ -9,7 +9,9 @@
 - **The log**: its slowest writes took 56 to 108 ms a stage, now on its own thread. Of the fights' seconds none has a frame of the game's or the GS's thread over 40 ms any more (`build/fighttest/logstall.py`; `5e05712c` had one or two of 80 to 240 in three stages).
 - **Averages**: stage 9 48.4 fps (46.6 in `5e05712c`), waiting for the chip 9.4 ms (10.0), slowest second 41 (38); stage 6 51.2 (51.1); stage 3 54.2 (54.1); **stage 5 57.6**, slowest second 49, not timed before. The halved light won the arena little: most of its chip time is something else.
 - **The beach's droplets** (Angelo's own finding, and the log's): its three worst seconds, 52.7, 49.1 and 50.7 fps, are peaks of loose corners, 3,672, 1,542 and 3,471 where 350 to 1,200 is usual. In them the game's thread takes 15.3 to 16.9 ms, its longest frame 20 to 25: over one picture's 16.7. The helper's sprites
-  take 2.6 to 3.6 ms, 0.8 to 1.3 otherwise. In two of the three there are 7 scenes in place of 4: the droplets go to the small picture (`small_ones`), and the wait for the chip is 5.8 and 7.9 ms. **Unknown** whether the small picture helps or hurts there; to be timed with trial 2.
+  take 2.6 to 3.6 ms, 0.8 to 1.3 otherwise. In two of the three there are 7 scenes in place of 4: the droplets go to the small picture (`small_ones`), and the wait for the chip is 5.8 and 7.9 ms. **Unknown** whether the small picture helps or hurts there; to be timed.
+- **The Jungle's droplets** (Angelo): the same, at 39 to 42 s of the log in both builds: 47 to 50 fps, 7 scenes.
+- **Next test**: `build/timed/ready` = `afbac689`, trial 4 (as it is played, but fog and light at their full size), `5:4 3:4`, to be laid beside `89084d88` second by second. **Not run yet.**
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 
 ## 2026-12-28: single long frames, and the arena's light

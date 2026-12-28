@@ -74,12 +74,13 @@ bool Settings::save(const std::string& path) const {
 #ifdef HONMARU_FIGHT_TEST
 static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
 // What is tried, by the fifth number of fight.txt and the way of these two seconds: docs/HANDOFF.md, 2026-12-26.
-static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns
+static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light
 static std::atomic<int> g_way{0};
 static std::atomic<bool> g_seen{false};
 static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
-    look.small_shadows = look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3;
+    look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3;
+    look.small_shadows = look.small_mists || g_trial == 4;
 }
 #endif
 

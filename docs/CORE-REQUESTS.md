@@ -108,6 +108,7 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
 
 - **Measured** (console, `89084d88`, core `6ec18f6`, stage 5, Kazuya and Xiaoyu in the demo, `build/console/run-89084d88/stage5.3`): the seconds with most droplets are its slowest, 49 to 53 fps against 58 to 60. In that of 22.2 s, against the one before it: step 9.9 ms (8.5), drawing 6.8 (5.3), the helper's sprites 3.6 (1.3), waited for 0.5.
   The game's thread is 16.9 ms on average and 25 at most, where a picture has 16.7.
+- **The Jungle too** (Angelo; the same build, `stage3.3`, and `5e05712c` alike): 47 to 48 fps in the seconds 39 to 42 s, with up to 5,460 loose corners. There step 8.7 to 9.4 ms, drawing 5.3 to 6.8, the helper's sprites 1.6 to 3.1 (0.1 to 0.7 in most others), waited for up to 1.0. The chip is over its time in this stage as well, there 9.5 to 11.4 ms waited for.
 - **Asked for**: fewer milliseconds of the game's thread for droplets, in the step (making and moving them) and the drawing. Item 5 had the drawing halved once; this is what is left.
 
 ## 10. The beach's water in fewer layers - open, 2026-12-28
