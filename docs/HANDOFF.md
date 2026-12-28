@@ -2,6 +2,28 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-28: core `6ec18f6` on the console
+
+**Verified (`5e05712c`, `build/console/run-5e05712c`, one run each, small effects on, no fast math, no lock; no crash report)**, averages of all seconds with over 200 draws, ms:
+
+| Stage | fps | slowest second | step | drawing | GS | picture | chip | helper | waited for the helper | draws |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 58.9 | 57 | 9.7 | 3.7 | 9.7 | 7.7 | 0.0 | 7.5 | 0.5 | 719 |
+| 3 | 54.1 | 47 | 7.4 | 4.8 | 10.7 | 7.7 | 5.6 | 7.3 | 0.8 | 824 |
+| 4 | 58.5 | 51 | 9.0 | 3.3 | 9.8 | 7.8 | 0.0 | 7.3 | 0.6 | 714 |
+| 6 | 51.1 | 36 | 7.6 | 5.1 | 7.6 | 4.5 | 8.8 | 5.2 | 0.3 | 352 |
+| 8 | 58.4 | 52 | 10.6 | 3.5 | 6.9 | 5.1 | 0.0 | 5.9 | 0.5 | 363 |
+| 9 | 46.6 | 38 | 6.5 | 6.3 | 10.6 | 9.2 | 10.0 | 7.1 | 0.5 | 826 |
+| 14 | 58.6 | 50 | 9.6 | 4.5 | 7.0 | 7.3 | 0.0 | 3.6 | 0.2 | 622 |
+| 15 | 58.1 | 46 | 9.4 | 4.6 | 9.5 | 8.0 | 0.0 | 4.5 | 0.2 | 681 |
+
+- **Against core `169e995`** (`a50822b8`), the same seconds of the fight, old and new (`build/fighttest/pair.py`): stage 0 57.1 and 59.1 fps, picture thread 11.7 and 7.6 ms, 972 and 708 draws; the Jungle 52.7 and 55.4, 10.2 and 7.6 ms;
+  stage 6 51.4 and 51.0, 6.7 and 4.4 ms; stage 9 47.4 and 46.4, 11.6 and 8.2 ms. Where the chip is the limit (3, 6, 9) the time won on the processor does not show, or little.
+- **What is left is the chip's, in stages 3, 6 and 9.**
+- **Memory**: the heap's most is 2.3 to 3.9 MB higher in those four stages. The least video memory free: 12.5 MB, in stage 14.
+- **The VS screen** is longer: 4.6 to 5.1 s, 4.4 to 4.8, 4.3 to 4.8 and, stage 9, 4.3 to 6.4; its longest frames 95 to 149 ms (stages 0, 3, 6 and 9 had 66 to 111 before). One run each; the reason is not looked for yet.
+- In stage 15 the player got on by itself on the console, and there were up to 1,340 draws: not the empty room of the PC.
+
 ## 2026-12-28: core `6ec18f6`, and Tekken Force in the test
 
 - **Merged** (passed on by Angelo; the message's version was cut off to `f6`, `6ec18f6` is `speed/core`'s newest and the one that says all it names). It has `975935f` in it. Nothing had to change: the port does not call `gs::Images`.
@@ -9,7 +31,7 @@
   floats now). AddressSanitizer: nothing in stages 12, 14 and 15. No wrong or old texture seen in stages 9 and 15; a moving model whose materials are held was not looked for.
 - **Tekken Force plays by itself** in the test (`fight.txt` kind 9, stages 12 to 15; `view --kind 9 --stage 14 --walks 1`): a press a second on the character select, then the player walks as in the core's `tools/fight_diff/script.h`. Stage 14 goes to
   its end; in stage 15 a door stops it after the first enemies, so most of that test is a nearly empty room.
-- **Next test**: `build/timed/ready` = `5e05712c`, `3:3 0:3 4:3 6:3 8:3 9:3 14:3 15:3`. **Not run yet.** It takes the place of `b8f62304`, which was never run.
+- **Next test**: `build/timed/ready` = `5e05712c`, `3:3 0:3 4:3 6:3 8:3 9:3 14:3 15:3`. Run: above. It takes the place of `b8f62304`, which was never run.
 
 ## 2026-12-27: core `975935f`: fewer draws
 
