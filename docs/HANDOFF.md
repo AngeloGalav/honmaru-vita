@@ -2,6 +2,20 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-28: single long frames, and the arena's light
+
+Angelo sees hitches in the arena (stage 9), the foggy stage and at the beach's splashes.
+
+- **Long frames of one thread** in the fights of `5e05712c`: the GS thread 80 ms and the game 91 ms in stage 9, the game 164 ms in stage 4, the GS thread 240 ms in stage 15. **Verified**: each time that thread wrote a line of the log in that second.
+  **Inferred**: it is the card; nearly every second has such lines, so the count proves nothing. The game's threads wrote to the card themselves and waited for it, in the normal build too.
+- **The log has a thread of its own** (`log.cpp`, after everything else on core 1); a line only goes to memory. The second's lines say how long the slowest write took, which will settle it. When the program gives up, what there is is written first.
+- **Counted (PC)**: `view --cover N`, new: the pixels each sort of draw puts out after the depth's test, in screens. The arena's beams were 2.5 to 3.8 screens and never drawn at half the size: their area counted as nothing, since a triangle that goes past the eye
+  was left out, and since the pieces were known by their order, which changes as the view turns, so that the last ones had no turn. Now they are cut at the picture's edges, and known by their mesh (`Recorder::area_of`, `shows`).
+- **What the arena's screens show** (target 15B) is kept at half the size: 0.9 screens less 0.7.
+- The arena, frames 800 and 960: 8.8 and 8.5 screens before, 6.4 and 6.2 now. The Jungle and the foggy stage: nearly as before. The beach is not changed: its water blends by the picture's own alpha and leaves depth in turns, so it can't go to the small picture.
+- 67 pictures: 11 differ, in stages 3, 6 and 9; looked at side by side, no difference seen. AddressSanitizer: nothing in five stages.
+- **Next test**: `build/timed/ready` = `89084d88`, `9:3 6:3 5:3 3:3`. **Not run yet.**
+
 ## 2026-12-28: core `6ec18f6` on the console
 
 **Verified (`5e05712c`, `build/console/run-5e05712c`, one run each, small effects on, no fast math, no lock; no crash report)**, averages of all seconds with over 200 draws, ms:

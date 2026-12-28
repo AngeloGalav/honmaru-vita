@@ -241,15 +241,14 @@ private:
     bool may_be_small(const Draw& d) const;
     bool soft(const Draw& d) const; // the same, but for the depth it may leave
     struct Area { // a soft piece's: Draw::area
-        u64 key = 0;
         float area = 0;
-        int when = -1000;
+        int when = -1000, seen = -1; // the pictures it was measured in and last met in
     };
     Area& area_of(u64 key, bool& measure); // the next one's
-    std::vector<Area> areas_;
-    size_t areas_used_ = 0;
+    std::unordered_map<u64, Area> areas_;
     u32 measured_ = 0;
     static float covers(const Draw& d, const TargetSize& on, const float (&x)[3], const float (&y)[3]);
+    static float shows(const Draw& d, const float (&at)[3][3]);
     std::vector<Draw> sorted_;
     void make_room();
     // What lies on a target, from 0 to 1, when that is nothing but silhouettes on clear ground.

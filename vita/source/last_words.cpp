@@ -41,6 +41,7 @@ extern char __executable_start, __etext; // the program's code
                     t4r::say("  %08X", *at - 1 - low), n++;
         }
     }
+    t4r::log_flush();
     sceKernelExitProcess(1);
     for (;;) {
     }

@@ -71,6 +71,7 @@ int main() {
     });
     game.join();
     say("closed");
+    log_flush();
     sceKernelExitProcess(0);
     return 0;
 }

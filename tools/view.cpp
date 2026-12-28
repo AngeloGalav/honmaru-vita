@@ -56,14 +56,14 @@ private:
     NoWorkers alone_;
 };
 
-bool context(std::string& err) {
+bool context(std::string& err, bool desktop) { // desktop: OpenGL itself, which counts pixels
     const auto of = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(eglGetProcAddress("eglGetPlatformDisplayEXT"));
     EGLDisplay on = of ? of(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr) : EGL_NO_DISPLAY;
-    const EGLint want[] = {EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE};
+    const EGLint want[] = {EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, desktop ? EGL_OPENGL_BIT : EGL_OPENGL_ES2_BIT, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE};
     const EGLint size[] = {EGL_WIDTH, Screen::kWidth, EGL_HEIGHT, Screen::kHeight, EGL_NONE}, two[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
     EGLConfig config;
     EGLint n = 0;
-    if (on == EGL_NO_DISPLAY || !eglInitialize(on, nullptr, nullptr) || !eglBindAPI(EGL_OPENGL_ES_API) || !eglChooseConfig(on, want, &config, 1, &n) || n < 1)
+    if (on == EGL_NO_DISPLAY || !eglInitialize(on, nullptr, nullptr) || !eglBindAPI(desktop ? EGL_OPENGL_API : EGL_OPENGL_ES_API) || !eglChooseConfig(on, want, &config, 1, &n) || n < 1)
         return err = "no EGL", false;
     const EGLSurface to = eglCreatePbufferSurface(on, config, size);
     const EGLContext c = eglCreateContext(on, config, EGL_NO_CONTEXT, two);
@@ -79,6 +79,7 @@ int main(int argc, char** argv) {
     Setup setup;
     Recorder::Look look;
     bool software = false;
+    int cover = 0; // of each so many frames, the pixels put out by each sort of draw, in pictures of the screen's size
     bool lean = true; // Screen::lean
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
@@ -95,6 +96,7 @@ int main(int argc, char** argv) {
         else if (a == "--heap") heap = std::atoi(next()), mallopt(M_ARENA_MAX, 1); // the memory in use, every so many frames
         else if (a == "--cost") cost = std::atoi(next()); // what that frame's parts cost this machine's chip (render/chip.cpp)
         else if (a == "--check") check = std::atoi(next()); // that frame's models one by one (render/check.cpp)
+        else if (a == "--cover") cover = std::atoi(next());
         else if (a == "--halves") look.halves = std::atoi(next()) != 0;
         else if (a == "--unseen") look.unseen = std::atoi(next()) != 0;
         else if (a == "--solid") look.solid = std::atoi(next()) != 0;
@@ -138,7 +140,7 @@ int main(int argc, char** argv) {
     Screen screen;
     screen.lean = lean;
     Frame frame;
-    if (!source || !disc.open(source, err) || !context(err) || !screen.open(programs, err) || !screen.room(&frame, 1, 100000, 200000))
+    if (!source || !disc.open(source, err) || !context(err, cover > 0) || !screen.open(programs, err) || !screen.room(&frame, 1, 100000, 200000))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
     std::filesystem::create_directories(out);
     Eyes eyes(saves);
@@ -173,9 +175,32 @@ int main(int argc, char** argv) {
             screen.check(frame, [](const char*, int, int, const u32*) {});
         if (shown.unseen) // the picture before stays
             ;
-        else if (shown.painted)
+        else if (shown.painted) {
+        std::vector<u32> counts;
+        if (cover && f % cover == 0)
+            screen.counts = &counts;
             screen.draw(frame);
-        else
+        screen.counts = nullptr;
+        if (counts.size() == frame.draws.size() && !counts.empty()) {
+            std::map<std::string, std::pair<double, int>> sorts;
+            double all = 0;
+            for (size_t k = 0; k < counts.size(); k++) {
+                const Draw& d = frame.draws[k];
+                const auto& t = frame.targets[d.target];
+                char name[160];
+                std::snprintf(name, sizeof name, "%s%s %s%s%s%s%s%s", t.key == 0 ? "picture" : t.key >= Canvas::kScreen ? "screen" : "other", d.small ? " small" : "", d.skin ? "fighter" : d.joint ? "joint" : d.mesh ? "mesh" : "flat",
+                              !d.blend ? " solid" : d.dst == Draw::kOne ? " adds" : " over", d.test != 1 ? " tested" : "", d.depth_write ? " depth" : "", d.shaded() ? " shaded" : "", d.fog ? " fog" : "");
+                const double part = counts[k] / (960.0 * 544);
+                sorts[name].first += part, sorts[name].second++, all += part;
+            }
+            std::vector<std::pair<std::string, std::pair<double, int>>> in(sorts.begin(), sorts.end());
+            std::sort(in.begin(), in.end(), [](const auto& a, const auto& b) { return a.second.first > b.second.first; });
+            std::printf("cover %d: %.2f pictures in %zu draws:", f, all, counts.size());
+            for (size_t k = 0; k < in.size() && in[k].second.first >= 0.03; k++)
+                std::printf(" | %s %.2f in %d", in[k].first.c_str(), in[k].second.first, in[k].second.second);
+            std::printf("\n");
+        }
+        } else
             screen.draw_pixels(shown.pixels, Game::kWidth, Game::kHeight, 4.0f / 3, false);
         game.sound().end_field();
         while (game.sound().serve_disc()) {

@@ -105,7 +105,7 @@ void Recorder::begin(Frame& to) {
             target(key, 256, 512, false);
     }
     make_room();
-    copied_ = nullptr, areas_used_ = measured_ = 0;
+    copied_ = nullptr, measured_ = 0;
     target(Canvas::kScreen + 2 * u32(turn_), 640, 448, false);
     for (TargetSize& t : targets_)
         t.wipe = t.key == Canvas::kScreen + 2 * u32(turn_);
@@ -129,6 +129,8 @@ void Recorder::make_room() {
             free_.push_back(s), to_->dropped.push_back(s);
         }
     }
+    if (areas_.size() > 4096)
+        std::erase_if(areas_, [&](const auto& e) { return e.second.seen < number_ - 600; });
     if (indices_.size() > 4096)
         std::erase_if(indices_, [&](const auto& e) { return e.second.last < number_ - 600; });
 }
@@ -881,21 +883,18 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     if (look.tight && o.thrown && !o.wrap && o.blend && o.source < casts_.size())
         reach(casts_[o.source], m, part, place.lit->view, o.map, p.row, on, o.clip);
     bool measure = false;
-    Area* const about = look.small_mists && soft(o) ? &area_of(u64(m.id) << 24 ^ part.first, measure) : nullptr;
+    Area* const about = look.small_mists && soft(o) && !(o.depth_write && r.passes && !r.fails) ? &area_of(u64(m.id) << 24 ^ part.first, measure) : nullptr;
     if (measure) { // by some of its triangles
         const u32 every = std::max(1u, part.count / 3 / 16), size = m.bones ? 2 : 1;
         float area = 0;
         for (u32 k = 0; k + 2 < part.count; k += 3 * every) {
-            float x[3], y[3];
-            bool seen = true;
+            float at_screen[3][3]; // of the GL's own numbers: x, y and w
             for (u32 c = 0; c < 3; c++) {
                 const gs::MeshCorner& at = m.corners[size_t(m.order[part.first + k + c]) * size];
                 const auto by = [&](int i) { return p.row[0][i] * at.x + p.row[1][i] * at.y + p.row[2][i] * at.z + p.row[3][i]; };
-                const float w = by(3);
-                seen &= w > 0;
-                x[c] = (by(0) / w + 1) * 0.5f * float(on.w), y[c] = (by(1) / w + 1) * 0.5f * float(on.h);
+                at_screen[c][0] = by(0), at_screen[c][1] = by(1), at_screen[c][2] = by(3);
             }
-            area += seen ? covers(o, on, x, y) : 0;
+            area += shows(o, at_screen) * float(on.w) * float(on.h);
         }
         about->area = area * float(every);
     }
@@ -1143,18 +1142,20 @@ bool Recorder::soft(const Draw& d) const {
            d.source == kNoSlot && !d.skin && !d.joint && (d.mask & 7) == 7 && targets_[d.target].key == 0 && targets_[d.target].depth;
 }
 
-// Where the area of the next soft piece is kept. From one picture to the next they are the same ones in the same order: each is measured now and then, and at most a
-// few in one picture. All of them, each time, took the console 3 to 7 ms (docs/HANDOFF.md, 2026-12-27).
+// Where the area of a soft piece is kept: by its mesh and part, and how often that came before in this picture. Each is measured now and then, and at most a
+// few in one picture. All of them, each time, took the console 3 to 7 ms (docs/HANDOFF.md, 2026-12-27). Not by their order: as the view turns pieces come and
+// go, all after them were others, and the last ones, the arena's beams, had no turn.
 Recorder::Area& Recorder::area_of(u64 key, bool& measure) {
-    constexpr u32 kMost = 24;
-    constexpr int kEvery = 16;
-    if (areas_used_ == areas_.size())
-        areas_.emplace_back();
-    Area& a = areas_[areas_used_++];
-    measure = (a.key != key || number_ - a.when >= kEvery) && measured_ < kMost;
+    constexpr u32 kMost = 24, kAgain = 16; // in one picture; of those, known ones. The arena has some 500: all have their turn within kEvery
+    constexpr int kEvery = 32;
+    Area* a = &areas_[key];
+    for (u64 nth = 1; a->seen == number_ && nth < 16; nth++)
+        a = &areas_[key ^ nth << 58];
+    a->seen = number_;
+    measure = number_ - a->when >= kEvery && measured_ < (a->when < 0 ? kMost : kAgain);
     if (measure)
-        a.key = key, a.when = number_, measured_++;
-    return a;
+        a->when = number_, measured_++;
+    return *a;
 }
 
 // How many pixels a triangle covers, about: its corners are put to the edges.
@@ -1164,6 +1165,37 @@ float Recorder::covers(const Draw& d, const TargetSize& on, const float (&x)[3],
         u[c] = std::clamp(x[c], 0.0f, float(on.w)), v[c] = std::clamp(y[c], 0.0f, float(on.h));
     const float turn = (u[1] - u[0]) * (v[2] - v[0]) - (u[2] - u[0]) * (v[1] - v[0]);
     return (d.away == 1 && turn < 0) || (d.away == 2 && turn > 0) ? 0 : std::abs(turn) / 2;
+}
+
+// How much of the picture a triangle covers, cut at its edges: a beam of light goes past the eye, and would be nothing if only whole ones counted.
+float Recorder::shows(const Draw& d, const float (&at)[3][3]) {
+    float now[2][8][3];
+    size_t n = 3, turn = 0;
+    std::memcpy(now[0], at, sizeof at);
+    for (int side = 0; side < 4 && n; side++) { // -w <= x, x <= w, and so y; what is behind the eye is outside one of them
+        const float (&from)[8][3] = now[turn];
+        float (&to)[8][3] = now[turn ^= 1];
+        const auto in = [&](const float* p) { return p[2] + (side & 1 ? -p[side >> 1] : p[side >> 1]); };
+        size_t kept = 0;
+        for (size_t k = 0; k < n; k++) {
+            const float *a = from[k], *b = from[k + 1 == n ? 0 : k + 1];
+            const float ia = in(a), ib = in(b);
+            if (ia >= 0)
+                std::memcpy(to[kept++], a, sizeof from[0]);
+            if ((ia >= 0) != (ib >= 0))
+                for (int i = 0; i < 3; i++)
+                    to[kept][i] = a[i] + (b[i] - a[i]) * (ia / (ia - ib)), kept += i == 2;
+        }
+        n = kept;
+    }
+    float twice = 0;
+    for (size_t k = 0; k < n; k++) {
+        const float *a = now[turn][k], *b = now[turn][k + 1 == n ? 0 : k + 1];
+        if (!(a[2] > 0) || !(b[2] > 0))
+            return 0;
+        twice += (a[0] * b[1] - b[0] * a[1]) / (a[2] * b[2]);
+    }
+    return (d.away == 1 && twice < 0) || (d.away == 2 && twice > 0) ? 0 : std::abs(twice) / 8; // the whole picture is 2 by 2
 }
 
 // Fog and light in many layers over each other cost the chip a whole picture for each (the foggy stage: up to nine of them). They are soft: such a run,
@@ -1198,7 +1230,7 @@ void Recorder::end(const float fade[3], float amount, bool last_again) {
     shadows_first(f);
     small_ones(f);
     for (TargetSize& t : targets_)
-        t.half = look.small_shadows && (t.key == 0x1DB || t.key == 0x1001DB);
+        t.half = look.small_shadows && (t.key == 0x1DB || t.key == 0x1001DB || t.key == 0x15B); // the last: what the arena's screens show
     f.targets = targets_;
     const u16 now = target(Canvas::kScreen + 2 * u32(turn_), 640, 448, false);
     u16 last = kNoSlot;

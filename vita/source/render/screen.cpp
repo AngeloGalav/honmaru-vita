@@ -156,8 +156,9 @@ unsigned Screen::compile(bool fragment, const std::string& text, std::string& er
         }
     }
 #else
-    const char* const at = text.c_str();
-    glShaderSource(s, 1, &at, nullptr);
+    static const bool es = std::string_view(reinterpret_cast<const char*>(glGetString(GL_VERSION))).starts_with("OpenGL ES");
+    const char* const at[2] = {es ? "" : "#version 130\n#define gl_FragDepthEXT gl_FragDepth\n", text.c_str()}; // the other: view --cover
+    glShaderSource(s, 2, at, nullptr);
     glCompileShader(s);
     int ok = 0;
     glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
@@ -1159,10 +1160,25 @@ void Screen::draw(const Frame& f) {
             group.n++, group.corners += d.count, group.blends += d.blend, group.tests += d.test != 1;
         }
 #endif
+#ifndef __vita__
+        static const auto begin = reinterpret_cast<void (*)(unsigned, unsigned)>(eglGetProcAddress("glBeginQuery"));
+        static const auto end = reinterpret_cast<void (*)(unsigned)>(eglGetProcAddress("glEndQuery"));
+        static const auto result = reinterpret_cast<void (*)(unsigned, unsigned, unsigned*)>(eglGetProcAddress("glGetQueryObjectuiv"));
+        constexpr unsigned kPassed = 0x8914, kResult = 0x8866; // SAMPLES_PASSED, QUERY_RESULT
+        static unsigned query = 0;
+        if (counts && !query)
+            reinterpret_cast<void (*)(int, unsigned*)>(eglGetProcAddress("glGenQueries"))(1, &query);
+        if (counts)
+            begin(kPassed, query);
+#endif
         if (d.mesh)
             glDrawElements(GL_TRIANGLES, int(d.count), GL_UNSIGNED_SHORT, reinterpret_cast<const void*>(uintptr_t(d.first) * 2));
         else
             glDrawArrays(GL_TRIANGLES, int(d.first), int(d.count));
+#ifndef __vita__
+        if (counts)
+            end(kPassed), counts->push_back(0), result(query, kResult, &counts->back());
+#endif
         if (one_by_one_)
             glFinish();
         stats.draws++, stats.tests += d.test != 1;

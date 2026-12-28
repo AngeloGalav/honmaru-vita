@@ -488,6 +488,7 @@ void Console::run() {
             const auto each = [](u32 us, const Helper::Idle& of) { return us / std::max<u32>(1, of.fields); };
             say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u); %u fields not drawn; the helper works %u us a field; idle at a field's start %u us, after %u at the one before's work (%u fields, %u without work); after an undrawn field %u us, after %u (%u, %u)", s.step / told, s.draw / told, s.lists / told, s.geometry / told, unseen,
                 helper_.worked_us() / told, each(one.idle_us, one), each(one.before_us, one), one.fields, one.none, each(two.idle_us, two), each(two.before_us, two), two.fields, two.none);
+            say("  the log's slowest write: %u us; %u lines lost", log_slowest(), log_lost());
             const u32 once = on_screen.once.exchange(0), twice = on_screen.twice.exchange(0), longer = on_screen.longer.exchange(0);
             const u32 speed = u32(told * 1001000000ull / all / 60); // in tenths of a percent
             if (pairs)
