@@ -95,3 +95,24 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
     Core 1 has the most room, some 10 ms of a 25 ms frame. **At 60 fps there would not be room for all of it** (**worked out**): 14.7 + 11 ms on core 1 are more than 16.7, so the picture's or the GS's thread has to get shorter too.
 - **Closed for now** by the core (2026-12-26): not built. It asked for the helper's idle time at the start of a step, lock off and on; the log has it from `51719a2d` on, not yet timed on the console.
 - **Measured** (console, `44f05b4a`, the demo's fight, 56 and 29 on stage 3): the helper stands idle for the first 5.3 to 6.2 ms of a step of 9 to 10.5, with the lock and without. Work left from the field before: next to none.
+
+## 9. The VS screen: long frames, and longer than it was - open, 2026-12-28
+
+- **Measured** (console, `5e05712c`, core `6ec18f6`, one run a stage, Kazuya and Xiaoyu in the demo; the logs are in `build/console/run-5e05712c`): from the fight's mode to its first picture 4.8 to 5.3 s in stages 0, 3, 4, 6 and 8, and 6.4 in stage 9. With core `169e995`
+  (`run-a50822b8`) it was 4.6 in stage 0, 4.4 in 3, 4.3 in 6 and 4.3 in 9.
+- In its last two seconds the game's thread has frames of 90 to 150 ms and averages of 20 to 42 ms: stage 0 129 and 106 ms, stage 4 91 and 115, stage 8 149 and 95, stage 9 115.
+- **Not known**: what they are. The joined meshes are new there; the log's own writes to the card, which the game's thread waited for until 2026-12-28, may be some of it (the build after has them on another thread).
+- **Asked for**: what the game's thread does in those frames, and to give it out over more of them or to the helper, or to do less of it.
+
+## 10. The beach's water in fewer layers - open, 2026-12-28
+
+- **Counted** (PC, `view --cover`, stage 5, files 57 and 64, frames 800 to 1120): 6.7 to 9.9 screens of pixels a picture, the most of the stages looked at. Of frame 960 (7.4 screens), draws 146 to 185 are pairs over the same number of pixels: one that adds and leaves no depth, then one that
+  blends by the picture's own alpha (source 4, destination 5 or 1) and leaves depth, some 2.9 screens in all.
+- They blend by the picture's alpha, so the port can't draw them at half the size as it does fog and light.
+- **Asked for**: what the pairs are for, and whether one draw with both textures, or none of the picture's alpha, comes to the same picture. **Not timed** on the console since core `17c0930`; a run with `89084d88` is under way.
+
+## 11. The game's thread where it is the longest - open, 2026-12-28
+
+- **Measured** (as 9), ms a frame, step and drawing: stage 8 10.6 and 3.5, stage 0 9.7 and 3.7, stage 14 9.6 and 4.5, stage 15 9.4 and 4.6, stage 4 9.0 and 3.3, stage 9 6.5 and 6.3. A frame is 16.7. Single seconds are longer: stage 14 12.7 and 4.8 (54.8 fps), stage 8 13.5 and 5.0 (52.5 fps).
+- The helper is idle for 1.0 to 1.9 ms at a step's start in the usual stages, 4.5 in Tekken Force, where it works 3.6 to 4.5 ms a frame.
+- **Asked for**: the step of stage 8 and of Tekken Force's full moments, and stage 9's drawing.
