@@ -2,12 +2,21 @@
 
 **New here? [NEXT-AGENT.md](NEXT-AGENT.md) first**: the state, what to do next and the rules.
 
+## 2026-12-28: core `6ec18f6`, and Tekken Force in the test
+
+- **Merged** (passed on by Angelo; the message's version was cut off to `f6`, `6ec18f6` is `speed/core`'s newest and the one that says all it names). It has `975935f` in it. Nothing had to change: the port does not call `gs::Images`.
+- **Compared (PC)** with `975935f`: the 67 pictures, and 33 more of stage 9, the same to the byte. Tekken Force, stages 12 to 15, 21 pictures each: 53 of 84 differ, none by more than 8 of 255 in over 8 pixels (the enemies' bones are in ordinary
+  floats now). AddressSanitizer: nothing in stages 12, 14 and 15. No wrong or old texture seen in stages 9 and 15; a moving model whose materials are held was not looked for.
+- **Tekken Force plays by itself** in the test (`fight.txt` kind 9, stages 12 to 15; `view --kind 9 --stage 14 --walks 1`): a press a second on the character select, then the player walks as in the core's `tools/fight_diff/script.h`. Stage 14 goes to
+  its end; in stage 15 a door stops it after the first enemies, so most of that test is a nearly empty room.
+- **Next test**: `build/timed/ready` = `5e05712c`, `3:3 0:3 4:3 6:3 8:3 9:3 14:3 15:3`. **Not run yet.** It takes the place of `b8f62304`, which was never run.
+
 ## 2026-12-27: core `975935f`: fewer draws
 
 - **Merged** (passed on by Angelo). Nothing had to change; `Recorder::joins()` says yes (`Look::joins`; `tools/view --joins 0`: as the game has them).
 - **Counted (PC)**, draws a picture, averages of ten, without and with joining: the airport 705 and 517, stage 1 534 and 326, the Jungle 648 and 528, stage 5 380 and 225, stage 6 401 and 254, stage 9 702 and 565, the story's fight 811 and 563. The corners kept for the chip are at most 1,500 more.
 - **Compared (PC, 67 pictures)**: without joining 9 differ from core `169e995`, in the airport and the story, where people stand behind the fight: mostly by 1 or 2 of 255 (the core poses them in ordinary floats now, its `docs/dev/PICTURE_FLOATS.md`). With joining, up to 303 pixels of the ten pictures measured by more than 8: far surfaces at nearly the same depth (the worst one looked at: a window).
-- **Next test**: `build/timed/ready` = `b8f62304`, trial 3 (all as it is played, nothing in turns), stages 0, 3, 4, 6, 8, 9. **Not run yet.**
+- **Next test**: `build/timed/ready` = `b8f62304`, trial 3 (all as it is played, nothing in turns), stages 0, 3, 4, 6, 8, 9. Never run: the newer core took its place, above.
 
 ## 2026-12-27: small effects no longer cost anything
 

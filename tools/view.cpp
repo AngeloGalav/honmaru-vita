@@ -156,7 +156,7 @@ int main(int argc, char** argv) {
         game.time_picture = times && f % 50 == 0;
         eyes.recorder.begin(frame);
         setup.before(game.ram(), f);
-        const Game::Shown shown = game.frame(scripted(pad, f), setup.second(f), f % draws == 0);
+        const Game::Shown shown = game.frame(scripted(pad, f) | setup.presses(game.ram(), f), setup.second(f), f % draws == 0);
         if (shown.unseen)
             unseen++;
         else

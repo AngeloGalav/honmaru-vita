@@ -191,7 +191,7 @@ bool Console::open(std::string& err) {
         tries(recorder_.look), say("fight test: trial %d", g_trial);
 #endif
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
-            s.at = 90, setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
+            s.at = 90, s.walks = s.kind == 9, setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
     }
     if (!(setup_.kind >= 0 ? game_->start(err, 2) : game_->start(err)))
         return false;
@@ -448,10 +448,11 @@ void Console::run() {
         counters.begin();
         Job& job = jobs_[turn];
         job.look = look_, job.two = pace.skipped();
+        u32 chosen = 0;
         if (!pace.skipped()) // (ram() would wait for the cloth of a field that was not drawn; what this sets is there by then)
-            setup_.before(game_->ram(), int(fields));
+            setup_.before(game_->ram(), int(fields)), chosen = setup_.presses(game_->ram(), int(fields));
         helper_.field_begins(pace.skipped());
-        job.shown = game_->frame(pad_word() | (script.empty() ? 0 : honmaru::scripted(script, int(fields))), {}, seen);
+        job.shown = game_->frame(pad_word() | chosen | (script.empty() ? 0 : honmaru::scripted(script, int(fields))), {}, seen);
         if (!job.shown.unseen)
             job.drawn.swap(now_);
         helper_.field_ends();

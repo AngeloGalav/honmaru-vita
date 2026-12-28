@@ -3,6 +3,8 @@
 // Buttons by a script, for the tools: "560:cross,700-720:down", by the frame.
 
 #include <algorithm>
+#include <bit>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
@@ -87,22 +89,38 @@ struct Setup {
     int stage = -1;           // of every fight of the ladder: 0 to 16
     int kind = -1, at = 230;  // the kind of game started from the main menu at that frame (0x1DD7F8), instead of by its buttons
     int files[2] = {-1, -1};  // the fighters' files (character and costume)
+    bool walks = false;       // in Tekken Force (kind 9, stages 12 to 15) the player walks through the stage by itself, never short of life or time
+    bool begun = false;
     std::string pad2;         // the second pad's buttons, when it is there
 
     bool option(const std::string& a, const std::string& value) {
         if (a == "--stage") stage = std::atoi(value.c_str());
         else if (a == "--kind") kind = std::atoi(value.c_str());
+        else if (a == "--at") at = std::atoi(value.c_str());
+        else if (a == "--walks") walks = std::atoi(value.c_str()) != 0;
         else if (a == "--pad2") pad2 = value;
         else if (a == "--files") return std::sscanf(value.c_str(), "%d,%d", &files[0], &files[1]) == 2;
         else return false;
         return true;
     }
-    static bool takes(const std::string& a) { return a == "--stage" || a == "--kind" || a == "--files" || a == "--pad2"; }
+    static bool takes(const std::string& a) { return a == "--stage" || a == "--kind" || a == "--walks" || a == "--at" || a == "--files" || a == "--pad2"; }
     std::optional<t4r::u32> second(int frame) const { return pad2.empty() ? std::nullopt : std::optional<t4r::u32>(scripted(pad2, frame)); }
 
-    void before(std::span<u8> ram, int frame) const {
+    // Who walks by itself also chooses by itself: a press a second on the character select, whoever is under the cursor.
+    u32 presses(std::span<const u8> ram, int frame) const {
+        const u32 mode = t4r::rd32(ram, 0x357D38);
+        return walks && kind == 9 && frame > at && frame % 60 == 0 && (mode == 6 || mode == 7) ? button("cross") : 0;
+    }
+
+    void before(std::span<u8> ram, int frame) {
         using namespace t4r;
-        if (stage >= 0)
+        const bool force = kind == 9;
+        begun |= rd32(ram, 0x357468) != 0;
+        if (force && stage >= 12 && !begun) // its place in the ladder, which has the stage; the game goes on from there
+            wr32(ram, 0x2A8C28, u32(stage - 12));
+        if (force && walks)
+            walk(ram, frame);
+        if (stage >= 0 && !force)
             for (u32 k = 0; k < 9; k++)
                 wr32(ram, 0x36C578 + 4 * k, u32(stage));
         if (kind >= 0 && frame == at) {
@@ -144,6 +162,27 @@ struct Setup {
                 wr32(ram, 0x36C5A4, rd16(ram, 0x30E102 + 0x1C * file));
             }
         }
+    }
+
+  private:
+    // As the core's tools/fight_diff/script.h has it: a hit is enough for its enemies; with none of them out it slides towards the goal. A door in stage 15 stops it.
+    static void walk(std::span<u8> ram, int frame) {
+        using namespace t4r;
+        if (rd32(ram, 0x2A8BF8) != 9 || rd32(ram, 0x357D44) != 13 || rd32(ram, 0x357468) == 0)
+            return;
+        const u32 block = rd32(ram, 0x357468), who = rd32(ram, block + 0x7A8);
+        wr32(ram, who + 0x6BC, rd32(ram, who + 0x6C0));
+        wr32(ram, 0x356064, std::max(rd32(ram, 0x356064), 1800u));
+        bool out = false;
+        for (u32 enemy = rd32(ram, block + 0x1B0); enemy != 0; enemy = rd32(ram, enemy + 12))
+            if (const u32 it = rd32(ram, enemy + 4); s32(rd32(ram, it + 0x6BC)) > 0)
+                wr32(ram, it + 0x6BC, frame % 120 == 0 ? 0 : 0x10000), out = true;
+        const float dx = rdf(ram, block + 0x7B0) - rdf(ram, who + 0xE00), dz = rdf(ram, block + 0x7B8) - rdf(ram, who + 0xE08);
+        const float far = std::hypot(dx, dz);
+        if (out || !(far > 200))
+            return;
+        for (const u32 place : {who, who + 0xE00}) // where its root and its body are
+            wr32(ram, place, std::bit_cast<u32>(rdf(ram, place) + dx / far * 160)), wr32(ram, place + 8, std::bit_cast<u32>(rdf(ram, place + 8) + dz / far * 160));
     }
 };
 
