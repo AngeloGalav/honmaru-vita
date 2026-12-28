@@ -1239,7 +1239,7 @@ float Recorder::shows(const Draw& d, const float (&at)[3][3]) {
 // Fog and light in many layers over each other cost the chip a whole picture for each (the foggy stage: up to nine of them). They are soft: such a run,
 // where it is long enough to be worth leaving the target for, is drawn with half the pixels each way, behind what is nearer, and laid over the picture once.
 void Recorder::small_ones(Frame& f) {
-    constexpr double kWorth = 1.6; // pictures: leaving the target and coming back is to write all of it and read it again, colours and depth
+    const double worth = look.worth; // leaving the target and coming back is to write all of it and read it again, colours and depth
     // What a later draw blends by, the target's own alpha, has to be as the game leaves it.
     size_t from = 0;
     for (size_t k = 0; k < f.draws.size(); k++)
@@ -1260,7 +1260,7 @@ void Recorder::small_ones(Frame& f) {
                 break;
         }
         const TargetSize& t = targets_[f.draws[k].target];
-        if (area >= kWorth * t.w * t.h) {
+        if (area >= worth * t.w * t.h) {
             // What is little goes before them all: each run is a way to the small picture and back.
             const auto at = f.draws.begin();
             k = size_t(std::stable_partition(at + ptrdiff_t(k), at + ptrdiff_t(to), [](const Draw& d) { return d.little; }) - at);

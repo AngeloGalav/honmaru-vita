@@ -17,7 +17,13 @@
   - **Verified on the PC**: pixels put out in stage 9, 17 pictures of a fight: the worst 10.67 to 6.54, 10.05 to 6.10, 9.84 to 6.39 screens; those that were at 6 stay. Of 77 pictures 5 differ, all in stage 9, at most 1,660 pixels by more than 8. **Unknown**: what it gives on the console.
 - **The log of a test says more**: `late:`, each second, how many pictures stayed over one refresh, in how many a thread or the chip had over 16.7 ms and which had the most, and the clocks. Trial 5 is trial 3, and once, 900 pictures into the fight, each sort of layer's cost on the chip (the picture stands still for it). `build/fighttest/late.py` sums it up.
 - **Clocks**: `main.cpp` asks for 444, 222, 222 and 166 MHz, the highest official ones. That they hold in a fight is what the test's log is to say.
-- **Next test**: `build/timed/ready` = `418fd146`, `9:5 6:5 3:5 5:3 0:3 4:3 8:3`. **Not run yet.** (`afbac689`, trial 4, was never run.)
+- **Run: `418fd146`** (2026-12-28, 7 fights, no crash; `build/fighttest/run-418fd146`). **Verified**, the same seconds of the demo's fight as in the runs before (`build/fighttest/same.py`):
+  - Before, now, fps: against `89084d88`: stage 9 50.0, 48.8; 6 53.3, 53.9; 5 57.8, 57.1; 3 54.7, 55.0. Against `5e05712c`: stage 0 58.9, 59.7; 4 58.5, 59.1; 8 58.7, 59.5. Draws: 12 to 27 % fewer, but for stages 5 and 6.
+  - Pictures that stayed longer than one refresh: stage 9 310 of 1,256, 6 231 of 1,425, 3 206 of 1,550, 5 60 of 1,790, 8 11 of 1,975, 0 6 of 1,817, 4 4 of 2,015. The clocks are 444, 222, 222, 166 in every second.
+  - **The arena's `gathers` is a loss**: 11 scenes in place of 8, and up to 7 fps less in those seconds (49.8 to 44.8, 52.2 to 45.3). It is off now. The pixels are not what the arena costs: with a corner of the picture only it is 24.1 ms of 28.3 (stage 6: 11.7 of 19.5, stage 3: 13.1 of 27.0).
+  - What it costs (one picture, chip and giving together; what is left out, ms saved; they don't add up). Stage 9: small beams 4.0, arena's screens 2.5 (1 draw), thrown shadows 2.2 (2 draws), lit and mirrors 6.9. **Inferred**: changes of target. Stage 6: small fog 3.8, flat over 2.1, tested 3.2. Stage 3: leaves (tested, depth, fog) 7.2, "mesh over fog" 3.2, nothing tested 4.2, each pair as one untested draw 4.6.
+  - **The log's "over 16.7 ms" is of no use** at a steady 60: the chip is done now a little sooner, now later, and half were counted (stage 8: 975 of 2,087, with 11 late). It is 18.5 ms now.
+- **Next test**: `build/timed/ready` = `a91e4cd5`: `9:2` (small effects on and off in turns), `6:6 5:6 3:6` (from 1.6 and from 3.2 pictures in turns). **Not run yet.**
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 
 ## 2026-12-28: single long frames, and the arena's light

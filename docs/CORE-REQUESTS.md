@@ -129,3 +129,9 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
 - **Can one shader read both textures?** Yes. It would work out the mask's alpha itself in place of reading it back from the picture.
 - **Needed from the core**, for a pair whose triangles are the very same: one part with both layers' textures, coordinates and scrolls, both blends, and a word that nothing later in the picture reads the mask. Pairs with only partly the same triangles would have to stay two draws.
 - **What it could give**: at most the 1.0 to 1.5 screens of 7.4 to 8.9 that "mesh adds" has there (the core counted 1.17 in frame 960). In `89084d88` the beach is held up by the game's thread during splashes. So **not now**; to be asked for again if a log shows the chip as the slow one there.
+
+## 13. A freeze as each fighter first appears - open, 2026-12-28
+
+- **Verified** (`418fd146`, stage 4; `5e05712c` alike): one frame of 180 ms at 13.2 s and one of 204 ms at 16.4 s, on the game's thread, in its drawing. In those two seconds "rigs" has some 160 ms more, waited for or by the game itself; in the others nothing.
+- **Inferred**: a fighter's meshes are made when it is first drawn, at each one's introduction.
+- **Asked for**: to have them made during the VS screen, whose length does not matter (Angelo).

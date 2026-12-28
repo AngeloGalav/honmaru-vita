@@ -74,12 +74,13 @@ bool Settings::save(const std::string& path) const {
 #ifdef HONMARU_FIGHT_TEST
 static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
 // What is tried, by the fifth number of fight.txt and the way of these two seconds: docs/HANDOFF.md, 2026-12-26.
-static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light; 5: as 3, and what each sort of layer costs the chip, once, 15 s into the fight
+static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light; 5: as 3, and what each sort of layer costs the chip, once, 15 s into the fight; 6: as 3, small effects from 1.6 and from 3.2 pictures of them in turns
 static std::atomic<int> g_way{0};
 static std::atomic<bool> g_seen{false};
 static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
-    look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3 || g_trial == 5;
+    look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3 || g_trial >= 5;
+    look.worth = g_trial == 6 && g_way == 1 ? 3.2f : 1.6f;
     look.small_shadows = look.small_mists || g_trial == 4;
 }
 #endif
@@ -426,7 +427,7 @@ void Console::draw_pictures() {
         if (any) {
             const u32 chip = t2 - (s32(begun - done) > 0 ? begun : done), most = std::max({one[0], one[1], one[2], chip});
             ++slow.pictures;
-            if (most > 16700)
+            if (most > 18500) // a steady 60 has the chip done now a little sooner, now a little later than 16.7 ms
                 ++slow.over, ++(most == chip ? slow.chip : most == one[0] ? slow.game : most == one[1] ? slow.gs : slow.picture);
         }
         done = t2, begun = t0, one[0] = frames_[turn].game_us, one[1] = frames_[turn].gs_us, one[2] = spent;
@@ -510,7 +511,7 @@ void Console::run() {
             const auto each = [](u32 us, const Helper::Idle& of) { return us / std::max<u32>(1, of.fields); };
             say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u); %u fields not drawn; the helper works %u us a field; idle at a field's start %u us, after %u at the one before's work (%u fields, %u without work); after an undrawn field %u us, after %u (%u, %u)", s.step / told, s.draw / told, s.lists / told, s.geometry / told, unseen,
                 helper_.worked_us() / told, each(one.idle_us, one), each(one.before_us, one), one.fields, one.none, each(two.idle_us, two), each(two.before_us, two), two.fields, two.none);
-            say("  late: %u of %u pictures stayed longer than one refresh; %u of %u over 16.7 ms, the slowest for them the game %u, the GS %u, the picture %u, the chip %u; clocks %d %d %d %d", on_screen.late.exchange(0), on_screen.shown.exchange(0),
+            say("  late: %u of %u pictures stayed longer than one refresh; %u of %u over 18.5 ms, the slowest for them the game %u, the GS %u, the picture %u, the chip %u; clocks %d %d %d %d", on_screen.late.exchange(0), on_screen.shown.exchange(0),
                 slow.over.exchange(0), slow.pictures.exchange(0), slow.game.exchange(0), slow.gs.exchange(0), slow.picture.exchange(0), slow.chip.exchange(0), scePowerGetArmClockFrequency(), scePowerGetBusClockFrequency(),
                 scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency());
             say("  the log's slowest write: %u us; %u lines lost", log_slowest(), log_lost());
