@@ -97,6 +97,7 @@ struct Draw {
     u16 target = 0, source = kNoSlot, texture = kNoSlot; // `source`: a target as the texture
     float area = 0;         // pixels of the target it covers, about, of what `small` could be: what is behind others too
     bool small = false;     // of a run that is drawn into a smaller picture first, which then goes over this one (Recorder::small_ones)
+    bool little = false; // leaves a depth between soft pieces, and covers next to nothing (Recorder::small_ones)
     bool copy = false;      // the source is the target itself: a copy of it as it is before the draw
     bool again = false;     // no new one: the picture as the copy before had it. All pieces of a sword's trail see the same
     s16 clip[4] = {};       // x, y, w, h in the target's pixels
@@ -152,6 +153,7 @@ struct Frame {
     float fade[4] = {};       // its colour and how much of it
     float shape = 0;          // width over height; 0: the screen's
     int number = 0;
+    u32 game_us = 0, gs_us = 0; // what it took the threads before this one
     bool two = false; // it stands for two fields: the 30 fps lock
     struct {
         u32 prims = 0, texels = 0, lost = 0;
@@ -173,6 +175,8 @@ public:
         bool unseen = false;    // the second draw of a pair too when all it does is to put nothing over what is there
         bool tight = true;      // a thrown shadow asks only the pixels it can fall on, not all of the ground
         bool solid = true;      // the core takes what is solid out of the stage's blended models (gs::Painter::solids); asked when a model is first seen
+        bool gathers = true; // soft pieces with something little between them are one run for small_mists
+        bool leaves_out = true; // does not get what lies wholly beside the picture (gs::Painter::leaves_out)
         bool joins = true;      // and may join what is drawn alike (gs::Painter::joins)
         bool direct = true; // what goes over a fight's picture is drawn into it (Recorder::straight); false: into a copy, as the game has it
         bool small_shadows = true; // the silhouettes of the thrown shadows with half the pixels each way
@@ -192,6 +196,8 @@ public:
     bool solids() override { return look.solid; }
     bool joins() override { return look.joins; }
     void mesh(const gs::DrawState& state, const gs::Mesh& mesh, const gs::MeshPart& part, const gs::MeshPlace& place) override;
+    bool leaves_out() override { return look.leaves_out; }
+    void left_out(const gs::DrawState& state, const gs::Mesh& mesh, const gs::MeshPart& part, const gs::MeshPlace& place) override;
     // A coming fight's, during the VS screen: to the chip with the picture that is written now.
     void prepare(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal) override;
     Meshes meshes; // the room there is for them; none: they come as strips
@@ -247,6 +253,8 @@ private:
     Area& area_of(u64 key, bool& measure); // the next one's
     std::unordered_map<u64, Area> areas_;
     u32 measured_ = 0;
+    float step_of(const gs::DrawState& d, bool leaves_depth, const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place);
+    static void alphas_of(const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place, int& low, int& high);
     static float covers(const Draw& d, const TargetSize& on, const float (&x)[3], const float (&y)[3]);
     static float shows(const Draw& d, const float (&at)[3][3]);
     std::vector<Draw> sorted_;

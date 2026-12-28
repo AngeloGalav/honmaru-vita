@@ -773,30 +773,11 @@ u32 Recorder::layer_on(u64 key) {
     }
 }
 
-void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place) {
-    if (!to_ || !d.fb || d.ztst == 0)
-        return;
-    Frame& f = *to_;
-    f.stats.prims += part.count / 3, f.stats.meshes += part.count / 3;
-    const auto alpha = [&](u8 a) { return int(std::clamp(float(a) * place.alpha, 0.0f, 255.0f)); };
-    const gs::MeshJoints* const joints = m.pairs ? place.joints : nullptr;
-    const int a0 = joints ? int(std::clamp(joints->ambient[3] * 128, 0.0f, 255.0f)) : alpha(part.low), a1 = joints ? a0 : alpha(part.high);
-    const gs::MeshShade* const shade = part.shade >= 0 && place.lit ? &m.shades[size_t(part.shade)] : nullptr;
-    const int one = m.pairs == 2 ? 128 : shade && shade->thrown ? (shade->thrown == 1 ? 128 : 0) : -1; // the same for all of it
-    const Ready* const known = noted(d, one >= 0 ? one : std::min(a0, a1), one >= 0 ? one : std::max(a0, a1));
-    if (!known)
-        return;
-    Ready r = *known;
-    Draw& o = r.draw;
-    const Put& put = last_; // takes() has just been asked
-    const TargetSize& on = targets_[o.target];
-    // The GS's pixels to the target's space, from -1 to 1: x times one and w times another. The game draws
-    // a place again for a layer over it, at the same depth: strips have it in whole steps, so what is under is put a step farther here
-    // and what goes over it a step nearer.
-    const float sx = scale_x_ * d.narrow * 2 / float(on.w), tx = (d.aside * scale_x_ + mid_x_) * 2 / float(on.w) - 1, sy = scale_y_ * 2 / float(on.h), ty = mid_y_ * 2 / float(on.h) - 1;
+// How many of the GS's own steps of depth nearer a part goes, and what is counted for those after it.
+float Recorder::step_of(const gs::DrawState& d, bool leaves_depth, const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place) {
     // The chip's own rounding is not the same for every program (a sixteenth of a step): one layer over another that has left its depth goes a
     // little nearer still. Without it they come and go on the console.
-    if (const u32 whose = joints ? place.id : 0; over_id_ != whose || std::memcmp(over_, place.clip, sizeof over_) != 0) {
+    if (const u32 whose = m.pairs && place.joints ? place.id : 0; over_id_ != whose || std::memcmp(over_, place.clip, sizeof over_) != 0) {
         std::memcpy(over_, place.clip, sizeof over_), over_id_ = whose, layers_ = 0;
         u32 words[16];
         std::memcpy(words, place.clip, sizeof words);
@@ -809,7 +790,7 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
     // What must be nearer than what is there (ztst 3: thrown shadows) is not to darken a place twice: always the same step, and not counted.
     const bool once = d.ztst == 3;
     const bool over = d.abe || d.layer; // what is solid of a blended model lies as near as the rest of it (docs/dev/PAINTER_CONTRACT.md of the core)
-    if (over && !once && o.depth_write && part.count) {
+    if (over && !once && leaves_depth && part.count) {
         u32 words[3];
         std::memcpy(words, &m.corners[m.order[part.first]].x, sizeof words);
         u64 key = over_key_ + part.count;
@@ -817,8 +798,52 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
             key = (key ^ w) * 0x9E3779B97F4A7C15ull, key ^= key >> 29;
         again = layer_on(key);
     }
-    const float step = !over ? -1.0f : once ? 1.0f : 1.0f + 0.25f * float(std::min(layers_, 3u) + std::min(again, 3u));
-    layers_ += over && !once && o.depth_write;
+    const u32 before = layers_;
+    layers_ += over && !once && leaves_depth;
+    return !over ? -1.0f : once ? 1.0f : 1.0f + 0.25f * float(std::min(before, 3u) + std::min(again, 3u));
+}
+
+// The least and the greatest alpha of its corners.
+void Recorder::alphas_of(const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place, int& low, int& high) {
+    const auto alpha = [&](u8 a) { return int(std::clamp(float(a) * place.alpha, 0.0f, 255.0f)); };
+    const gs::MeshJoints* const joints = m.pairs ? place.joints : nullptr;
+    const int a0 = joints ? int(std::clamp(joints->ambient[3] * 128, 0.0f, 255.0f)) : alpha(part.low), a1 = joints ? a0 : alpha(part.high);
+    const gs::MeshShade* const shade = part.shade >= 0 && place.lit ? &m.shades[size_t(part.shade)] : nullptr;
+    const int one = m.pairs == 2 ? 128 : shade && shade->thrown ? (shade->thrown == 1 ? 128 : 0) : -1; // the same for all of it
+    low = one >= 0 ? one : std::min(a0, a1), high = one >= 0 ? one : std::max(a0, a1);
+}
+
+// Beside the picture, so not drawn; but what comes after it on the same model lies as many steps nearer as if it had been.
+void Recorder::left_out(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place) {
+    if (!to_ || !d.fb || d.ztst == 0)
+        return;
+    int low = 0, high = 0;
+    alphas_of(m, part, place, low, high);
+    if (const Ready* const r = noted(d, low, high))
+        step_of(d, r->draw.depth_write, m, part, place);
+}
+
+void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place) {
+    if (!to_ || !d.fb || d.ztst == 0)
+        return;
+    Frame& f = *to_;
+    f.stats.prims += part.count / 3, f.stats.meshes += part.count / 3;
+    const gs::MeshJoints* const joints = m.pairs ? place.joints : nullptr;
+    const gs::MeshShade* const shade = part.shade >= 0 && place.lit ? &m.shades[size_t(part.shade)] : nullptr;
+    int low = 0, high = 0;
+    alphas_of(m, part, place, low, high);
+    const Ready* const known = noted(d, low, high);
+    if (!known)
+        return;
+    Ready r = *known;
+    Draw& o = r.draw;
+    const Put& put = last_; // takes() has just been asked
+    const TargetSize& on = targets_[o.target];
+    // The GS's pixels to the target's space, from -1 to 1: x times one and w times another. The game draws
+    // a place again for a layer over it, at the same depth: strips have it in whole steps, so what is under is put a step farther here
+    // and what goes over it a step nearer.
+    const float sx = scale_x_ * d.narrow * 2 / float(on.w), tx = (d.aside * scale_x_ + mid_x_) * 2 / float(on.w) - 1, sy = scale_y_ * 2 / float(on.h), ty = mid_y_ * 2 / float(on.h) - 1;
+    const float step = step_of(d, o.depth_write, m, part, place);
     const float deep = d.zmax == 0xFFFF ? 65536.0f : d.zmax == 0xFFFFFF ? 16777216.0f : 4294967296.0f;
     Place p;
     for (int k = 0; k < 4; k++) {
@@ -889,10 +914,8 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
         cast(o.target, m, f.joints.back(), p, place.id);
     if (look.tight && o.thrown && !o.wrap && o.blend && o.source < casts_.size())
         reach(casts_[o.source], m, part, place.lit->view, o.map, p.row, on, o.clip);
-    bool measure = false;
-    Area* const about = look.small_mists && soft(o) && !(o.depth_write && r.passes && !r.fails) ? &area_of(u64(m.id) << 24 ^ part.first, measure) : nullptr;
-    if (measure) { // by some of its triangles
-        const u32 every = std::max(1u, part.count / 3 / 16), size = m.bones ? 2 : 1;
+    const auto shown = [&](u32 every) { // how many pixels, by one in so many of its triangles
+        const u32 size = m.bones ? 2 : 1;
         float area = 0;
         for (u32 k = 0; k + 2 < part.count; k += 3 * every) {
             float at_screen[3][3]; // of the GL's own numbers: x, y and w
@@ -903,8 +926,16 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
             }
             area += shows(o, at_screen) * float(on.w) * float(on.h);
         }
-        about->area = area * float(every);
-    }
+        return area * float(every);
+    };
+    // The arena has a lamp's few pixels between the beams of one lamp and the next, which are some four pictures together.
+    if (look.gathers && look.small_mists && o.depth_write && o.blend && !o.subtract && part.count <= 12 && !place.skin && !joints && !shade && o.dst == Draw::kLessSrcAlpha && !f.draws.empty() &&
+        f.draws.back().target == o.target && may_be_small(f.draws.back()))
+        o.little = shown(1) < 0.01f * float(on.w) * float(on.h);
+    bool measure = false;
+    Area* const about = look.small_mists && soft(o) && !(o.depth_write && r.passes && !r.fails) ? &area_of(u64(m.id) << 24 ^ part.first, measure) : nullptr;
+    if (measure)
+        about->area = shown(std::max(1u, part.count / 3 / 16));
     o.area = about ? about->area : 0;
     write(d, r, put.order + part.first, part.count);
 }
@@ -1002,7 +1033,7 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         copied_ = d.tex, copied_to_ = o.target;
     for (size_t k = 0; k < n; k++)
         if (goes_on)
-            f.draws[f.draws.size() - n + k].count += count, f.draws[f.draws.size() - n + k].area += now[k].area;
+            f.draws[f.draws.size() - n + k].count += count, f.draws[f.draws.size() - n + k].area += now[k].area, f.draws[f.draws.size() - n + k].little &= now[k].little;
         else
             f.draws.push_back(now[k]);
 }
@@ -1222,12 +1253,20 @@ void Recorder::small_ones(Frame& f) {
         }
         size_t to = k;
         double area = 0;
-        for (; to < f.draws.size() && may_be_small(f.draws[to]) && f.draws[to].target == f.draws[k].target; to++)
-            area += f.draws[to].area;
+        for (size_t n = k; n < f.draws.size() && f.draws[n].target == f.draws[k].target; n++) {
+            if (may_be_small(f.draws[n]))
+                area += f.draws[n].area, to = n + 1;
+            else if (!f.draws[n].little)
+                break;
+        }
         const TargetSize& t = targets_[f.draws[k].target];
-        if (area >= kWorth * t.w * t.h)
+        if (area >= kWorth * t.w * t.h) {
+            // What is little goes before them all: each run is a way to the small picture and back.
+            const auto at = f.draws.begin();
+            k = size_t(std::stable_partition(at + ptrdiff_t(k), at + ptrdiff_t(to), [](const Draw& d) { return d.little; }) - at);
             for (size_t n = k; n < to; n++)
                 f.draws[n].small = true, f.stats.small++;
+        }
         k = to;
     }
 }

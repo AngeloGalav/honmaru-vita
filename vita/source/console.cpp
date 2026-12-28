@@ -74,12 +74,12 @@ bool Settings::save(const std::string& path) const {
 #ifdef HONMARU_FIGHT_TEST
 static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
 // What is tried, by the fifth number of fight.txt and the way of these two seconds: docs/HANDOFF.md, 2026-12-26.
-static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light
+static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light; 5: as 3, and what each sort of layer costs the chip, once, 15 s into the fight
 static std::atomic<int> g_way{0};
 static std::atomic<bool> g_seen{false};
 static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
-    look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3;
+    look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3 || g_trial == 5;
     look.small_shadows = look.small_mists || g_trial == 4;
 }
 #endif
@@ -189,7 +189,7 @@ bool Console::open(std::string& err) {
         honmaru::Setup s;
 #ifdef HONMARU_FIGHT_TEST
         std::sscanf(line.c_str(), "%*d %*d %*d %*d %d", &g_trial);
-        tries(recorder_.look), say("fight test: trial %d", g_trial);
+        tries(recorder_.look), cost_ |= g_trial == 5, say("fight test: trial %d", g_trial);
 #endif
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
             s.at = 90, s.walks = s.kind == 9, setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
@@ -273,16 +273,23 @@ struct {
     std::atomic<bool> two[8] = {}; // by the picture's number; at most three are under way
     std::atomic<u32> fence[8] = {}; // the chip's count once it has drawn it
     std::atomic<u32> given{0};
+    std::atomic<u32> shown{0}, late{0}; // pictures for one field, and those that stayed for more than one refresh
     std::atomic<u32> once{0}, twice{0}, longer{0}; // pictures for two fields: how many stayed for one refresh, two, more
     u32 turn = 0;
     int since = 0;
     bool was_two = false;
     Shows shows;
 } on_screen;
+// Pictures of which a thread or the chip had more than a field's 16.7 ms to do, and which of them the most.
+struct {
+    std::atomic<u32> pictures{0}, over{0}, game{0}, gs{0}, picture{0}, chip{0};
+} slow;
 void next_on_screen(void*) {
     const int count = sceDisplayGetVcount(), stayed = count - on_screen.since;
     if (on_screen.was_two)
         ++(stayed < 2 ? on_screen.once : stayed == 2 ? on_screen.twice : on_screen.longer);
+    else
+        ++on_screen.shown, on_screen.late += stayed > 1;
     const bool two = on_screen.two[on_screen.turn++ % 8];
     on_screen.since = count, on_screen.was_two = two;
     const u32 next = on_screen.turn;
@@ -313,12 +320,12 @@ void Console::write_pictures() {
 #endif
         recorder_.begin(f);
         job.drawn.play();
-        f.two = job.two;
+        f.two = job.two, f.game_us = job.game_us;
         recorder_.end(job.shown.fade, job.shown.painted ? job.shown.fade_amount : 1.0f, job.shown.again);
         used_ = f.used, prims_ = f.stats.prims, meshes_ = f.stats.meshes, strips_ = f.stats.strips, lost_ = f.stats.lost, texture_kb_ = u32(recorder_.texture_bytes() / 1024);
         counters.end();
         const u32 spent = now_us() - t0;
-        writing_us_ += spent;
+        writing_us_ += spent, f.gs_us = spent;
         if (spent > writing_most_)
             writing_most_ = spent;
         ready_.raise();
@@ -396,7 +403,11 @@ void Console::draw_pictures() {
                 fought++, quiet = 0;
             else if (++quiet > 30)
                 fought = 0;
+#ifdef HONMARU_FIGHT_TEST
+            if (fought == 900)
+#else
             if (fought == 200)
+#endif
                 screen_.cost(f);
         }
         const u32 spent = now_us() - t0;
@@ -409,8 +420,18 @@ void Console::draw_pictures() {
         on_screen.fence[on_screen.given % 8] = mine, ++on_screen.given;
         while (any && s32(*query_fence.address - before) < 0)
             sceKernelDelayThread(150);
+        // The picture before this one is done: the chip was at it since the one before that, or since it was begun, if that was later.
+        static u32 done = 0, begun = 0, one[3] = {};
+        const u32 t2 = now_us();
+        if (any) {
+            const u32 chip = t2 - (s32(begun - done) > 0 ? begun : done), most = std::max({one[0], one[1], one[2], chip});
+            ++slow.pictures;
+            if (most > 16700)
+                ++slow.over, ++(most == chip ? slow.chip : most == one[0] ? slow.game : most == one[1] ? slow.gs : slow.picture);
+        }
+        done = t2, begun = t0, one[0] = frames_[turn].game_us, one[1] = frames_[turn].gs_us, one[2] = spent;
         before = mine;
-        chip_us_ += now_us() - t1, picture_us_ += spent, shown_++;
+        chip_us_ += t2 - t1, picture_us_ += spent, shown_++;
         if (spent > picture_most_)
             picture_most_ = spent;
         draws_ = screen_.stats.draws, scenes_ = screen_.stats.scenes;
@@ -455,7 +476,7 @@ void Console::run() {
         helper_.field_begins(pace.skipped());
         job.shown = game_->frame(pad_word() | chosen | (script.empty() ? 0 : honmaru::scripted(script, int(fields))), {}, seen);
         if (!job.shown.unseen)
-            job.drawn.swap(now_);
+            job.drawn.swap(now_), job.game_us = now_us() - t1;
         helper_.field_ends();
         game_->sound().end_field();
         counters.end();
@@ -489,6 +510,9 @@ void Console::run() {
             const auto each = [](u32 us, const Helper::Idle& of) { return us / std::max<u32>(1, of.fields); };
             say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u); %u fields not drawn; the helper works %u us a field; idle at a field's start %u us, after %u at the one before's work (%u fields, %u without work); after an undrawn field %u us, after %u (%u, %u)", s.step / told, s.draw / told, s.lists / told, s.geometry / told, unseen,
                 helper_.worked_us() / told, each(one.idle_us, one), each(one.before_us, one), one.fields, one.none, each(two.idle_us, two), each(two.before_us, two), two.fields, two.none);
+            say("  late: %u of %u pictures stayed longer than one refresh; %u of %u over 16.7 ms, the slowest for them the game %u, the GS %u, the picture %u, the chip %u; clocks %d %d %d %d", on_screen.late.exchange(0), on_screen.shown.exchange(0),
+                slow.over.exchange(0), slow.pictures.exchange(0), slow.game.exchange(0), slow.gs.exchange(0), slow.picture.exchange(0), slow.chip.exchange(0), scePowerGetArmClockFrequency(), scePowerGetBusClockFrequency(),
+                scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency());
             say("  the log's slowest write: %u us; %u lines lost", log_slowest(), log_lost());
             const u32 once = on_screen.once.exchange(0), twice = on_screen.twice.exchange(0), longer = on_screen.longer.exchange(0);
             const u32 speed = u32(told * 1001000000ull / all / 60); // in tenths of a percent
@@ -497,7 +521,7 @@ void Console::run() {
                     unsigned((told - unseen) * 1000000ull / all), unsigned((told - unseen) * 10000000ull / all % 10), pairs_us / pairs, pairs_most, pairs_late, pairs, twice, longer, once);
 #ifdef HONMARU_SIDE_TIMES // a core with counters in platform/side.h (tools/time_side.py)
             if (game_->mode() == 4) {
-                static constexpr const char* kNames[] = {"motion", "pose", "cloth", "people", "sprites", "rigs", "stage", "flocks"};
+                static constexpr const char* kNames[] = {"motion", "pose", "cloth", "people", "poses", "sprites", "rigs", "stage", "flocks"};
                 std::string line;
                 for (u32 k = 0; k < std::size(kNames); k++) {
                     char of[80];

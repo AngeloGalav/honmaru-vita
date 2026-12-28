@@ -11,7 +11,13 @@
 - **The beach's droplets** (Angelo's own finding, and the log's): its three worst seconds, 52.7, 49.1 and 50.7 fps, are peaks of loose corners, 3,672, 1,542 and 3,471 where 350 to 1,200 is usual. In them the game's thread takes 15.3 to 16.9 ms, its longest frame 20 to 25: over one picture's 16.7. The helper's sprites
   take 2.6 to 3.6 ms, 0.8 to 1.3 otherwise. In two of the three there are 7 scenes in place of 4: the droplets go to the small picture (`small_ones`), and the wait for the chip is 5.8 and 7.9 ms. **Unknown** whether the small picture helps or hurts there; to be timed.
 - **The Jungle's droplets** (Angelo): the same, at 39 to 42 s of the log in both builds: 47 to 50 fps, 7 scenes.
-- **Next test**: `build/timed/ready` = `afbac689`, trial 4 (as it is played, but fog and light at their full size), `5:4 3:4`, to be laid beside `89084d88` second by second. **Not run yet.**
+- **Core `b0306f3` merged** (Angelo passed it on, 2026-12-28), with `leaves_out` on. A part left out is still counted for the steps of depth (`Recorder::left_out`, `step_of`).
+  - **Verified on the PC**: 77 pictures of stages 0, 1, 3, 5, 6, 9 and a story fight, with the parts and without, small effects off: 76 the same to the byte, one 48 pixels off. With small effects 9 differ, as what is hidden of an effect no longer counts for whether it is drawn small: at most 1,297 pixels by more than 8. ASan clean.
+- **The arena's beams, again**: a lamp's quad of six corners, which leaves a depth, came between the beams of one lamp and those of the next, so some 4 pictures of beams were seven runs, each too small to be halved. Such a piece (under 1 % of the picture) goes before the run now (`Draw::little`, `Look::gathers`).
+  - **Verified on the PC**: pixels put out in stage 9, 17 pictures of a fight: the worst 10.67 to 6.54, 10.05 to 6.10, 9.84 to 6.39 screens; those that were at 6 stay. Of 77 pictures 5 differ, all in stage 9, at most 1,660 pixels by more than 8. **Unknown**: what it gives on the console.
+- **The log of a test says more**: `late:`, each second, how many pictures stayed over one refresh, in how many a thread or the chip had over 16.7 ms and which had the most, and the clocks. Trial 5 is trial 3, and once, 900 pictures into the fight, each sort of layer's cost on the chip (the picture stands still for it). `build/fighttest/late.py` sums it up.
+- **Clocks**: `main.cpp` asks for 444, 222, 222 and 166 MHz, the highest official ones. That they hold in a fight is what the test's log is to say.
+- **Next test**: `build/timed/ready` = `418fd146`, `9:5 6:5 3:5 5:3 0:3 4:3 8:3`. **Not run yet.** (`afbac689`, trial 4, was never run.)
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 
 ## 2026-12-28: single long frames, and the arena's light

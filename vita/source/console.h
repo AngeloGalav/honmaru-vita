@@ -189,6 +189,7 @@ private:
         Recorder::Look look;
         Game::Shown shown;
         bool two = false; // the field before it was not drawn
+        u32 game_us = 0;
     } jobs_[2]{Job(recorder_), Job(recorder_)};
     gs::Later now_{recorder_};
     Recorder::Look look_;

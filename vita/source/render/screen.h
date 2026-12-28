@@ -29,6 +29,7 @@ public:
     u32 check(const Frame& frame, const std::function<void(const char* name, int w, int h, const u32* px)>& keep);
     // For measuring: what the parts of the picture cost the chip, in the log (chip.cpp). It takes some ten seconds.
     void cost(const Frame& frame);
+    static std::string sort_of(const Draw& d, const Frame& frame); // what sort of layer it is, in words
     // For testing, after draw(): keeps a picture with something black that neither the one before nor the next has.
     void flashes(const Frame& frame, const std::function<void(const char* name, int w, int h, const u32* px)>& keep);
     struct {

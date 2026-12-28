@@ -16,6 +16,7 @@
 #endif
 
 #include "render/screen.h"
+#include "scene/canvas.h"
 
 namespace t4r {
 void say(const char* format, ...);
@@ -28,6 +29,15 @@ u32 now_us() {
 #endif
 }
 } // namespace
+
+std::string Screen::sort_of(const Draw& d, const Frame& f) {
+    const u32 key = f.targets[d.target].key;
+    std::string s = key == 0 ? "" : key == 0x15B ? "arena's screen: " : key >= Canvas::kScreen ? "screen: " : "shadow map: ";
+    s += d.small ? "small " : "", s += d.skin ? "fighter" : d.joint ? "joint" : d.mesh ? "mesh" : "flat";
+    s += !d.blend ? " solid" : d.src == Draw::kDstAlpha || d.dst == Draw::kDstAlpha || d.dst == Draw::kLessDstAlpha ? " by the mask" : d.dst == Draw::kOne ? " adds" : d.lift ? " lifts" : " over";
+    s += d.test != 1 ? " tested" : "", s += d.depth_write ? " depth" : "", s += d.shaded() ? d.env ? " mirror" : d.thrown ? " shadow" : " lit" : "", s += d.fog ? " fog" : "";
+    return s;
+}
 
 void Screen::cost(const Frame& f) {
     std::vector<u32> had; // the programs there are: those made for this go again
@@ -92,8 +102,15 @@ void Screen::cost(const Frame& f) {
                     change(t.draws.back());
             }
         const Time it = time(4);
-        say("cost: %-28s %6u us (%+d), %u to give it, %u draws", name, it.all, int(it.all - whole.all), it.given, u32(t.draws.size()));
+        say("cost: %-34s %6u us (%+d), %u to give it, %u draws", name, it.all, int(it.all - whole.all), it.given, u32(t.draws.size()));
     };
+    // Each sort of layer left out by itself.
+    std::vector<std::string> sorts;
+    for (const Draw& d : f.draws)
+        if (const std::string s = sort_of(d, f); std::find(sorts.begin(), sorts.end(), s) == sorts.end())
+            sorts.push_back(s);
+    for (const std::string& s : sorts)
+        part(("- " + s).c_str(), [&](const Draw& d) { return sort_of(d, f) != s; });
     part("nothing", [](const Draw&) { return false; });
     part("without the fighters", [](const Draw& d) { return !d.skin; });
     part("without shadow maps", screens);

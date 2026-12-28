@@ -102,6 +102,8 @@ int main(int argc, char** argv) {
         else if (a == "--solid") look.solid = std::atoi(next()) != 0;
         else if (a == "--shadows") look.small_shadows = std::atoi(next()) != 0;
         else if (a == "--mists") look.small_mists = std::atoi(next()) != 0;
+        else if (a == "--gathers") look.gathers = std::atoi(next()) != 0;
+        else if (a == "--beside") look.leaves_out = std::atoi(next()) == 0; // 1: with what lies beside the picture
         else if (a == "--joins") look.joins = std::atoi(next()) != 0;
         else if (a == "--lean") lean = std::atoi(next()) != 0;
         else if (a == "--tight") look.tight = std::atoi(next()) != 0;
@@ -186,10 +188,7 @@ int main(int argc, char** argv) {
             double all = 0;
             for (size_t k = 0; k < counts.size(); k++) {
                 const Draw& d = frame.draws[k];
-                const auto& t = frame.targets[d.target];
-                char name[160];
-                std::snprintf(name, sizeof name, "%s%s %s%s%s%s%s%s", t.key == 0 ? "picture" : t.key >= Canvas::kScreen ? "screen" : "other", d.small ? " small" : "", d.skin ? "fighter" : d.joint ? "joint" : d.mesh ? "mesh" : "flat",
-                              !d.blend ? " solid" : d.dst == Draw::kOne ? " adds" : " over", d.test != 1 ? " tested" : "", d.depth_write ? " depth" : "", d.shaded() ? " shaded" : "", d.fog ? " fog" : "");
+                const std::string name = Screen::sort_of(d, frame);
                 const double part = counts[k] / (960.0 * 544);
                 sorts[name].first += part, sorts[name].second++, all += part;
             }

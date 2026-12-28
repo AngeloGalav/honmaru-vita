@@ -123,3 +123,9 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
 - **Measured** (as 9), ms a frame, step and drawing: stage 8 10.6 and 3.5, stage 0 9.7 and 3.7, stage 14 9.6 and 4.5, stage 15 9.4 and 4.6, stage 4 9.0 and 3.3, stage 9 6.5 and 6.3. A frame is 16.7. Single seconds are longer: stage 14 12.7 and 4.8 (54.8 fps), stage 8 13.5 and 5.0 (52.5 fps).
 - The helper is idle for 1.0 to 1.9 ms at a step's start in the usual stages, 4.5 in Tekken Force, where it works 3.6 to 4.5 ms a frame.
 - **Asked for**: the step of stage 8 and of Tekken Force's full moments, and stage 9's drawing.
+
+## Answer: one draw for the beach's mask and foam (2026-12-28)
+
+- **Can one shader read both textures?** Yes. It would work out the mask's alpha itself in place of reading it back from the picture.
+- **Needed from the core**, for a pair whose triangles are the very same: one part with both layers' textures, coordinates and scrolls, both blends, and a word that nothing later in the picture reads the mask. Pairs with only partly the same triangles would have to stay two draws.
+- **What it could give**: at most the 1.0 to 1.5 screens of 7.4 to 8.9 that "mesh adds" has there (the core counted 1.17 in frame 960). In `89084d88` the beach is held up by the game's thread during splashes. So **not now**; to be asked for again if a log shows the chip as the slow one there.
