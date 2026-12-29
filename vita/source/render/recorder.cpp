@@ -87,6 +87,9 @@ void Recorder::begin(Frame& to) {
         targets_.clear(), epoch_++, straight_ = kNoSlot; // made again at the new size
     }
     moved_ = 0, last_put_ = 0;
+    moving_.clear(), moving_used_ = 0;
+    if (meshes.moving)
+        meshes.order[meshes.moving].clear();
     if (look.filter != now_filter_)
         now_filter_ = look.filter, epoch_++;
     if (look.half_textures != now_half_) {
@@ -521,6 +524,15 @@ bool Recorder::takes(const std::shared_ptr<const gs::Mesh>& m) {
         return false;
     if (m->id == last_put_)
         return true;
+    if (m->moving && !wide) {
+        const auto there = std::find_if(moving_.begin(), moving_.end(), [&](const auto& e) { return e.first == m->id; });
+        if (there != moving_.end())
+            last_ = there->second;
+        else if (!put_moving(*m))
+            return false;
+        last_put_ = m->id;
+        return true;
+    }
     const auto at = put_.find(m->id);
     const bool known = at != put_.end(), next = known && meshes.parts > 1 && at->second.part == (meshes.part + 1) % meshes.parts;
     if (!known || (next && (full_ || moved_ < kMoved))) {
@@ -540,6 +552,38 @@ bool Recorder::takes(const std::shared_ptr<const gs::Mesh>& m) {
 }
 
 // Copies a mesh into the part being filled, or into the next when that is full.
+void Recorder::with_normals(const gs::Mesh& m, gs::MeshCorner* to) {
+    // The normals of what is lit or mirrors, in the corners' spare words: on an octahedron, by two numbers of 16 bits.
+    for (u32 k = 0; k < m.corners.size() && k < m.normals.size(); k++) {
+        const auto& v = m.normals[k];
+        const float all = std::max(std::abs(v[0]) + std::abs(v[1]) + std::abs(v[2]), 1e-9f);
+        float x = v[0] / all, y = v[1] / all;
+        if (v[2] < 0) {
+            const float a = (1 - std::abs(y)) * (x < 0 ? -1.0f : 1.0f), b = (1 - std::abs(x)) * (y < 0 ? -1.0f : 1.0f);
+            x = a, y = b;
+        }
+        const s16 two[2] = {s16(std::lround(x * 32767)), s16(std::lround(y * 32767))};
+        std::memcpy(&to[k].spare, two, 4);
+    }
+}
+
+// A mesh of this picture only.
+bool Recorder::put_moving(const gs::Mesh& m) {
+    const u32 n = u32(m.corners.size());
+    if (!meshes.moving || moving_used_ + n > Meshes::kMoving)
+        return false;
+    const u32 in = u32(number_) % Meshes::kPictures * Meshes::kMoving + moving_used_;
+    gs::MeshCorner* const to = meshes.corners + meshes.moving * Meshes::kPart + in;
+    std::memcpy(to, m.corners.data(), n * sizeof *to);
+    with_normals(m, to);
+    std::vector<u16>& order = meshes.order[meshes.moving];
+    moving_.push_back({m.id, last_ = {meshes.moving, in, u32(order.size()), 0}});
+    for (const u16 k : m.order)
+        order.push_back(u16(k + in));
+    moving_used_ += n;
+    return true;
+}
+
 bool Recorder::put(const gs::Mesh& mesh) {
     const gs::Mesh* const m = &mesh;
     const bool wide = m->bones || m->pairs;
@@ -559,18 +603,8 @@ bool Recorder::put(const gs::Mesh& mesh) {
     const u32 at = meshes.part * Meshes::kPart + in;
     std::vector<u16>& order = meshes.order[meshes.part];
     std::memcpy(meshes.corners + at, m->corners.data(), n * sizeof(gs::MeshCorner));
-    // The normals of what is lit or mirrors, in the corners' spare words: on an octahedron, by two numbers of 16 bits.
-    for (u32 k = 0; k < n && k < m->normals.size() && !wide; k++) {
-        const auto& v = m->normals[k];
-        const float all = std::max(std::abs(v[0]) + std::abs(v[1]) + std::abs(v[2]), 1e-9f);
-        float x = v[0] / all, y = v[1] / all;
-        if (v[2] < 0) {
-            const float a = (1 - std::abs(y)) * (x < 0 ? -1.0f : 1.0f), b = (1 - std::abs(x)) * (y < 0 ? -1.0f : 1.0f);
-            x = a, y = b;
-        }
-        const s16 to[2] = {s16(std::lround(x * 32767)), s16(std::lround(y * 32767))};
-        std::memcpy(&meshes.corners[at + k].spare, to, 4);
-    }
+    if (!wide)
+        with_normals(*m, meshes.corners + at);
     u32 bones = 0;
     for (u32 k = 0; m->pairs && k + 1 < n; k += 2) {
         gs::MeshPair c;
@@ -594,11 +628,11 @@ bool Recorder::shades(const gs::MeshShade& s) {
 
 const std::vector<Recorder::Box>& Recorder::boxes(const gs::Mesh& m, const gs::MeshPart* part) {
     const std::pair<u64, u32> key{m.id, part ? part->first : ~0u};
-    if (const auto at = boxes_.find(key); at != boxes_.end() && !m.moving)
+    if (const auto at = boxes_.find(key); at != boxes_.end())
         return at->second;
-    if (boxes_.size() >= 256) // of the stages and fighters before
+    if (!m.moving && boxes_.size() >= 256) // of the stages and fighters before
         boxes_.clear();
-    std::vector<Box>& to = boxes_[key];
+    std::vector<Box>& to = m.moving ? once_[part != nullptr] : boxes_[key]; // a mesh of one picture is not kept: it would push the stage's out
     to.clear();
     struct Ends {
         float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
@@ -933,7 +967,7 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
         f.draws.back().target == o.target && may_be_small(f.draws.back()))
         o.little = shown(1) < 0.01f * float(on.w) * float(on.h);
     bool measure = false;
-    Area* const about = look.small_mists && soft(o) && !(o.depth_write && r.passes && !r.fails) ? &area_of(u64(m.id) << 24 ^ part.first, measure) : nullptr;
+    Area* const about = look.small_mists && !m.moving && soft(o) && !(o.depth_write && r.passes && !r.fails) ? &area_of(u64(m.id) << 24 ^ part.first, measure) : nullptr;
     if (measure)
         about->area = shown(std::max(1u, part.count / 3 / 16));
     o.area = about ? about->area : 0;

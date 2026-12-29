@@ -44,6 +44,9 @@ struct Meshes {
     u32 parts = 0; // room: so many times 65,536 corners
     u32 part = 0, used = 0, begun = 0; // the one being filled, its corners, and how many have been begun since the first
     u32 most = kPart; // of a part, to be used: less to try the turns
+    // After them, as one part more: the meshes of one picture only (gs::Mesh::moving: skirts), a place for each of the pictures that are under way.
+    static constexpr u32 kMoving = 8192, kPictures = 4;
+    u32 moving = 0; // the part's number, or 0: there is none
 };
 // A fighter's batch: its bones, three rows each to be multiplied with a place and one, and its lights in the colours' scale.
 struct Skin {
@@ -177,6 +180,7 @@ public:
         bool solid = true;      // the core takes what is solid out of the stage's blended models (gs::Painter::solids); asked when a model is first seen
         bool gathers = false; // soft pieces with something little between them are one run for small_mists: slower on the console (docs/HANDOFF.md, 2026-12-28)
         float worth = 1.6f; // from how many pictures of soft pieces small_mists draws them small
+        bool moving = true; // takes the skirts' meshes too (gs::Painter::moving)
         bool leaves_out = true; // does not get what lies wholly beside the picture (gs::Painter::leaves_out)
         bool joins = true;      // and may join what is drawn alike (gs::Painter::joins)
         bool direct = true; // what goes over a fight's picture is drawn into it (Recorder::straight); false: into a copy, as the game has it
@@ -199,6 +203,7 @@ public:
     bool joins() override { return look.joins; }
     void mesh(const gs::DrawState& state, const gs::Mesh& mesh, const gs::MeshPart& part, const gs::MeshPlace& place) override;
     bool leaves_out() override { return look.leaves_out; }
+    bool moving() override { return look.moving && meshes.moving; }
     void left_out(const gs::DrawState& state, const gs::Mesh& mesh, const gs::MeshPart& part, const gs::MeshPlace& place) override;
     // A coming fight's, during the VS screen: to the chip with the picture that is written now.
     void prepare(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal) override;
@@ -275,6 +280,7 @@ private:
         u32 bone;
     };
     std::map<std::pair<u64, u32>, std::vector<Box>> boxes_; // by the mesh, and the part's first place or ~0 for the bones
+    std::vector<Box> once_[2];
     const std::vector<Box>& boxes(const gs::Mesh& m, const gs::MeshPart* part);
     bool reach(const Cast& from, const gs::Mesh& m, const gs::MeshPart& part, const float (&view)[4][4], const float (&map)[4], const float (&row)[4][4], const TargetSize& on, s16 (&clip)[4]);
     float across(float x) const { return x * scale_x_; }
@@ -285,6 +291,10 @@ private:
         u32 bones = 0; // of two a corner: how many it knows
     };
     std::unordered_map<u64, Put> put_;
+    std::vector<std::pair<u64, Put>> moving_; // of this picture
+    u32 moving_used_ = 0;
+    bool put_moving(const gs::Mesh& m);
+    static void with_normals(const gs::Mesh& m, gs::MeshCorner* to);
     u64 last_put_ = 0; // the mesh asked for last, and where it is
     Put last_{};
     static constexpr u32 kMoved = 4096; // corners copied out of the next part a frame, or one mesh

@@ -74,13 +74,14 @@ bool Settings::save(const std::string& path) const {
 #ifdef HONMARU_FIGHT_TEST
 static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
 // What is tried, by the fifth number of fight.txt and the way of these two seconds: docs/HANDOFF.md, 2026-12-26.
-static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light; 5: as 3, and what each sort of layer costs the chip, once, 15 s into the fight; 6: as 3, small effects from 1.6 and from 3.2 pictures of them in turns; 7: as 3, Look::lifts on and off in turns; 8: as 3, the second helper on and off in turns
+static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light; 5: as 3, and what each sort of layer costs the chip, once, 15 s into the fight; 6: as 3, small effects from 1.6 and from 3.2 pictures of them in turns; 7: as 3, Look::lifts on and off in turns; 8: as 3, the second helper on and off in turns; 9: as 3, Look::moving on and off in turns
 static std::atomic<int> g_way{0};
 static std::atomic<bool> g_seen{false};
 static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
     look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3 || g_trial >= 5;
     look.lifts = g_trial != 7 || g_way == 0;
+    look.moving = g_trial != 9 || g_way == 0;
     look.worth = g_trial == 6 && g_way == 1 ? 3.2f : 1.6f;
     look.small_shadows = g_trial >= 2; // not in turns: its targets would be made anew each time
 }

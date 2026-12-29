@@ -510,7 +510,8 @@ bool Screen::room(Frame* frames, int n, u32 corners, u32 order) {
 }
 
 bool Screen::room(Meshes& m, u32 parts) {
-    const size_t bytes = size_t(parts) * Meshes::kPart * sizeof(gs::MeshCorner);
+    const bool more = parts < Meshes::kParts; // room for the number of one more part
+    const size_t bytes = (size_t(parts) * Meshes::kPart + (more ? Meshes::kMoving * Meshes::kPictures : 0)) * sizeof(gs::MeshCorner);
 #ifdef __vita__
     m.corners = static_cast<gs::MeshCorner*>(vglAlloc(u32(bytes), VGL_MEM_RAM)); // the video memory is full in a fight
 #else
@@ -518,7 +519,7 @@ bool Screen::room(Meshes& m, u32 parts) {
 #endif
     if (!m.corners)
         return false;
-    m.parts = parts;
+    m.parts = parts, m.moving = more ? parts : 0;
     meshes_ = &m;
     return true;
 }
@@ -846,12 +847,12 @@ void Screen::draw(const Frame& f) {
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, order_);
 #ifdef __vita__
         // Each part of them is a buffer of its own: vitaGL keeps where a number begins in 16 bits.
-        for (u32 k = 0; k < std::min(meshes_->parts, 4u); k++)
+        for (u32 k = 0; k < meshes_->parts + (meshes_->moving != 0); k++)
             glBindBuffer(GL_ARRAY_BUFFER, mesh_[k]), vglBufferData(GL_ARRAY_BUFFER, meshes_->corners + k * Meshes::kPart);
         vglBufferData(GL_ELEMENT_ARRAY_BUFFER, f.order);
 #else
-        for (u32 k = 0; k < std::min(meshes_->parts, 4u); k++)
-            glBindBuffer(GL_ARRAY_BUFFER, mesh_[k]), glBufferData(GL_ARRAY_BUFFER, Meshes::kPart * sizeof(gs::MeshCorner), meshes_->corners + k * Meshes::kPart, GL_DYNAMIC_DRAW);
+        for (u32 k = 0; k < meshes_->parts + (meshes_->moving != 0); k++)
+            glBindBuffer(GL_ARRAY_BUFFER, mesh_[k]), glBufferData(GL_ARRAY_BUFFER, (k < meshes_->parts ? Meshes::kPart : Meshes::kMoving * Meshes::kPictures) * sizeof(gs::MeshCorner), meshes_->corners + k * Meshes::kPart, GL_DYNAMIC_DRAW);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(f.order_used * 2), f.order, GL_DYNAMIC_DRAW);
 #endif
     }

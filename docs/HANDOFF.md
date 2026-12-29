@@ -51,7 +51,11 @@
   - Stage 9: 51.2 and 40.1 fps; 5: 53.1 and 36.9; 3: 51.6 and 37.5. The game's thread 18.2 to 19.1 ms in place of 24.9 to 27.0; it waits for the cloth 0.1 to 0.9 ms in place of 4.3 to 7.5.
   - Its price: the picture's thread in stage 9 takes 13.6 ms in place of 7.0, as it is held up on core 1; still within a field.
   - It stays on. What is left with a cloth: the game's thread (step 7.4 to 9.3, drawing 9.4 to 10.8) and in stages 9 and 3 the GS's (17 to 17.7 ms, some 5 of it the skirts' corners).
-- **Next test**: none is prepared.
+- **Core `0056766` merged** (2026-12-29; the user's go): a skirt's cloth in ordinary floats, the arena's lights joined, its screen's copy left out when far, the fighters' meshes ready before the fight, `Painter::moving`.
+- **The chip places the skirts' corners** (`Look::moving`, on). The core hands their meshes over (`gs::Mesh::moving`); the recorder copies the corners and normals into a part of `Meshes` of its own, 8,192 for each of four pictures in turn, so the chip never reads what is being written. What does not fit is drawn as before. Their boxes are not kept: a new id each picture pushed the stage's out of the cache.
+  - **Verified** on a PC, two Xiaoyus, 27 pictures of stages 3, 5 and 9 with it on and off: in the 12 measured, 56 to 151 of 522,240 pixels differ by more than 8 a channel. ASan clean in stages 0, 3 and 9 with two helpers.
+  - **Unknown**: what it gives on the console, and what the core's new cloth gives there.
+- **Next test**: `build/timed/ready` = `3488f80d`, two Xiaoyus: `9:9 5:9 3:9` (trial 9: `Look::moving` on, way 0, and off, way 1, in turns). **Not run yet.** Compare way 1 with `637b1021`'s way 0 for the core's part.
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 
