@@ -39,7 +39,14 @@
 - **What multiplies what is under it is one draw** (`Look::lifts`): it was two, one of them only for a depth that the ground has left already. In the Jungle these are the light on the ground, 26 pairs; in one picture on the console (`418fd146`) the two sorts were 2.3 and 2.0 ms of 27.0.
   - **Verified on the PC**: 11 of 77 pictures differ, at most 830 pixels by more than 8 (stage 3, a twig at the ground's edge). Draws 7 % fewer in stage 0, 2 to 3 % in 3 and 5. ASan clean. **Unknown**: the gain, and whether anything flickers on the console.
 - **The Jungle's deep background** is what is slow there (Angelo). On the PC, frames 840 to 1380 of the old fight put out 6.6 to 7.3 pictures of pixels in 730 to 850 draws, frames 660 to 780 5.2 to 5.4 in 180 to 215. **Inferred**: the first are those with the deep background.
-- **Next test**: `build/timed/ready` = `d221297e`, two Xiaoyus: `3:7 5:7` (lifts on and off in turns), `6:3 9:3 0:3`. **Not run yet.**
+- **Run: `d221297e`** (2026-12-29, two Xiaoyus in skirts, `3:7 5:7 6:3 9:3 0:3`, no crash; `build/console/run-d221297e`, averages by `build/fighttest/who.py`). **Verified**:
+  - Fps, all of the fight: stage 3 38.2, 5 36.9, 6 39.8, 9 40.1, 0 35.3. With files 56 and 29, without a cloth (`fad3668f`): 53.8, 57.3, 51.1, 57.4.
+  - The cloth is 19 to 21 ms a field, and the game's thread waits for it in its drawing: 25 to 28 ms in all. The chip is hardly ever waited for. Item 14 of `CORE-REQUESTS.md`.
+  - `lifts` on and off: stage 3 40.0 and 37.6 fps, 5 36.6 and 36.8. **It says nothing**: the game's thread was the limit, and the seconds are not the same ones.
+  - The log's "the slowest for them the chip" is wrong when the game is slow: that counts the time in which the chip had no picture to draw.
+- **A second helper** (`Helper::open(true)`, `Console::second_helper`), on core 1, before the picture's thread (95 against 96), only when the first has the fourth core. The core has always taken two, and the Linux port gives it two.
+  - **Verified on the PC** (`HELPER=2 view`): 54 pictures of two skirts in stages 3, 5 and 9 the same to the byte with one and with two; ASan clean with both. **Unknown**: the gain on the console, and what it takes from the picture's thread.
+- **Next test**: `build/timed/ready` = `1b527c33`, two Xiaoyus: `9:8 5:8 3:8` (the second helper on and off in turns). **Not run yet.**
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 

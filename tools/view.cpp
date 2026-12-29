@@ -39,6 +39,10 @@ public:
     gs::Painter* painter() override { return software ? nullptr : &recorder; }
     Workers& workers() override { return alone_; }
     Reader* reader() override { return honmaru::LateReader::asked(); }
+    Reader* second_helper() override { // HELPER=2: with the second one
+        static OneThread* const one = std::getenv("HELPER") && std::atoi(std::getenv("HELPER")) > 1 ? new OneThread : nullptr;
+        return one;
+    }
     Reader* helper() override { // HELPER=1 in the environment: as on the console
         static OneThread* const one = std::getenv("HELPER") ? new OneThread : nullptr;
         return one;

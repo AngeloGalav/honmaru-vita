@@ -79,9 +79,11 @@ private:
 class Helper final : public Reader {
 public:
     ~Helper() override { close(); }
-    bool open() {
-        return open_ = thread_.start("honmaru helper", 92, 1, 256 << 10, [this] {
-            fourth_ = sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_SYSTEM) >= 0; // refused: it stays
+    // The first on the fourth core, when that is open; a second one on core 1, beside the picture's thread and before it: that one is a picture ahead of the
+    // screen, and the game waits for this.
+    bool open(bool second = false) {
+        return open_ = thread_.start(second ? "honmaru helper 2" : "honmaru helper", second ? 95 : 92, 1, 256 << 10, [this, second] {
+            fourth_ = !second && sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_SYSTEM) >= 0; // refused: it stays
             settled_.raise();
             for (go_.wait(); !quit_; go_.wait()) {
                 const u32 t0 = sceKernelGetProcessTimeLow();
@@ -104,7 +106,8 @@ public:
             first(sceKernelGetProcessTimeLow());
         job_ = std::move(job), over_ = false, go_.raise();
     }
-    bool done() override { return over_; }
+    bool done() override { return over_ && helps; }
+    std::atomic<bool> helps{true}; // false: takes nothing new
 
     // For the log, on the game's thread, around each field: how long the helper has nothing to do until the field's first work is given to it,
     // and how long it was still at the field before's. Apart for fields after one that was not drawn.
@@ -164,6 +167,7 @@ public:
     Workers& workers() override { return alone_; }
     Reader* reader() override { return &reader_; }
     Reader* helper() override { return helper_.is_open() ? &helper_ : nullptr; }
+    Reader* second_helper() override { return second_.is_open() ? &second_ : nullptr; }
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override;
     void film_sound(const s16* pcm, size_t frames, int rate) override { sound_.film(pcm, frames, rate); }
@@ -197,7 +201,7 @@ private:
     SoundOut sound_;
     Disc disc_;
     CardReader reader_; // (after the disc, before the game)
-    Helper helper_; // (before the game, which it works for)
+    Helper helper_, second_; // (before the game, which they work for)
     std::unique_ptr<Game> game_;
     bool film_up_ = false, profile_ = false;
     bool flash_ = false; // flash.txt: pictures with something black for one of them alone are kept

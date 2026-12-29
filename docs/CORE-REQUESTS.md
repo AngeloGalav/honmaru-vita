@@ -135,3 +135,15 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
 - **Verified** (`418fd146`, stage 4; `5e05712c` alike): one frame of 180 ms at 13.2 s and one of 204 ms at 16.4 s, on the game's thread, in its drawing. In those two seconds "rigs" has some 160 ms more, waited for or by the game itself; in the others nothing.
 - **Inferred**: a fighter's meshes are made when it is first drawn, at each one's introduction.
 - **Asked for**: to have them made during the VS screen, whose length does not matter (Angelo).
+
+## 14. The cloth - open, first of all (Angelo), 2026-12-29
+
+- **Measured** (console, `d221297e`, core `b0306f3`, two Xiaoyus in skirts, files 28 and 28, against files 56 and 29 without a cloth in `fad3668f`; logs in `build/console/run-d221297e`, averages by `build/fighttest/who.py`):
+  - Fps: stage 3 53.8 to 38.2, 5 57.3 to 36.9, 6 51.1 to 39.8, 9 57.4 to 40.1. No second of any of them is over 59.
+  - The cloth is 19.3 to 20.6 ms a field for the two, about 10 ms a skirt. The game's thread waits 3.7 to 7.3 ms for it, besides the 0.1 to 5.1 it does of it itself; its drawing is 17 to 18 ms in place of 4.6 to 6.1.
+  - **On the GS's thread too**: "placed here", 5.2 ms in 4 parts, in three frames looked at in stage 9: a mesh of one frame (`Mesh::moving`) is never given to the painter (`Geometry::draw`), so its corners are lit and placed one by one.
+- **The port's part**: it gave the core one helper only. A second one (`Platform::second_helper`, on core 1) is being tried, so that the two skirts are worked out at the same time.
+- **Asked for**:
+  1. The cloth itself cheaper: 10 ms for one skirt is some 4 million cycles. What takes them (the links, the collisions, the normals), and what of it can go four at a time (NEON) with the game's own floats.
+  2. One skirt in two parts, if its steps allow it, so that a single skirt also uses both helpers.
+  3. The skirts' meshes to a painter that asks for it, as those of a fighter are, their corners staying as they are until the picture's end. The port would copy them into a place of its own for each picture; the rest (light, shade) goes the way of the other meshes.
