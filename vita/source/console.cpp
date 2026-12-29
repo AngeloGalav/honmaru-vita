@@ -94,6 +94,18 @@ static bool costs_now(u32 number, u32 chip) {
     return now;
 }
 static std::atomic<bool> g_seen{false};
+#ifdef HONMARU_SIDE_TIMES
+// Trial 12: the game draws only when the GS's thread is done with the pictures before, to see what they cost each other (docs/CORE-REQUESTS.md, 15 c). The
+// throwaway core calls it.
+static std::atomic<int> g_writing{0}; // pictures given to the GS's thread and not done
+static u32 g_held = 0;
+static void hold() {
+    const u32 t0 = now_us();
+    while (g_writing > 0)
+        sceKernelDelayThread(50);
+    g_held = now_us() - t0;
+}
+#endif
 static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
     look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3 || g_trial >= 5;
@@ -213,6 +225,9 @@ bool Console::open(std::string& err) {
 #ifdef HONMARU_FIGHT_TEST
         std::sscanf(line.c_str(), "%*d %*d %*d %*d %d %d %d", &g_trial, &g_cost_at[0], &g_cost_at[1]);
         tries(recorder_.look), cost_ |= g_trial == 5, say("fight test: trial %d", g_trial);
+#ifdef HONMARU_SIDE_TIMES
+        before_draw = g_trial == 12 ? hold : nullptr;
+#endif
 #endif
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
             s.at = 90, s.walks = s.kind == 9, setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
@@ -366,6 +381,9 @@ void Console::write_pictures() {
         if (spent > writing_most_)
             writing_most_ = spent;
         ready_.raise();
+#if defined HONMARU_FIGHT_TEST && defined HONMARU_SIDE_TIMES
+        g_writing--;
+#endif
         slots_.raise();
 #ifdef T4R_PROBES
         if (Probe::on) {
@@ -540,6 +558,9 @@ void Console::run() {
             FrameTime& it = g_times.of(given);
             it.number = given++, it.at_ms = t1 / 1000, it.game = t2 - t1, it.waited = t1 - t0, it.step = took.step, it.draw = took.draw, it.slots = 0;
             it.chip = it.stayed = 0;
+#ifdef HONMARU_SIDE_TIMES
+            it.held = std::exchange(g_held, 0), it.game -= it.held;
+#endif
             if (game_->mode() == 4)
                 for (u32 k = 0; k < 2; k++) {
                     const u32 f = rd32(game_->ram(), 0x2A9420 + 4 * k) & 0x1FFFFFF;
@@ -552,8 +573,9 @@ void Console::run() {
                     }
                 }
 #ifdef HONMARU_SIDE_TIMES
-            static u32 were[9][3] = {};
-            for (u32 k = 0; k < 9; k++)
+            static_assert(std::size(side_us) == kSides && Side::kWorks == kSides);
+            static u32 were[kSides][3] = {};
+            for (u32 k = 0; k < kSides; k++)
                 for (u32 w = 0; w < 3; w++) {
                     const u32 now = side_us[k][w];
                     it.side[k][w] = now >= were[k][w] ? now - were[k][w] : now, were[k][w] = now; // (they begin at 0 again each second)
@@ -570,7 +592,12 @@ void Console::run() {
         if (job.shown.unseen)
             slots_.raise(), ++unseen; // the picture before stays
         else
+        {
+#if defined HONMARU_FIGHT_TEST && defined HONMARU_SIDE_TIMES
+            g_writing++;
+#endif
             turn ^= 1, work_.raise();
+        }
         game_us += t2 - t1, waited_us += t1 - t0, game_most = std::max(game_most, t2 - t1);
         ++fields, ++told;
         // (Not after a field that was not drawn: ram() would wait for the cloth, which has until the next.)
@@ -601,11 +628,10 @@ void Console::run() {
                     unsigned((told - unseen) * 1000000ull / all), unsigned((told - unseen) * 10000000ull / all % 10), pairs_us / pairs, pairs_most, pairs_late, pairs, twice, longer, once);
 #ifdef HONMARU_SIDE_TIMES // a core with counters in platform/side.h (tools/time_side.py)
             if (game_->mode() == 4) {
-                static constexpr const char* kNames[] = {"motion", "pose", "cloth", "people", "poses", "sprites", "rigs", "stage", "flocks"};
                 std::string line;
-                for (u32 k = 0; k < std::size(kNames); k++) {
+                for (u32 k = 0; k < kSides; k++) {
                     char of[80];
-                    std::snprintf(of, sizeof of, "; %s %u %u %u", kNames[k], side_us[k][0] / told, side_us[k][1] / told, side_us[k][2] / told);
+                    std::snprintf(of, sizeof of, "; %s %u %u %u", kSideNames[k], side_us[k][0] / told, side_us[k][1] / told, side_us[k][2] / told);
                     line += of, side_us[k][0] = side_us[k][1] = side_us[k][2] = 0;
                 }
                 say("  beside, us a field, by the game, waited for, by the helper%s; motion: %u calls, the helper free at %u, begun there %u, at most %u us waited for", line.c_str(), motion_n[0], motion_n[1], motion_n[2], motion_n[3]);

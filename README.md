@@ -4,6 +4,13 @@ The PS Vita port of [honmaru](https://github.com/AngeloGalav/honmaru), the open-
 native code, not an emulator. **Nothing of the game is in here**: you pack your own disc (NTSC-U, SLUS-20328) on a PC, and the console
 reads the result: some 730 MB, where the disc is 2.7 GB.
 
+| | |
+| --- | --- |
+| ![Yoshimitsu throws Kazuya at the airport](docs/screenshots/airport.jpg) | ![Paul against Marduk on the beach](docs/screenshots/beach.jpg) |
+| ![The character select](docs/screenshots/select.jpg) | ![Paul against Marduk, before the fight](docs/screenshots/versus.jpg) |
+
+*The same game on Linux, at 1280 × 720; the console draws it at 960 × 544. Pictures from a console are still to come.*
+
 ## State
 
 It is work in progress, and there is no release yet. On a real console the menus, the fights and the films run. The aim is a steady

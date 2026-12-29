@@ -4,6 +4,7 @@
 // log would hold the threads up. Every thread writes its own fields of a picture and counts the pictures itself: all have them in the same order.
 
 #include <cstdio>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -12,10 +13,15 @@
 
 namespace t4r {
 
+// platform/side.h's works, in its order (Side::Work).
+inline constexpr const char* kSideNames[] = {"crowd", "motion", "pose", "cloth", "people", "poses", "nodes", "sprites", "rigs", "stage", "flocks"};
+inline constexpr u32 kSides = u32(std::size(kSideNames));
+
 struct FrameTime {
     u32 number = 0, at_ms = 0, way = 0; // way: of what a trial has in turns
     u32 game = 0, waited = 0, step = 0, draw = 0; // the game's thread, us; waited: for the thread after it, before it began
-    u32 side[9][3] = {};                          // of each work given to the helpers (platform/side.h): the game's own part, its wait, the helpers'
+    u32 held = 0;                                 // it stood still between its step and its drawing until the GS's thread was done (trial 12); in none of the four before
+    u32 side[kSides][3] = {};                     // of each work given to the helpers (platform/side.h): the game's own part, its wait, the helpers'
     u32 health[2] = {}, slots = 0;                // the fighters' health; hit slots in use (docs/specs/contact.md), a bit each, guarded ones 4 bits up
     u32 gs = 0, sound = 0;                        // the GS's thread, us; the sound's share of the time meanwhile
     u32 draws = 0, flat = 0, corners = 0, made = 0; // the picture's draws, those that are no mesh's, their corners, new textures
@@ -28,15 +34,14 @@ public:
     FrameTimes() : all_(kKept) {}
     FrameTime& of(u32 number) { return all_[number % kKept]; }
     bool write(const std::string& path, u32 first, u32 end) {
-        std::string text = "number at_ms way game waited step draw gs sound draws flat corners made picture chip stayed health1 health2 slots";
-        static constexpr const char* kNames[] = {"motion", "pose", "cloth", "people", "poses", "sprites", "rigs", "stage", "flocks"};
-        for (const char* n : kNames)
+        std::string text = "number at_ms way game waited step draw gs sound draws flat corners made picture chip stayed health1 health2 slots held";
+        for (const char* n : kSideNames)
             for (const char* who : {"_game", "_wait", "_helper"})
                 text += std::string(" ") + n + who;
         text += '\n';
         for (u32 k = end - first > kKept ? end - kKept : first; k != end; k++) {
             const FrameTime& f = of(k);
-            for (const u32 v : {f.number, f.at_ms, f.way, f.game, f.waited, f.step, f.draw, f.gs, f.sound, f.draws, f.flat, f.corners, f.made, f.picture, f.chip, f.stayed, f.health[0], f.health[1], f.slots})
+            for (const u32 v : {f.number, f.at_ms, f.way, f.game, f.waited, f.step, f.draw, f.gs, f.sound, f.draws, f.flat, f.corners, f.made, f.picture, f.chip, f.stayed, f.health[0], f.health[1], f.slots, f.held})
                 text += std::to_string(v) + ' ';
             for (const auto& w : f.side)
                 for (const u32 v : w)
