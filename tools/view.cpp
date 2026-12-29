@@ -108,6 +108,7 @@ int main(int argc, char** argv) {
         else if (a == "--shadows") look.small_shadows = std::atoi(next()) != 0;
         else if (a == "--mists") look.small_mists = std::atoi(next()) != 0;
         else if (a == "--gathers") look.gathers = std::atoi(next()) != 0;
+        else if (a == "--boxes") look.boxes = std::atoi(next()) != 0;
         else if (a == "--bakes") look.bakes = std::atoi(next()) != 0;
         else if (a == "--moving") look.moving = std::atoi(next()) != 0;
         else if (a == "--lifts") look.lifts = std::atoi(next()) != 0;
@@ -187,6 +188,24 @@ int main(int argc, char** argv) {
         if (shown.unseen) // the picture before stays
             ;
         else if (shown.painted) {
+        static std::map<u32, std::string> soft_seen;
+        if (std::getenv("SOFT"))
+            for (const NewTexture& n : frame.made)
+                if (n.pal && !n.tex->idx.empty()) {
+                    const int w = n.tex->w, h = n.tex->h;
+                    int x0 = w, y0 = h, x1 = 0, y1 = 0, some = 0, faint = 0;
+                    std::string shape;
+                    for (int y = 0; y < h; y++)
+                        for (int x = 0; x < w; x++) {
+                            const u32 a = (*n.pal)[n.tex->idx[size_t(y) * size_t(w) + size_t(x)]] >> 24;
+                            faint += a > 0 && a <= 4;
+                            if (a > 0)
+                                some++, x0 = std::min(x0, x), x1 = std::max(x1, x + 1), y0 = std::min(y0, y), y1 = std::max(y1, y + 1);
+                        }
+                    char text[160];
+                    std::snprintf(text, sizeof text, "%dx%d, %.0f %% not clear (%.0f %% faint), those within %d %d to %d %d (%.0f %%)", w, h, 100.0 * some / (w * h), 100.0 * faint / (w * h), x0, y0, x1, y1, 100.0 * std::max(0, x1 - x0) * std::max(0, y1 - y0) / (w * h));
+                    soft_seen[n.slot] = text;
+                }
         std::vector<u32> counts;
         if (cover && f % cover == 0 && (wanted.empty() || wanted.count(f)))
             screen.counts = &counts;
@@ -211,6 +230,33 @@ int main(int argc, char** argv) {
                 for (size_t k = 0; k < counts.size(); k++)
                     if (const Draw& d = frame.draws[k]; !d.mesh)
                         std::printf("  flat %zu %s: tex %u first %u count %u src %d dst %d test %d ref %.2f z %.0f/%d mask %d clip %d %d %d %d lift %d kind %d small %d drawn %.4f\n", k, Screen::sort_of(d, frame).c_str(), unsigned(d.texture), d.first, d.count, int(d.src), int(d.dst), int(d.test), d.ref, double(d.depth), int(d.depth_write), int(d.mask), int(d.clip[0]), int(d.clip[1]), int(d.clip[2]), int(d.clip[3]), int(d.lift), int(d.kind), int(d.small), counts[k] / (960.0 * 544));
+            if (std::getenv("SOFT")) { // what is drawn small: how much of the picture it lies over, and what of its images is clear
+                for (const Draw& d : frame.draws)
+                    if (d.small && !d.mesh && d.dst != Draw::kOne) {
+                        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+                        double quads = 0, clear = 0, cut = 0, texels = 0;
+                        const auto at = soft_seen.find(d.texture);
+                        for (u32 k = d.first; k + 5 < d.first + d.count; k += 6) {
+                            float a0 = 1e9f, b0 = 1e9f, a1 = -1e9f, b1 = -1e9f;
+                            for (u32 c = k; c < k + 6; c++) {
+                                const Corner& q = frame.corners[c];
+                                a0 = std::min(a0, q.x), a1 = std::max(a1, q.x), b0 = std::min(b0, q.y), b1 = std::max(b1, q.y);
+                            }
+                            const auto in = [](float v, float most) { return std::clamp(v, 0.0f, most); };
+                            const double area = double(in(a1, 960) - in(a0, 960)) * double(in(b1, 544) - in(b0, 544)) / (960.0 * 544);
+                            quads += area;
+                            if (area > 0)
+                                x0 = std::min(x0, in(a0, 960)), x1 = std::max(x1, in(a1, 960)), y0 = std::min(y0, in(b0, 544)), y1 = std::max(y1, in(b1, 544));
+                            if (k == d.first)
+                                std::printf("  soft first quad: %.0f %.0f to %.0f %.0f, rgba %08x, st %.3f %.3f q %.3f\n", a0, b0, a1, b1, frame.corners[k].rgba, frame.corners[k].s, frame.corners[k].t, frame.corners[k].q);
+                        }
+                        (void)clear, (void)cut, (void)texels;
+                        std::printf("  soft: tex %u, %u quads, %.2f screens by their boxes, all within %.0f %.0f to %.0f %.0f (%.2f)", unsigned(d.texture), d.count / 6, quads, x0, y0, x1, y1, (x1 - x0) * (y1 - y0) / (960.0 * 544));
+                        if (at != soft_seen.end())
+                            std::printf("; %s", at->second.c_str());
+                        std::printf("\n");
+                    }
+            }
             if (std::getenv("RUNS")) // the picture's draws in their order, joined where they are alike
                 for (size_t k = 0; k < counts.size();) {
                     const auto what = [&](size_t n) {

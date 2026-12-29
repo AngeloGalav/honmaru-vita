@@ -95,7 +95,24 @@
   - **`gathers` gives nothing either** now: 39 of 913 pictures late with it, 39 of the same ones without. It stays off.
 - **The foggy stage's see-through walls** (the user had seen it, for the arena too). When the camera is behind a wall its pieces are drawn see-through, some solid with a depth and some tested, in turns with the fog, so the fog's runs are cut up and some are too small to be halved. **Counted** on a PC: 1.8 to 1.9 screens of fog at full size in frames 1296 and 1312, 1.0 in 1440. What it costs the chip is not known, and pixels have misled twice; so it is measured first. In the arena: not found yet.
 - **Trial 11**: the fight stands still at two pictures and each sort of layer's cost on the chip is taken (`costs_now`, `Screen::cost`): by their number after the first hit, or where the chip is slow (over 21.5 ms a picture for some).
-- **Next test**: `build/timed/ready` = `be281c09`, two Xiaoyus: `9:11,493,963 3:11,1172,1526 6:11`. **Not run yet.** 493 is in a strong hit's burst; the others are the slowest for the chip.
+- **Run: `be281c09`** (2026-12-29, two Xiaoyus in skirts, `9:11,493,963 3:11,1172,1526 6:11`, no crash; `build/console/run-be281c09`). **Verified**, one picture each, chip and giving together, ms (what is left out, ms saved; they don't add up):
+
+  | Picture after the first hit | All | What is drawn small | of it dust, spray and fog (`small flat over`) | A corner of the picture only |
+  | --- | --- | --- | --- | --- |
+  | Stage 9, 493 (a hit's burst) | 26.5 | 7.7 | 4.3 | 14.2 |
+  | Stage 9, 963 | 30.5 | 8.8 | 5.3 | 13.3 |
+  | Stage 3, 1172 | 25.3 | 7.1 | 3.4 | 13.0 |
+  | Stage 3, 1526 | 26.1 | 7.0 | 3.5 | 11.7 |
+  | Stage 6, 1 | 25.5 | 12.0 | 8.4 | 10.8 |
+  | Stage 6, 314 | 24.9 | 11.8 | 5.8 | 10.2 |
+
+  - (The last column: what is saved by it.) **So what comes after a hit and slows the picture down is its dust and spray, not its sparks**: these (`flat adds`) are under 0.3 ms in five of the six, 2.2 in stage 9's 963. At full size the same would cost 1.1 to 9.2 ms more.
+  - Next in stage 9: the lights (`mesh adds`) 5.5 and 4.5, the arena's screen 3.1 in 963. Stage 3: the leaves (tested, depth, fog) 6.0 and 3.0. Stage 6: fog that is not drawn small 5.1 and 1.0. The first twentieth of the draws, with the shadows' maps and the sky, is some 6 ms in all of them.
+- **The way to the small picture and back is as large as what is drawn there** (`Look::boxes`, on; `Recorder::box_of`, `Draw::box`). It was the whole picture. **Counted** on a PC: a run of dust lies over 0.11 to 0.15 of the picture in stage 9, spray over 0.03 to 0.62 in stage 3, fog over 0.2 to 0.66 in stage 6. Runs with a mesh among them stay whole; small bits of a mesh before or after them are drawn at full size.
+  - **Verified** on a PC: stages 9, 3 and 5, 238 pictures: 233 the same to the byte, five off by 1 of 255 in 5 to 256 pixels. Stage 6: 70 of 131 differ; the six looked at in 154 to 175 pixels, by 23 at most: such a bit, sharper. ASan clean in 3, 6 and 9 with two helpers.
+  - **Unknown**: what it gives on the console.
+- **Next after it**: the spray's image is clear in 68 % of its texels and the dust's in 45 %, with up to some 460 of them over each other: shapes closer than a square would leave out much of that.
+- **Next test**: `build/timed/ready` = `efabce1a`, two Xiaoyus: `9:11,493,963 3:11,1172,1526 6:11,1,314`. **Not run yet.** The same pictures; "the small picture's way whole" is how it was before, and the fights' other pictures compare with `38a38f75` (`pair.py`).
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 

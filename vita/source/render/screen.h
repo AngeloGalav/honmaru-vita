@@ -106,9 +106,10 @@ private:
     Target less_;             // what fog and light are drawn into first (Draw::small)
     unsigned seen_ = 0;       // a texture that is the depth of the target they go over
     Program shrink_, lay_;    // the depth of four pixels to one; the small picture over the other
-    void begin_small(Target& t);
+    void begin_small(Target& t, const s16 (&box)[4]);
     void lay_small(const Target& t);
-    void corners_of_all(const Program& p); // a quad over all of the target
+    void corners_of_all(const Program&, const float (&in)[4]); // all of the target, or a part: from and to, of one // a quad over all of the target
+    float laid_box_[4] = {0, 0, 1, 1}, begun_box_[4] = {0, 0, 1, 1}; // of the small run that is drawn
     std::vector<Texture> textures_;
     std::vector<u32> texels_;
     const Meshes* meshes_ = nullptr;

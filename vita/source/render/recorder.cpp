@@ -1297,6 +1297,27 @@ float Recorder::shows(const Draw& d, const float (&at)[3][3]) {
     return (d.away == 1 && twice < 0) || (d.away == 2 && twice > 0) ? 0 : std::abs(twice) / 8; // the whole picture is 2 by 2
 }
 
+// Dust and spray lie over a seventh of the arena's picture, and over half of the Jungle's; on the console the way there and back cost 3 to 4 ms with the
+// whole of it (docs/HANDOFF.md, 2026-12-29). Known only where none is a mesh's.
+void Recorder::box_of(Frame& f, size_t from, size_t to) {
+    const TargetSize& t = targets_[f.draws[from].target];
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (size_t n = from; n < to; n++) {
+        const Draw& d = f.draws[n];
+        if (d.mesh)
+            return;
+        for (u32 c = d.first; c < d.first + d.count; c++) {
+            const Corner& at = f.corners[c];
+            if (!(std::abs(at.x) < 30000 && std::abs(at.y) < 30000)) // a corner behind the view may be anywhere
+                return;
+            x0 = std::min(x0, at.x), x1 = std::max(x1, at.x), y0 = std::min(y0, at.y), y1 = std::max(y1, at.y);
+        }
+    }
+    const float to_end[4] = {std::clamp(std::floor(x0), 0.0f, float(t.w)), std::clamp(std::floor(y0), 0.0f, float(t.h)), std::clamp(std::ceil(x1), 0.0f, float(t.w)), std::clamp(std::ceil(y1), 0.0f, float(t.h))};
+    for (int i = 0; i < 4; i++)
+        f.draws[from].box[i] = s16(to_end[i]);
+}
+
 // Fog and light in many layers over each other cost the chip a whole picture for each (the foggy stage: up to nine of them). They are soft: such a run,
 // where it is long enough to be worth leaving the target for, is drawn with half the pixels each way, behind what is nearer, and laid over the picture once.
 void Recorder::small_ones(Frame& f) {
@@ -1325,8 +1346,21 @@ void Recorder::small_ones(Frame& f) {
             // What is little goes before them all: each run is a way to the small picture and back.
             const auto at = f.draws.begin();
             k = size_t(std::stable_partition(at + ptrdiff_t(k), at + ptrdiff_t(to), [](const Draw& d) { return d.little; }) - at);
+            // Bits of a mesh before or after sprites stay as large as they are: the box of a mesh is not known, and the whole picture would go there and back.
+            if (look.boxes) {
+                const auto bit = [&](const Draw& d) { return d.mesh && d.area < 0.01f * float(t.w) * float(t.h); };
+                size_t a = k, b = to;
+                while (a < b && bit(f.draws[a]))
+                    a++;
+                while (b > a && bit(f.draws[b - 1]))
+                    b--;
+                if (a < b && std::none_of(f.draws.begin() + ptrdiff_t(a), f.draws.begin() + ptrdiff_t(b), [](const Draw& d) { return d.mesh; }))
+                    k = a, to = b;
+            }
             for (size_t n = k; n < to; n++)
                 f.draws[n].small = true, f.stats.small++;
+            if (look.boxes)
+                box_of(f, k, to);
         }
         k = to;
     }

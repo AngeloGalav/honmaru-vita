@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <string_view>
 
@@ -603,7 +604,14 @@ void Screen::targets(const Frame& f) {
 
 // Draws go on in the small picture: clear, and of each four pixels as deep as the farthest is so far. By the nearest a dark edge stands round the
 // fighters in the fog.
-void Screen::begin_small(Target& t) {
+void Screen::begin_small(Target& t, const s16 (&box)[4]) {
+    // Laid over the picture with a pixel of the small one more on each side, for the filter; begun with two more than that, which it may ask.
+    const float one = float(1 << less_.shift);
+    for (int k = 0; k < 2; k++)
+        for (int i = 0; i < 4; i++) {
+            const float size = float(i % 2 ? t.h : t.w), at = float(box[i]) + (i < 2 ? -one : one) * (k ? 3 : 1), whole = one * (i < 2 ? std::floor(at / one) : std::ceil(at / one));
+            (k ? begun_box_ : laid_box_)[i] = std::clamp(whole / size, 0.0f, 1.0f);
+        }
     if (!seen_)
         glGenTextures(1, &seen_);
     unsigned depth = seen_;
@@ -626,7 +634,7 @@ void Screen::begin_small(Target& t) {
     glDisable(GL_BLEND), glDisable(GL_SCISSOR_TEST), glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_ALWAYS), glDepthMask(GL_TRUE);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    corners_of_all(shrink_);
+    corners_of_all(shrink_, begun_box_);
 }
 
 // Its colours come on top of what its alpha leaves of the target's.
@@ -638,11 +646,15 @@ void Screen::lay_small(const Target& t) {
     glDepthMask(GL_FALSE);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
     glBlendFuncSeparate(GL_ONE, GL_SRC_ALPHA, GL_ZERO, GL_ONE), glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
-    corners_of_all(lay_);
+    corners_of_all(lay_, laid_box_);
 }
 
-void Screen::corners_of_all(const Program&) {
-    static constexpr float c[4][4] = {{-1, -1, 0, 0}, {1, -1, 1, 0}, {-1, 1, 0, 1}, {1, 1, 1, 1}};
+void Screen::corners_of_all(const Program&, const float (&in)[4]) {
+    float c[4][4];
+    for (int k = 0; k < 4; k++) {
+        const float u = in[k & 1 ? 2 : 0], v = in[k & 2 ? 3 : 1];
+        c[k][0] = 2 * u - 1, c[k][1] = 2 * v - 1, c[k][2] = u, c[k][3] = v;
+    }
     glBindBuffer(GL_ARRAY_BUFFER, quad_);
     glBufferData(GL_ARRAY_BUFFER, sizeof c, c, GL_DYNAMIC_DRAW);
     glEnableVertexAttribArray(0), glEnableVertexAttribArray(1);
@@ -943,7 +955,7 @@ void Screen::draw(const Frame& f) {
         }
         if (d.small && !small && less_.fbo) {
             leave_out(0);
-            begin_small(t), small = &t, told = nullptr, clipped = ~0u;
+            begin_small(t, d.box), small = &t, told = nullptr, clipped = ~0u;
         }
         const u32 key = program_key(d);
         if (!told || program_key(*told) != key) {

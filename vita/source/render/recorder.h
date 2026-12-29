@@ -99,6 +99,7 @@ struct Draw {
     u8 wrap = 0;            // repeats: 1 along s, 2 along t
     u16 target = 0, source = kNoSlot, texture = kNoSlot; // `source`: a target as the texture
     float area = 0;         // pixels of the target it covers, about, of what `small` could be: what is behind others too
+    s16 box[4] = {0, 0, 32767, 32767}; // of the first of a small run: where all of it lies, x and y, least and most, in the target's pixels
     bool small = false;     // of a run that is drawn into a smaller picture first, which then goes over this one (Recorder::small_ones)
     bool little = false; // leaves a depth between soft pieces, and covers next to nothing (Recorder::small_ones)
     bool copy = false;      // the source is the target itself: a copy of it as it is before the draw
@@ -180,6 +181,7 @@ public:
         bool solid = true;      // the core takes what is solid out of the stage's blended models (gs::Painter::solids); asked when a model is first seen
         bool gathers = false; // soft pieces with something little between them are one run for small_mists: slower on the console (docs/HANDOFF.md, 2026-12-28)
         float worth = 1.6f; // from how many pictures of soft pieces small_mists draws them small
+        bool boxes = true;  // the way to the small picture and back is as large as what is drawn there; false: the whole picture
         bool bakes = true;  // what is only added has its strength in its corners' colours: a hit's sparks are one draw
         bool moving = true; // takes the skirts' meshes too (gs::Painter::moving)
         bool leaves_out = true; // does not get what lies wholly beside the picture (gs::Painter::leaves_out)
@@ -251,6 +253,7 @@ private:
     u16 target(u32 key, int w, int h, bool depth);
     u16 texture(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal, bool smooth);
     void shadows_first(Frame& f);
+    void box_of(Frame& f, size_t from, size_t to); // of a small run
     void small_ones(Frame& f);
     bool may_be_small(const Draw& d) const;
     bool soft(const Draw& d) const; // the same, but for the depth it may leave

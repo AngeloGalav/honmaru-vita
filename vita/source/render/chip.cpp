@@ -119,6 +119,7 @@ void Screen::cost(const Frame& f) {
     part("without what is no mesh", [](const Draw& d) { return d.mesh; });
     part("without copies and sources", [](const Draw& d) { return !d.copy && d.source == kNoSlot; });
     part("without the small picture's", [](const Draw& d) { return !d.small; });
+    part("the small picture's way whole", {}, [](Draw& d) { d.box[0] = d.box[1] = 0, d.box[2] = d.box[3] = 32767; });
     part("the small picture's at full size", {}, [](Draw& d) { d.small = false; });
     part("without what is seen through", [](const Draw& d) { return !d.blend; });
     part("without what is tested", [](const Draw& d) { return d.test == 1; });
