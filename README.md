@@ -82,3 +82,8 @@ the game's speed (off by default).
 
 Everything is built in Docker: `docker/host.sh` runs the PC's tools, `docker/vita.sh` the Vita's. What comes from others is in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Licence
+
+[GNU General Public License, version 3](LICENSE), as [honmaru](https://github.com/AngeloGalav/honmaru) itself. It covers this project's
+code, not Tekken 4: the game, its characters and its pictures, those in the screenshots too, belong to Bandai Namco.
