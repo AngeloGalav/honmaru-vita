@@ -46,7 +46,8 @@
   - The log's "the slowest for them the chip" is wrong when the game is slow: that counts the time in which the chip had no picture to draw.
 - **A second helper** (`Helper::open(true)`, `Console::second_helper`), on core 1, before the picture's thread (95 against 96), only when the first has the fourth core. The core has always taken two, and the Linux port gives it two.
   - **Verified on the PC** (`HELPER=2 view`): 54 pictures of two skirts in stages 3, 5 and 9 the same to the byte with one and with two; ASan clean with both. **Unknown**: the gain on the console, and what it takes from the picture's thread.
-- **Next test**: `build/timed/ready` = `1b527c33`, two Xiaoyus: `9:8 5:8 3:8` (the second helper on and off in turns). **Not run yet.**
+- **Run: `1b527c33`**: it stood still at its start, before the first fight; nothing measured. `Helper::fourth()` waited for a signal that comes once, and was asked twice. It passes the signal on now.
+- **Next test**: `build/timed/ready` = `637b1021`, two Xiaoyus: `9:8 5:8 3:8` (the second helper on and off in turns). **Not run yet.**
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 

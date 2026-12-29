@@ -93,7 +93,7 @@ public:
             }
         });
     }
-    bool fourth() { return settled_.wait(), fourth_; } // once, after open()
+    bool fourth() { return settled_.wait(), settled_.raise(), fourth_; } // after open(); the signal stays for who asks again
     void close() {
         if (open_)
             quit_ = true, go_.raise(), thread_.join();
