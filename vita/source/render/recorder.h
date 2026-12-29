@@ -180,6 +180,7 @@ public:
         bool solid = true;      // the core takes what is solid out of the stage's blended models (gs::Painter::solids); asked when a model is first seen
         bool gathers = false; // soft pieces with something little between them are one run for small_mists: slower on the console (docs/HANDOFF.md, 2026-12-28)
         float worth = 1.6f; // from how many pictures of soft pieces small_mists draws them small
+        bool bakes = true;  // what is only added has its strength in its corners' colours: a hit's sparks are one draw
         bool moving = true; // takes the skirts' meshes too (gs::Painter::moving)
         bool leaves_out = true; // does not get what lies wholly beside the picture (gs::Painter::leaves_out)
         bool joins = true;      // and may join what is drawn alike (gs::Painter::joins)

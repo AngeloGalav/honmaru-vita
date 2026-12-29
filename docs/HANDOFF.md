@@ -84,7 +84,12 @@
   - **The 35 ms picture of stage 3** comes again: number 2215, 35.7 ms (2212: 33.0). The core's work `stage` took 16.9 ms of the game's thread and 35.2 of the helpers' in it, some 3 in all usually. **Inferred**: models that are seen for the first time.
   - **The round's end** stands still for 7 to 14 refreshes in all three, with 97 to 188 ms of the game's thread (its drawing) in the next picture and 33 to 61 new textures.
   - The game's drawing has 6.7 to 7.1 ms in stages 9 and 3 that no counted work explains (4.5 in stage 5), and it goes up and down with the helpers' time for the cloth (correlation 0.77 and 0.88; stage 5 0.35). Why is **unknown**.
-- **Next**: why stage 9's lights are not drawn small (`small_mists`), and what they would give; `CORE-REQUESTS.md` item 15 for the core. No test is prepared.
+- **A hit's sparks are one draw** (`Look::bakes`, on; 2026-12-29). Each had its strength as a number of the blend's (`Draw::times`), another for each, so some 45 sparks of one texture, one after the other and with next to no pixels, were 45 draws. The strength goes into their corners' colours now (`Recorder::write`), where nothing would be cut at one before it counts.
+  - **Verified** on a PC, two Xiaoyus: up to 68 draws fewer in stage 9 (773 to 705, frame 1020), 58 in 5, 18 in 3. 14 pictures of stage 9, 12 of 5 and 12 of 6 the same to the byte; 9 of 11 of stage 3 differ, by 3 of 255 at most. ASan clean in stages 0, 3 and 9 with two helpers.
+  - A hint that such draws are dear by themselves: in `418fd146`, stage 9, 12 of them were 1.9 of 28.3 ms. **Unknown**: what it gives on the console.
+- **Why stage 9's lights are not drawn small**: the lamp's quad between them, as found on 2026-12-28 (`Look::gathers`), and gathering them was slower then. That was before the shadows went first; trial 10 has it in turns, to be sure. What was said above of the lights filling the chip's time is a guess: on 2026-12-28 the pixels were some 4 of 28 ms there.
+- `frames.txt` has the trial's way of each picture too.
+- **Next test**: `build/timed/ready` = `38a38f75`, two Xiaoyus: `9:3 5:3 3:3 9:10`. **Not run yet.** The first three against `23e7925a`, burst by burst.
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 

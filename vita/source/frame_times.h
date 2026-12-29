@@ -13,7 +13,7 @@
 namespace t4r {
 
 struct FrameTime {
-    u32 number = 0, at_ms = 0;
+    u32 number = 0, at_ms = 0, way = 0; // way: of what a trial has in turns
     u32 game = 0, waited = 0, step = 0, draw = 0; // the game's thread, us; waited: for the thread after it, before it began
     u32 side[9][3] = {};                          // of each work given to the helpers (platform/side.h): the game's own part, its wait, the helpers'
     u32 health[2] = {}, slots = 0;                // the fighters' health; hit slots in use (docs/specs/contact.md), a bit each, guarded ones 4 bits up
@@ -28,7 +28,7 @@ public:
     FrameTimes() : all_(kKept) {}
     FrameTime& of(u32 number) { return all_[number % kKept]; }
     bool write(const std::string& path, u32 first, u32 end) {
-        std::string text = "number at_ms game waited step draw gs sound draws flat corners made picture chip stayed health1 health2 slots";
+        std::string text = "number at_ms way game waited step draw gs sound draws flat corners made picture chip stayed health1 health2 slots";
         static constexpr const char* kNames[] = {"motion", "pose", "cloth", "people", "poses", "sprites", "rigs", "stage", "flocks"};
         for (const char* n : kNames)
             for (const char* who : {"_game", "_wait", "_helper"})
@@ -36,7 +36,7 @@ public:
         text += '\n';
         for (u32 k = end - first > kKept ? end - kKept : first; k != end; k++) {
             const FrameTime& f = of(k);
-            for (const u32 v : {f.number, f.at_ms, f.game, f.waited, f.step, f.draw, f.gs, f.sound, f.draws, f.flat, f.corners, f.made, f.picture, f.chip, f.stayed, f.health[0], f.health[1], f.slots})
+            for (const u32 v : {f.number, f.at_ms, f.way, f.game, f.waited, f.step, f.draw, f.gs, f.sound, f.draws, f.flat, f.corners, f.made, f.picture, f.chip, f.stayed, f.health[0], f.health[1], f.slots})
                 text += std::to_string(v) + ' ';
             for (const auto& w : f.side)
                 for (const u32 v : w)

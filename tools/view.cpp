@@ -108,6 +108,7 @@ int main(int argc, char** argv) {
         else if (a == "--shadows") look.small_shadows = std::atoi(next()) != 0;
         else if (a == "--mists") look.small_mists = std::atoi(next()) != 0;
         else if (a == "--gathers") look.gathers = std::atoi(next()) != 0;
+        else if (a == "--bakes") look.bakes = std::atoi(next()) != 0;
         else if (a == "--moving") look.moving = std::atoi(next()) != 0;
         else if (a == "--lifts") look.lifts = std::atoi(next()) != 0;
         else if (a == "--beside") look.leaves_out = std::atoi(next()) == 0; // 1: with what lies beside the picture
@@ -206,6 +207,23 @@ int main(int argc, char** argv) {
             for (size_t k = 0; k < in.size() && in[k].second.first >= 0.03; k++)
                 std::printf(" | %s %.2f in %d", in[k].first.c_str(), in[k].second.first, in[k].second.second);
             std::printf("\n");
+            if (std::getenv("FLATS")) // each draw that is no mesh's
+                for (size_t k = 0; k < counts.size(); k++)
+                    if (const Draw& d = frame.draws[k]; !d.mesh)
+                        std::printf("  flat %zu %s: tex %u first %u count %u src %d dst %d test %d ref %.2f z %.0f/%d mask %d clip %d %d %d %d lift %d kind %d small %d drawn %.4f\n", k, Screen::sort_of(d, frame).c_str(), unsigned(d.texture), d.first, d.count, int(d.src), int(d.dst), int(d.test), d.ref, double(d.depth), int(d.depth_write), int(d.mask), int(d.clip[0]), int(d.clip[1]), int(d.clip[2]), int(d.clip[3]), int(d.lift), int(d.kind), int(d.small), counts[k] / (960.0 * 544));
+            if (std::getenv("RUNS")) // the picture's draws in their order, joined where they are alike
+                for (size_t k = 0; k < counts.size();) {
+                    const auto what = [&](size_t n) {
+                        const Draw& d = frame.draws[n];
+                        return std::string(d.small ? "SMALL " : "") + Screen::sort_of(d, frame) + (d.little ? " little" : "") + (d.source != kNoSlot ? " reads" : "") + " src" + std::to_string(d.src) + " dst" + std::to_string(d.dst);
+                    };
+                    const std::string of = what(k);
+                    double seen = 0, thought = 0;
+                    const size_t first = k;
+                    for (; k < counts.size() && what(k) == of; k++)
+                        seen += counts[k] / (960.0 * 544), thought += frame.draws[k].area / (960.0 * 544);
+                    std::printf("  run %zu-%zu %s: drawn %.2f, thought %.2f\n", first, k - 1, of.c_str(), seen, thought);
+                }
         }
         } else
             screen.draw_pixels(shown.pixels, Game::kWidth, Game::kHeight, 4.0f / 3, false);

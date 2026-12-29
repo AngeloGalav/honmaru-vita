@@ -1025,6 +1025,25 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         n = 1;
     for (size_t k = 0; k < n; k++)
         now[k].floats = !look.halves;
+    // A spark's strength is the blend's own number, another for each: of a hit's burst every one was a draw by itself, over a hundred of them for next to no
+    // pixels. In its corners' colours they are one. Only where the colour, times the texture's, stays within one: it is cut there before the strength counts.
+    if (look.bakes && n == 1 && !o.mesh && now[0].blend && !now[0].subtract && !now[0].lift && !now[0].fixed_alpha && !now[0].fog && now[0].test == 1 && now[0].src == Draw::kOne && now[0].dst == Draw::kOne &&
+        now[0].times[1] == 0 && now[0].times[0] <= 1 && (now[0].mask & 8) == 0 && (now[0].kind == Draw::kPlain || now[0].tfx == 0) && count <= 600) {
+        const u32 most = now[0].kind == Draw::kPlain ? 255 : 128;
+        bool fits = true;
+        Corner* const c = f.corners + first; // a sprite's has its colour in the same place
+        for (u32 k = 0; fits && k < count; k++)
+            fits = (c[k].rgba & 255) <= most && (c[k].rgba >> 8 & 255) <= most && (c[k].rgba >> 16 & 255) <= most;
+        if (fits) {
+            const u32 by = u32(std::lround(now[0].times[0] * 65536));
+            for (u32 k = 0; by != 65536 && k < count; k++) {
+                const u32 was = c[k].rgba;
+                const auto one = [&](u32 at) { return ((was >> at & 255) * by + 32768) >> 16 << at; };
+                c[k].rgba = one(0) | one(8) | one(16) | (was & 0xFF000000);
+            }
+            now[0].times[0] = 1, now[0].fix = 0;
+        }
+    }
     if (n && !o.mesh && may_be_small(now[0])) {
         const u32 every = std::max(1u, count / 3 / 16);
         float area = 0;
