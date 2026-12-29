@@ -2,7 +2,7 @@
 
 The PS Vita port of [honmaru](https://github.com/AngeloGalav/honmaru), the open-source reimplementation of the Tekken 4 engine. It is
 native code, not an emulator. **Nothing of the game is in here**: you pack your own disc (NTSC-U, SLUS-20328) on a PC, and the console
-reads the result, a fraction of the disc's size.
+reads the result: some 730 MB, where the disc is 2.7 GB.
 
 ## State
 
@@ -28,13 +28,33 @@ These are of one test fight each, with the fourth core open (below). Other stage
 
 [docs/HANDOFF.md](docs/HANDOFF.md) has every measurement and what was tried, the newest first.
 
+## Free space
+
+**Have 1 GB free on the memory card** (`ux0:`). The game's data takes about 730 MB of it:
+
+| In `ux0:data/honmaru` | What it is | Size |
+| --- | --- | --- |
+| `tekken4.pak` | fighters, stages, menus, music and sound | 457 MB |
+| `films/` | the 27 films, made smaller for the console | 232 MB |
+| `title.bin`, `title2.bin`, `backdrop.bin` | the moving pictures behind the title and the menus | 41 MB |
+| `waves.bin` | a small table for the water | under 1 KB |
+
+The rest is room for the application (its `.vpk` is 3.4 MB) and for what the game writes in the same folder: saves, settings, a log and
+the shaders it compiles, all small.
+
+To update, replace the `.vpk`; the data is copied again only when a change to it says so. To remove everything, delete the application
+and `ux0:data/honmaru`, **which holds your saves too** (`saves/`).
+
+The PC needs room for the disc's image (2.7 GB), the data, the films while they are converted, and the Docker images (the Vita's
+compiler alone is 2.2 GB).
+
 ## To play
 
 On a PC with Docker, in a clone with its submodule (`git clone --recursive`):
 
 1. `./pack.sh "<your disc image>"` makes the console's data from your disc.
 2. `vita/build.sh` makes `build/vita/vita/honmaru.vpk`.
-3. Copy the folder `build/card/honmaru` to `ux0:data/` and install the `.vpk`.
+3. Copy the folder `build/card/honmaru` to `ux0:data/`, so that `ux0:data/honmaru/tekken4.pak` is there, and install the `.vpk`.
 
 The console needs homebrew enabled and `ur0:data/libshacccg.suprx`, Sony's shader compiler. **Optional**: with the CapUnlocker plugin
 the game also uses the fourth core, for the fighters' cloth among others. It runs without it, slower.
