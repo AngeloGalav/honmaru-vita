@@ -1,0 +1,53 @@
+#pragma once
+
+// For the fight test alone: what each picture took every thread and the chip, kept in memory and written to the card when the fight is over, as the
+// log would hold the threads up. Every thread writes its own fields of a picture and counts the pictures itself: all have them in the same order.
+
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "base/bytes.h"
+#include "card.h"
+
+namespace t4r {
+
+struct FrameTime {
+    u32 number = 0, at_ms = 0;
+    u32 game = 0, waited = 0, step = 0, draw = 0; // the game's thread, us; waited: for the thread after it, before it began
+    u32 side[9][3] = {};                          // of each work given to the helpers (platform/side.h): the game's own part, its wait, the helpers'
+    u32 health[2] = {}, slots = 0;                // the fighters' health; hit slots in use (docs/specs/contact.md), a bit each, guarded ones 4 bits up
+    u32 gs = 0, sound = 0;                        // the GS's thread, us; the sound's share of the time meanwhile
+    u32 draws = 0, flat = 0, corners = 0, made = 0; // the picture's draws, those that are no mesh's, their corners, new textures
+    u32 picture = 0, chip = 0, stayed = 0;        // the picture's thread and the chip, us; refreshes on the screen
+};
+
+class FrameTimes {
+public:
+    static constexpr u32 kKept = 8192;
+    FrameTimes() : all_(kKept) {}
+    FrameTime& of(u32 number) { return all_[number % kKept]; }
+    bool write(const std::string& path, u32 first, u32 end) {
+        std::string text = "number at_ms game waited step draw gs sound draws flat corners made picture chip stayed health1 health2 slots";
+        static constexpr const char* kNames[] = {"motion", "pose", "cloth", "people", "poses", "sprites", "rigs", "stage", "flocks"};
+        for (const char* n : kNames)
+            for (const char* who : {"_game", "_wait", "_helper"})
+                text += std::string(" ") + n + who;
+        text += '\n';
+        for (u32 k = end - first > kKept ? end - kKept : first; k != end; k++) {
+            const FrameTime& f = of(k);
+            for (const u32 v : {f.number, f.at_ms, f.game, f.waited, f.step, f.draw, f.gs, f.sound, f.draws, f.flat, f.corners, f.made, f.picture, f.chip, f.stayed, f.health[0], f.health[1], f.slots})
+                text += std::to_string(v) + ' ';
+            for (const auto& w : f.side)
+                for (const u32 v : w)
+                    text += std::to_string(v) + ' ';
+            text.back() = '\n';
+        }
+        return write_file(path, {reinterpret_cast<const u8*>(text.data()), text.size()});
+    }
+
+private:
+    std::vector<FrameTime> all_;
+};
+
+} // namespace t4r

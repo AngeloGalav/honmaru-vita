@@ -12,11 +12,12 @@ one() { # a stage, a folder, a trial
     mkdir -p "$2"
     if [ "$1" -ge 12 ]; then echo "9 $1 -1 -1 $3"; else echo "1 $1 ${FILES:-28 28} $3"; fi >"$2/fight.txt" # Tekken Force, its player walking by itself; or the computer against itself, two Xiaoyus in skirts, for the cloth (until 2026-12-29 FILES="56 29", Kazuya and Xiaoyu in trousers)
     again $C put "$2/fight.txt" $D/fight.txt
+    $C rm $D/frames.txt 2>/dev/null || true # the last test's
     $C run; sleep 45
     for _ in $(seq 24); do # the test ends itself after three minutes at most
         $C log "$2" 2>/dev/null || true
         if grep -aq "by fight.txt: stage $1$" "$2/honmaru.log" 2>/dev/null && grep -aq "fight test: over\|no fight came\|stopped:" "$2/honmaru.log"; then
-            sleep 6; $C log "$2"; grep -a "fight test: over\|no fight came\|stopped:\| closed$" "$2/honmaru.log"
+            sleep 6; $C log "$2"; $C get $D/frames.txt "$2" || echo "no frames.txt" >&2; grep -a "fight test: over\|no fight came\|stopped:\| closed$" "$2/honmaru.log"
             grep -aq " closed$" "$2/honmaru.log" || { echo "it did not close by itself: closed from here" >&2; $C stop; }
             NEW=$(comm -13 <(echo "$WERE") <(dumps)); [ -z "$NEW" ] || { echo "CRASH REPORTS: $NEW" >&2; return 1; }
             echo "stage $1: no crash report"; return

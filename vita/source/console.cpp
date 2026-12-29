@@ -1,4 +1,5 @@
 #include "console.h"
+#include "frame_times.h"
 #ifdef HONMARU_SIDE_TIMES
 #include "platform/side.h"
 #endif
@@ -74,6 +75,7 @@ bool Settings::save(const std::string& path) const {
 #ifdef HONMARU_FIGHT_TEST
 static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
 // What is tried, by the fifth number of fight.txt and the way of these two seconds: docs/HANDOFF.md, 2026-12-26.
+static FrameTimes g_times;
 static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light; 5: as 3, and what each sort of layer costs the chip, once, 15 s into the fight; 6: as 3, small effects from 1.6 and from 3.2 pictures of them in turns; 7: as 3, Look::lifts on and off in turns; 8: as 3, the second helper on and off in turns; 9: as 3, Look::moving on and off in turns
 static std::atomic<int> g_way{0};
 static std::atomic<bool> g_seen{false};
@@ -295,6 +297,10 @@ void next_on_screen(void*) {
         ++(stayed < 2 ? on_screen.once : stayed == 2 ? on_screen.twice : on_screen.longer);
     else
         ++on_screen.shown, on_screen.late += stayed > 1;
+#ifdef HONMARU_FIGHT_TEST
+    if (on_screen.turn)
+        g_times.of(on_screen.turn - 1).stayed = u32(stayed);
+#endif
     const bool two = on_screen.two[on_screen.turn++ % 8];
     on_screen.since = count, on_screen.was_two = two;
     const u32 next = on_screen.turn;
@@ -311,6 +317,9 @@ void Console::write_pictures() {
         if (quit_)
             return;
         const u32 t0 = now_us();
+#ifdef HONMARU_FIGHT_TEST
+        const u32 sound_before = sound_.spent;
+#endif
 #ifdef T4R_PROBES
         const u32 sound0 = sound_.spent;
         static u32 count = 0;
@@ -331,6 +340,13 @@ void Console::write_pictures() {
         counters.end();
         const u32 spent = now_us() - t0;
         writing_us_ += spent, f.gs_us = spent;
+#ifdef HONMARU_FIGHT_TEST
+        static u32 written = 0;
+        FrameTime& it = g_times.of(written++);
+        it.gs = spent, it.sound = sound_.spent - sound_before, it.draws = u32(f.draws.size()), it.corners = f.used, it.made = u32(f.made.size()), it.flat = 0;
+        for (const Draw& d : f.draws)
+            it.flat += !d.mesh;
+#endif
         if (spent > writing_most_)
             writing_most_ = spent;
         ready_.raise();
@@ -430,11 +446,17 @@ void Console::draw_pictures() {
         const u32 t2 = now_us();
         if (any) {
             const u32 chip = t2 - (s32(begun - done) > 0 ? begun : done), most = std::max({one[0], one[1], one[2], chip});
+#ifdef HONMARU_FIGHT_TEST
+            g_times.of(on_screen.given - 2).chip = chip;
+#endif
             ++slow.pictures;
             if (most > 18500) // a steady 60 has the chip done now a little sooner, now a little later than 16.7 ms
                 ++slow.over, ++(most == chip ? slow.chip : most == one[0] ? slow.game : most == one[1] ? slow.gs : slow.picture);
         }
         done = t2, begun = t0, one[0] = frames_[turn].game_us, one[1] = frames_[turn].gs_us, one[2] = spent;
+#ifdef HONMARU_FIGHT_TEST
+        g_times.of(on_screen.given - 1).picture = spent;
+#endif
         before = mine;
         chip_us_ += t2 - t1, picture_us_ += spent, shown_++;
         if (spent > picture_most_)
@@ -460,6 +482,10 @@ void Console::run() {
     bool fight = false;
     u32 step_us = 0, pairs = 0, pairs_us = 0, pairs_most = 0, pairs_late = 0; // with the lock: two steps and a drawing
     u32 fields = 0, told = 0, unseen = 0, game_us = 0, game_most = 0, waited_us = 0, since = now_us(), sound_told = sound_.spent;
+    Game::Spent spent; // since the last lines
+#ifdef HONMARU_FIGHT_TEST
+    u32 given = 0, first = 0; // pictures; the fight's first
+#endif
     for (;;) {
         if (fields % 64 == 0)
             sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DEFAULT);
@@ -486,6 +512,32 @@ void Console::run() {
         game_->sound().end_field();
         counters.end();
         const u32 t2 = now_us();
+        const Game::Spent took = game_->spent();
+        spent.step += took.step, spent.draw += took.draw, spent.lists += took.lists, spent.geometry += took.geometry;
+#ifdef HONMARU_FIGHT_TEST
+        if (!job.shown.unseen) {
+            FrameTime& it = g_times.of(given);
+            it.number = given++, it.at_ms = t1 / 1000, it.game = t2 - t1, it.waited = t1 - t0, it.step = took.step, it.draw = took.draw, it.slots = 0;
+            it.chip = it.stayed = 0;
+            if (game_->mode() == 4)
+                for (u32 k = 0; k < 2; k++) {
+                    const u32 f = rd32(game_->ram(), 0x2A9420 + 4 * k) & 0x1FFFFFF;
+                    it.health[k] = f ? rd32(game_->ram(), f + 0x6BC) >> 16 : 0;
+                    for (u32 slot = 0; f && slot < 2; slot++) {
+                        const u32 at = f + 0x544 + 0x30 * slot, bit = 2 * k + slot;
+                        it.slots |= u32(game_->ram()[at + 0x28] != 0) << bit | u32(game_->ram()[at + 0x29] != 0) << (bit + 4);
+                    }
+                }
+#ifdef HONMARU_SIDE_TIMES
+            static u32 were[9][3] = {};
+            for (u32 k = 0; k < 9; k++)
+                for (u32 w = 0; w < 3; w++) {
+                    const u32 now = side_us[k][w];
+                    it.side[k][w] = now >= were[k][w] ? now - were[k][w] : now, were[k][w] = now; // (they begin at 0 again each second)
+                }
+#endif
+        }
+#endif
         if (job.shown.unseen)
             step_us = t2 - t1;
         else if (job.two) {
@@ -510,7 +562,7 @@ void Console::run() {
             say("mode %u: %u.%u fields a second; the game %u us, at most %u; the GS %u us, at most %u; the picture %u us, at most %u; then the chip %u us; waiting %u us; %u draws in %u scenes, %u corners, of %u triangles %u meshes' and %u by the strip, %u KB of textures, %u lost; sound %u us, late %u; heap %u KB", game_->mode(),
                 unsigned(told * 1000000ull / all), unsigned(told * 10000000ull / all % 10), game_us / told, game_most, writing_us_.exchange(0) / told, writing_most_.exchange(0), picture_us_.exchange(0) / n, picture_most_.exchange(0), chip_us_.exchange(0) / n, waited_us / told, draws_.load(), scenes_.load(), used_.load(), prims_.load(), meshes_.load(), strips_.load(),
                 texture_kb_.load(), lost_.load(), u32(sound_.spent - sound_told) / told, sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024);
-            const Game::Spent s = game_->spent();
+            const Game::Spent s = std::exchange(spent, {});
             const Helper::Idle one = helper_.idle(false), two = helper_.idle(true); // on the same line: a line costs up to 4 ms
             const auto each = [](u32 us, const Helper::Idle& of) { return us / std::max<u32>(1, of.fields); };
             say("  of the game: its routines %u us, its drawing %u (display lists %u, geometry %u); %u fields not drawn; the helper works %u us a field, the second %u; idle at a field's start %u us, after %u at the one before's work (%u fields, %u without work); after an undrawn field %u us, after %u (%u, %u)", s.step / told, s.draw / told, s.lists / told, s.geometry / told, unseen,
@@ -550,9 +602,12 @@ void Console::run() {
             fought = begins ? t : fought;
             g_way = int(way);
             second_.helps = g_trial != 8 || g_way == 0;
+            first = begins ? given - 1 : first;
             say(begins ? "fight test: begins, way %u" : "fight test: way %u", way);
         }
         if (const u32 t = now_us(); (fought && t - fought >= kTestSeconds * 1000000) || t >= 180000000) {
+            if (fought && !g_times.write(kData + "/frames.txt", first, given))
+                say("fight test: no room for frames.txt");
             say("fight test: %s", fought ? "over" : "no fight came");
             return; // the threads end one after the other (~Console), then main() ends the program: cut off in the middle of its work, it crashed
         }
