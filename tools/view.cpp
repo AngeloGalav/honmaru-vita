@@ -187,7 +187,7 @@ int main(int argc, char** argv) {
             ;
         else if (shown.painted) {
         std::vector<u32> counts;
-        if (cover && f % cover == 0)
+        if (cover && f % cover == 0 && (wanted.empty() || wanted.count(f)))
             screen.counts = &counts;
             screen.draw(frame);
         screen.counts = nullptr;

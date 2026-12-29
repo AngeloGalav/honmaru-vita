@@ -147,3 +147,11 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
   1. The cloth itself cheaper: 10 ms for one skirt is some 4 million cycles. What takes them (the links, the collisions, the normals), and what of it can go four at a time (NEON) with the game's own floats.
   2. One skirt in two parts, if its steps allow it, so that a single skirt also uses both helpers.
   3. The skirts' meshes to a painter that asks for it, as those of a fighter are, their corners staying as they are until the picture's end. The port would copy them into a place of its own for each picture; the rest (light, shade) goes the way of the other meshes.
+
+## 15. What the game's thread is late with now - open, 2026-12-29
+
+From `23e7925a` (core `0056766`, two Xiaoyus in skirts), every picture of three fights:
+
+- **a. Stage 3, a hitch at the same place of the fight each time**: pictures of 33.0 and 35.7 ms. In the second the work `stage` is 16.9 ms on the game's thread and 35.2 on the helpers', some 3 in all usually; in the pictures around it 5 to 38. It looks like models being prepared when they are first seen (**inferred**). Asked for: all of a stage's models prepared before the fight; the loading's length does not matter (Angelo).
+- **b. The round's end**: the screen stands still for 7 to 14 refreshes (0.12 to 0.23 s), and the next picture's drawing takes the game's thread 93 to 183 ms, with 33 to 61 new textures. Asked for: what is prepared there done before, or a little in each picture.
+- **c. The drawing's own part**: 6.7 to 7.1 ms a field in stages 9 and 3 that no work of `platform/side.h` explains (4.5 in stage 5). It goes with the helpers' time for the cloth (correlation 0.77 and 0.88), though the game does not wait for that. Asked for: what it is, and what of it a helper could do.

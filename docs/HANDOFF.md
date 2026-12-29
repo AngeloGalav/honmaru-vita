@@ -70,7 +70,21 @@
   On a PC, one frame of four (`--cover 4`, to frames 888, 852 and 1248 of stages 9, 3 and 5), the flat sprites cover at most 0.6 screens of 3 to 10, so their area alone does not look like the cause (**inferred**).
 - **Every picture of a test fight is kept** (`vita/source/frame_times.h`, the test build alone): each thread's time, the chip's, the works given to the helpers, draws that are no mesh's and their corners, new textures, refreshes on the screen, both fighters' health and hit slots in use. It stays in memory and goes to `ux0:data/honmaru/frames.txt` when the fight is over; `tools/fight_test.sh` fetches it next to the log.
   - **Verified** on a PC: the file's columns, also past 8,192 pictures, ASan clean; `console.cpp` compiles without the test too and has nothing of it. Not run on the console yet.
-- **Next test**: `build/timed/ready` = `23e7925a`, two Xiaoyus: `9:3 5:3 3:3` (trial 3: all as it is played, nothing in turns). **Not run yet.**
+- **Run: `23e7925a`** (2026-12-29, two Xiaoyus in skirts, `9:3 5:3 3:3`, no crash; `build/console/run-23e7925a`, `frames.txt` of each). `build/fighttest/frames2.py` reads them. **Verified**, the fighting alone (from two seconds before the first hit to the round's end, some 30 s each):
+
+  | Stage | Fields a second | Pictures late |
+  | --- | --- | --- |
+  | 9 | 57.0 | 5.2 % |
+  | 5 | 59.8 | 0.2 % |
+  | 3 | 55.4 | 8.1 % |
+
+  - **Strong hits** (the user had seen it): some 11 to 22 pictures after one, a burst of effects: 80 to 130 flat draws in place of 30 to 60, for some 12 to 20 pictures. Stage 9: 18 of 77 of those pictures were late, 8 of the 160 before them. Stage 3: 12 of 76, 18 of 200 before. Stage 5: none.
+    In stage 9's burst at 1374 the threads were in time (the game 14 ms, the GS 10, the picture's 5) and the chip took 20 to 24 ms a picture, already 21 to 23 just before. So the chip is what is late there.
+  - **What the chip has in stage 9** (counted on a PC, `--cover`, 150 pictures): 6 to 10 screens of pixels, of which the added lights (`mesh adds`) 1 to 4.6; the flat effects 0.2 at most, but for single pictures with a flash of 0.9. **Inferred**: the lights fill the chip's time and the effects push it over. The PC's fight is not the console's, so the bursts themselves were not counted.
+  - **The 35 ms picture of stage 3** comes again: number 2215, 35.7 ms (2212: 33.0). The core's work `stage` took 16.9 ms of the game's thread and 35.2 of the helpers' in it, some 3 in all usually. **Inferred**: models that are seen for the first time.
+  - **The round's end** stands still for 7 to 14 refreshes in all three, with 97 to 188 ms of the game's thread (its drawing) in the next picture and 33 to 61 new textures.
+  - The game's drawing has 6.7 to 7.1 ms in stages 9 and 3 that no counted work explains (4.5 in stage 5), and it goes up and down with the helpers' time for the cloth (correlation 0.77 and 0.88; stage 5 0.35). Why is **unknown**.
+- **Next**: why stage 9's lights are not drawn small (`small_mists`), and what they would give; `CORE-REQUESTS.md` item 15 for the core. No test is prepared.
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 
