@@ -55,7 +55,20 @@
 - **The chip places the skirts' corners** (`Look::moving`, on). The core hands their meshes over (`gs::Mesh::moving`); the recorder copies the corners and normals into a part of `Meshes` of its own, 8,192 for each of four pictures in turn, so the chip never reads what is being written. What does not fit is drawn as before. Their boxes are not kept: a new id each picture pushed the stage's out of the cache.
   - **Verified** on a PC, two Xiaoyus, 27 pictures of stages 3, 5 and 9 with it on and off: in the 12 measured, 56 to 151 of 522,240 pixels differ by more than 8 a channel. ASan clean in stages 0, 3 and 9 with two helpers.
   - **Unknown**: what it gives on the console, and what the core's new cloth gives there.
-- **Next test**: `build/timed/ready` = `3488f80d`, two Xiaoyus: `9:9 5:9 3:9` (trial 9: `Look::moving` on, way 0, and off, way 1, in turns). **Not run yet.** Compare way 1 with `637b1021`'s way 0 for the core's part.
+- **Run: `3488f80d`** (2026-12-29, two Xiaoyus in skirts, `9:9 5:9 3:9`, no crash; `build/console/run-3488f80d`). **Verified**, whole seconds of each way (7 or 8 a stage), averages:
+
+  | Stage | `637b1021`, two helpers | the new core, `moving` off | `moving` on |
+  | --- | --- | --- | --- |
+  | 9 | 51.2 fps, game 18.2 ms, GS 17.7 | 56.1, 15.7, 16.5 | 57.9, 15.6, 12.0 |
+  | 5 | 52.8, 18.9, 12.6 | 57.7, 16.0, 14.9 | 59.8, 14.2, 7.2 |
+  | 3 | 51.6, 19.1, 17.0 | 54.9, 16.5, 17.8 | 55.2, 17.3, 13.5 |
+
+  - The helpers' cloth 19 to 20 ms a field before, 5 to 9 now; the game waits for none of it. `moving` stays on.
+  - Pictures that stayed longer than one refresh, a second, with `moving` on: 2 of 58, 0 of 59, 4 of 56 (8, 7 and 8 before).
+  - Jungle, what is left: the game's thread 17 to 19 ms at 44 to 47 s, and the chip 7 to 9 ms after the threads in other seconds. One picture in second 45 took the game 35.6 ms: **unknown** why.
+- **Slowdowns when a hit lands** (the user, on the console, 2026-12-29): **not found yet**. The log has averages of a second only. In stage 5, seconds 44 and 45 (54 and 56 fps) have the game at 18 ms in place of 14 to 16, both its routines (+1.5 ms) and its drawing; whether a hit is there is **unknown**.
+  On a PC, one frame of four (`--cover 4`, to frames 888, 852 and 1248 of stages 9, 3 and 5), the flat sprites cover at most 0.6 screens of 3 to 10, so their area alone does not look like the cause (**inferred**).
+- **Next**: a line in the log for each late picture, with what each thread did in it and the number of sprites, so that a hit can be told from the rest. No test is prepared.
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 
