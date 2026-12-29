@@ -40,7 +40,7 @@
   - **Verified on the PC**: 11 of 77 pictures differ, at most 830 pixels by more than 8 (stage 3, a twig at the ground's edge). Draws 7 % fewer in stage 0, 2 to 3 % in 3 and 5. ASan clean. **Unknown**: the gain, and whether anything flickers on the console.
 - **The Jungle's deep background** is what is slow there (Angelo). On the PC, frames 840 to 1380 of the old fight put out 6.6 to 7.3 pictures of pixels in 730 to 850 draws, frames 660 to 780 5.2 to 5.4 in 180 to 215. **Inferred**: the first are those with the deep background.
 - **Next test**: `build/timed/ready` = `d221297e`, two Xiaoyus: `3:7 5:7` (lifts on and off in turns), `6:3 9:3 0:3`. **Not run yet.**
-- **Next**: fog at a quarter of the size where there is much of it (changes the picture: to be shown to Angelo first).
+- **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 
 ## 2026-12-28: single long frames, and the arena's light

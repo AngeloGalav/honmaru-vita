@@ -542,10 +542,10 @@ void Screen::drop(Target& t) {
     t = {};
 }
 
-void Screen::make(Target& t, const TargetSize& want) {
+void Screen::make(Target& t, const TargetSize& want, int shift) {
     drop(t);
-    t.key = want.key, t.w = want.w, t.h = want.h, t.shift = want.half;
-    const int across = (t.w + t.shift) >> t.shift, down = (t.h + t.shift) >> t.shift;
+    t.key = want.key, t.w = want.w, t.h = want.h, t.shift = shift < 0 ? want.half : shift;
+    const int by = (1 << t.shift) - 1, across = (t.w + by) >> t.shift, down = (t.h + by) >> t.shift;
     glGenTextures(1, &t.tex);
     glBindTexture(GL_TEXTURE_2D, t.tex);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, across, down, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
@@ -594,8 +594,8 @@ void Screen::targets(const Frame& f) {
             make(t, want); // there is room now; what was in it is drawn anew
 #endif
         t.fresh |= want.wipe;
-        if (want.key == 0 && want.depth && (less_.w != t.w || less_.h != t.h)) { // now, as there is room for it
-            make(less_, {~1u, t.w, t.h, true, false, true});
+        if (want.key == 0 && want.depth && (less_.w != t.w || less_.h != t.h || less_.shift != small_shift)) { // now, as there is room for it
+            make(less_, {~1u, t.w, t.h, true, false, true}, small_shift);
         }
     }
 }
@@ -620,7 +620,7 @@ void Screen::begin_small(Target& t) {
 #endif
     bind(less_);
     glUseProgram(shrink_.id);
-    glUniform4f(shrink_.fog, u, 1, 0.5f * u / float(t.w), 0.5f / float(t.h));
+    glUniform4f(shrink_.fog, u, 1, float(1 << less_.shift) * 0.25f * u / float(t.w), float(1 << less_.shift) * 0.25f / float(t.h));
     glBindTexture(GL_TEXTURE_2D, depth);
     glDisable(GL_BLEND), glDisable(GL_SCISSOR_TEST), glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_ALWAYS), glDepthMask(GL_TRUE);
@@ -785,7 +785,8 @@ void Screen::plain_depth(bool on) {
 
 void Screen::bind(const Target& t) {
     glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
-    glViewport(0, 0, (t.w + t.shift) >> t.shift, (t.h + t.shift) >> t.shift);
+    const int by = (1 << t.shift) - 1;
+    glViewport(0, 0, (t.w + by) >> t.shift, (t.h + by) >> t.shift);
     stats.scenes++;
 }
 

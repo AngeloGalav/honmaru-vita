@@ -81,6 +81,7 @@ int main(int argc, char** argv) {
     bool software = false;
     int cover = 0; // of each so many frames, the pixels put out by each sort of draw, in pictures of the screen's size
     bool lean = true; // Screen::lean
+    int small_shift = 1; // Screen::small_shift
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         const auto next = [&] { return i + 1 < argc ? argv[++i] : ""; };
@@ -107,6 +108,7 @@ int main(int argc, char** argv) {
         else if (a == "--beside") look.leaves_out = std::atoi(next()) == 0; // 1: with what lies beside the picture
         else if (a == "--joins") look.joins = std::atoi(next()) != 0;
         else if (a == "--lean") lean = std::atoi(next()) != 0;
+        else if (a == "--mist-size") small_shift = std::atoi(next());
         else if (a == "--tight") look.tight = std::atoi(next()) != 0;
         else if (a == "--direct") look.direct = std::atoi(next()) != 0;
         else if (a == "--cuts") look.cuts = std::atoi(next()) != 0;
@@ -141,7 +143,7 @@ int main(int argc, char** argv) {
         source = PackSource::open(source, err);
     Disc disc;
     Screen screen;
-    screen.lean = lean;
+    screen.lean = lean, screen.small_shift = small_shift;
     Frame frame;
     if (!source || !disc.open(source, err) || !context(err, cover > 0) || !screen.open(programs, err) || !screen.room(&frame, 1, 100000, 200000))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;

@@ -40,6 +40,7 @@ public:
     } stats;
     bool keeps = true; // a program change leaves what is not the program's as it is, and its own numbers as they were. False as before 2026-12-26: all anew
     bool lean = true;  // no setting of a corner's layout, of blending or of the depth's test that is so already, and a place in one call. False as before, to compare
+    int small_shift = 1; // of the picture for Draw::small: 1 half as wide and high, 2 a quarter
     std::vector<u32>* counts = nullptr; // on a PC with a desktop's OpenGL (view --cover): the pixels each draw puts out, after the depth's test
     int smaller_by = 0; // on the console: so many levels smaller than the chip would take of a texture that has them. To measure what their size costs
     bool timed = false; // the next picture draw by draw, in the log
@@ -75,7 +76,7 @@ private:
     const Program& program(const Draw& d);
     unsigned link(const std::string& vertex, const std::string& fragment, const char* const* names, std::string& err);
     unsigned compile(bool fragment, const std::string& text, std::string& err);
-    void make(Target& t, const TargetSize& want);
+    void make(Target& t, const TargetSize& want, int shift = -1);
     void drop(Target& t);
     void targets(const Frame& f);
     void textures(const Frame& f);
