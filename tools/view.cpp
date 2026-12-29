@@ -204,7 +204,44 @@ int main(int argc, char** argv) {
                         }
                     char text[160];
                     std::snprintf(text, sizeof text, "%dx%d, %.0f %% not clear (%.0f %% faint), those within %d %d to %d %d (%.0f %%)", w, h, 100.0 * some / (w * h), 100.0 * faint / (w * h), x0, y0, x1, y1, 100.0 * std::max(0, x1 - x0) * std::max(0, y1 - y0) / (w * h));
-                    soft_seen[n.slot] = text;
+                    // How much would be left of it: eight sides round it, and squares of its texels with something in or next to them.
+                    std::string more = text;
+                    const auto shown = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && (*n.pal)[n.tex->idx[size_t(y) * size_t(w) + size_t(x)]] >> 24 > 0; };
+                    for (int margin : {0, 2, 4}) {
+                        int e[4][2] = {{999, -999}, {999, -999}, {999, -999}, {999, -999}};
+                        for (int y = 0; y < h; y++)
+                            for (int x = 0; x < w; x++)
+                                if (shown(x, y)) {
+                                    const int v[4] = {x, y, x + y, x - y};
+                                    for (int i = 0; i < 4; i++)
+                                        e[i][0] = std::min(e[i][0], v[i] - margin * (i < 2 ? 1 : 2)), e[i][1] = std::max(e[i][1], v[i] + margin * (i < 2 ? 1 : 2));
+                                }
+                        int in = 0;
+                        for (int y = 0; y < h; y++)
+                            for (int x = 0; x < w; x++) {
+                                const int v[4] = {x, y, x + y, x - y};
+                                bool is = true;
+                                for (int i = 0; i < 4; i++)
+                                    is &= v[i] >= e[i][0] && v[i] <= e[i][1];
+                                in += is;
+                            }
+                        std::snprintf(text, sizeof text, "; margin %d: eight sides %.0f %%", margin, 100.0 * in / (w * h));
+                        more += text;
+                        for (int cell : {4, 8, 16}) {
+                            int cells = 0;
+                            for (int y = 0; y < h; y += cell)
+                                for (int x = 0; x < w; x += cell) {
+                                    bool is = false;
+                                    for (int b = y - margin; b < y + cell + margin && !is; b++)
+                                        for (int a = x - margin; a < x + cell + margin && !is; a++)
+                                            is = shown(a, b);
+                                    cells += is;
+                                }
+                            std::snprintf(text, sizeof text, ", by %d %.0f %%", cell, 100.0 * cells * cell * cell / (w * h));
+                            more += text;
+                        }
+                    }
+                    soft_seen[n.slot] = more;
                 }
         std::vector<u32> counts;
         if (cover && f % cover == 0 && (wanted.empty() || wanted.count(f)))
@@ -247,8 +284,9 @@ int main(int argc, char** argv) {
                             quads += area;
                             if (area > 0)
                                 x0 = std::min(x0, in(a0, 960)), x1 = std::max(x1, in(a1, 960)), y0 = std::min(y0, in(b0, 544)), y1 = std::max(y1, in(b1, 544));
-                            if (k == d.first)
-                                std::printf("  soft first quad: %.0f %.0f to %.0f %.0f, rgba %08x, st %.3f %.3f q %.3f\n", a0, b0, a1, b1, frame.corners[k].rgba, frame.corners[k].s, frame.corners[k].t, frame.corners[k].q);
+                            if (k < d.first + 18 || (k - d.first) % 300 == 0)
+                                for (u32 c = k; c < k + 6; c++)
+                                    std::printf("%s%.2f,%.2f,%.5f st %.4f,%.4f q %.3f %08x wrap %d%s", c == k ? "  quad " : " | ", frame.corners[c].x, frame.corners[c].y, frame.corners[c].z, frame.corners[c].s, frame.corners[c].t, frame.corners[c].q, frame.corners[c].rgba, int(d.wrap), c == k + 5 ? "\n" : "");
                         }
                         (void)clear, (void)cut, (void)texels;
                         std::printf("  soft: tex %u, %u quads, %.2f screens by their boxes, all within %.0f %.0f to %.0f %.0f (%.2f)", unsigned(d.texture), d.count / 6, quads, x0, y0, x1, y1, (x1 - x0) * (y1 - y0) / (960.0 * 544));
