@@ -101,6 +101,7 @@ struct Draw {
     float area = 0;         // pixels of the target it covers, about, of what `small` could be: what is behind others too
     s16 box[4] = {0, 0, 32767, 32767}; // of the first of a small run: where all of it lies, x and y, least and most, in the target's pixels
     bool small = false;     // of a run that is drawn into a smaller picture first, which then goes over this one (Recorder::small_ones)
+    bool dense = false;     // of a run too small for that, but many layers over a small part of the picture (Look::dense); its first has the box
     bool little = false; // leaves a depth between soft pieces, and covers next to nothing (Recorder::small_ones)
     bool copy = false;      // the source is the target itself: a copy of it as it is before the draw
     bool again = false;     // no new one: the picture as the copy before had it. All pieces of a sword's trail see the same
@@ -180,6 +181,7 @@ public:
         bool tight = true;      // a thrown shadow asks only the pixels it can fall on, not all of the ground
         bool solid = true;      // the core takes what is solid out of the stage's blended models (gs::Painter::solids); asked when a model is first seen
         bool gathers = false; // soft pieces with something little between them are one run for small_mists: slower on the console (docs/HANDOFF.md, 2026-12-28)
+        bool dense = false; // runs under `worth` are drawn small too where they are deep: not measured on the console yet
         float worth = 1.6f; // from how many pictures of soft pieces small_mists draws them small
         bool boxes = true;  // the way to the small picture and back is as large as what is drawn there; false: the whole picture
         bool bakes = true;  // what is only added has its strength in its corners' colours: a hit's sparks are one draw

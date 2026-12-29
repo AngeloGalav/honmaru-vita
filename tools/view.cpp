@@ -108,6 +108,7 @@ int main(int argc, char** argv) {
         else if (a == "--shadows") look.small_shadows = std::atoi(next()) != 0;
         else if (a == "--mists") look.small_mists = std::atoi(next()) != 0;
         else if (a == "--gathers") look.gathers = std::atoi(next()) != 0;
+        else if (a == "--dense") look.dense = std::atoi(next()) != 0;
         else if (a == "--boxes") look.boxes = std::atoi(next()) != 0;
         else if (a == "--bakes") look.bakes = std::atoi(next()) != 0;
         else if (a == "--moving") look.moving = std::atoi(next()) != 0;
@@ -269,7 +270,7 @@ int main(int argc, char** argv) {
                         std::printf("  flat %zu %s: tex %u first %u count %u src %d dst %d test %d ref %.2f z %.0f/%d mask %d clip %d %d %d %d lift %d kind %d small %d drawn %.4f\n", k, Screen::sort_of(d, frame).c_str(), unsigned(d.texture), d.first, d.count, int(d.src), int(d.dst), int(d.test), d.ref, double(d.depth), int(d.depth_write), int(d.mask), int(d.clip[0]), int(d.clip[1]), int(d.clip[2]), int(d.clip[3]), int(d.lift), int(d.kind), int(d.small), counts[k] / (960.0 * 544));
             if (std::getenv("SOFT")) { // what is drawn small: how much of the picture it lies over, and what of its images is clear
                 for (const Draw& d : frame.draws)
-                    if (d.small && !d.mesh && d.dst != Draw::kOne) {
+                    if ((d.small || std::getenv("SOFT")[0] == '2') && d.blend && !d.depth_write && !d.mesh && d.dst != Draw::kOne) { // SOFT=2: also what is not drawn small
                         float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
                         double quads = 0, clear = 0, cut = 0, texels = 0;
                         const auto at = soft_seen.find(d.texture);
@@ -289,7 +290,7 @@ int main(int argc, char** argv) {
                                     std::printf("%s%.2f,%.2f,%.5f st %.4f,%.4f q %.3f %08x wrap %d%s", c == k ? "  quad " : " | ", frame.corners[c].x, frame.corners[c].y, frame.corners[c].z, frame.corners[c].s, frame.corners[c].t, frame.corners[c].q, frame.corners[c].rgba, int(d.wrap), c == k + 5 ? "\n" : "");
                         }
                         (void)clear, (void)cut, (void)texels;
-                        std::printf("  soft: tex %u, %u quads, %.2f screens by their boxes, all within %.0f %.0f to %.0f %.0f (%.2f)", unsigned(d.texture), d.count / 6, quads, x0, y0, x1, y1, (x1 - x0) * (y1 - y0) / (960.0 * 544));
+                        std::printf("  soft%s: tex %u, %u quads, %.2f screens by their boxes, all within %.0f %.0f to %.0f %.0f (%.2f)", d.small ? "" : " full", unsigned(d.texture), d.count / 6, quads, x0, y0, x1, y1, (x1 - x0) * (y1 - y0) / (960.0 * 544));
                         if (at != soft_seen.end())
                             std::printf("; %s", at->second.c_str());
                         std::printf("\n");

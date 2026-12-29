@@ -1361,6 +1361,27 @@ void Recorder::small_ones(Frame& f) {
                 f.draws[n].small = true, f.stats.small++;
             if (look.boxes)
                 box_of(f, k, to);
+        } else if (look.boxes && area >= 0.4 * t.w * t.h) {
+            // The way there and back is as large as the run, so less than `worth` may do where it is deep.
+            size_t a = k, b = to;
+            while (a < b && f.draws[a].mesh)
+                a++;
+            while (b > a && f.draws[b - 1].mesh)
+                b--;
+            const auto at = f.draws.begin();
+            if (a < b && std::all_of(at + ptrdiff_t(a), at + ptrdiff_t(b), [&](const Draw& d) { return !d.mesh && may_be_small(d); })) {
+                box_of(f, a, b);
+                const s16* const in = f.draws[a].box;
+                double deep = 0;
+                for (size_t n = a; n < b; n++)
+                    deep += f.draws[n].area;
+                if (in[2] <= t.w && in[3] <= t.h && in[2] > in[0] && in[3] > in[1] && deep >= 0.4 * t.w * t.h && deep >= 2.5 * (in[2] - in[0]) * (in[3] - in[1]))
+                    for (size_t n = a; n < b; n++) {
+                        f.draws[n].dense = true;
+                        if (look.dense)
+                            f.draws[n].small = true, f.stats.small++;
+                    }
+            }
         }
         k = to;
     }
