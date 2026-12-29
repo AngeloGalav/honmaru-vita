@@ -47,7 +47,11 @@
 - **A second helper** (`Helper::open(true)`, `Console::second_helper`), on core 1, before the picture's thread (95 against 96), only when the first has the fourth core. The core has always taken two, and the Linux port gives it two.
   - **Verified on the PC** (`HELPER=2 view`): 54 pictures of two skirts in stages 3, 5 and 9 the same to the byte with one and with two; ASan clean with both. **Unknown**: the gain on the console, and what it takes from the picture's thread.
 - **Run: `1b527c33`**: it stood still at its start, before the first fight; nothing measured. `Helper::fourth()` waited for a signal that comes once, and was asked twice. It passes the signal on now.
-- **Next test**: `build/timed/ready` = `637b1021`, two Xiaoyus: `9:8 5:8 3:8` (the second helper on and off in turns). **Not run yet.**
+- **Run: `637b1021`** (2026-12-29, two Xiaoyus in skirts, `9:8 5:8 3:8`, no crash; `build/console/run-637b1021`). **Verified**, the second helper on and off in turns, whole seconds of each (7 to 9 a stage), averages:
+  - Stage 9: 51.2 and 40.1 fps; 5: 53.1 and 36.9; 3: 51.6 and 37.5. The game's thread 18.2 to 19.1 ms in place of 24.9 to 27.0; it waits for the cloth 0.1 to 0.9 ms in place of 4.3 to 7.5.
+  - Its price: the picture's thread in stage 9 takes 13.6 ms in place of 7.0, as it is held up on core 1; still within a field.
+  - It stays on. What is left with a cloth: the game's thread (step 7.4 to 9.3, drawing 9.4 to 10.8) and in stages 9 and 3 the GS's (17 to 17.7 ms, some 5 of it the skirts' corners).
+- **Next test**: none is prepared.
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 

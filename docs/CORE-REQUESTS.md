@@ -142,7 +142,7 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
   - Fps: stage 3 53.8 to 38.2, 5 57.3 to 36.9, 6 51.1 to 39.8, 9 57.4 to 40.1. No second of any of them is over 59.
   - The cloth is 19.3 to 20.6 ms a field for the two, about 10 ms a skirt. The game's thread waits 3.7 to 7.3 ms for it, besides the 0.1 to 5.1 it does of it itself; its drawing is 17 to 18 ms in place of 4.6 to 6.1.
   - **On the GS's thread too**: "placed here", 5.2 ms in 4 parts, in three frames looked at in stage 9: a mesh of one frame (`Mesh::moving`) is never given to the painter (`Geometry::draw`), so its corners are lit and placed one by one.
-- **The port's part**: it gave the core one helper only. A second one (`Platform::second_helper`, on core 1) is being tried, so that the two skirts are worked out at the same time.
+- **The port's part**: it gave the core one helper only. A second one (`Platform::second_helper`, on core 1) is in now (`637b1021`), so that the two skirts are worked out at the same time: 51.2, 53.1 and 51.6 fps in stages 9, 5 and 3, against 40.1, 36.9 and 37.5 without it in the same fights. The game's thread waits 0.1 to 0.9 ms for the cloth now, but its drawing is still 9.4 to 10.8 ms, some 4 to 5 more than without a cloth, and the GS's thread is at 17 to 17.7 ms in stages 9 and 3: **so 3 below, and what else the game's thread does in a drawing with a cloth, come first now.**
 - **Asked for**:
   1. The cloth itself cheaper: 10 ms for one skirt is some 4 million cycles. What takes them (the links, the collisions, the normals), and what of it can go four at a time (NEON) with the game's own floats.
   2. One skirt in two parts, if its steps allow it, so that a single skirt also uses both helpers.
