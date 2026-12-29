@@ -76,8 +76,23 @@ bool Settings::save(const std::string& path) const {
 static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
 // What is tried, by the fifth number of fight.txt and the way of these two seconds: docs/HANDOFF.md, 2026-12-26.
 static FrameTimes g_times;
-static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light; 5: as 3, and what each sort of layer costs the chip, once, 15 s into the fight; 6: as 3, small effects from 1.6 and from 3.2 pictures of them in turns; 7: as 3, Look::lifts on and off in turns; 8: as 3, the second helper on and off in turns; 9: as 3, Look::moving on and off in turns; 10: as 3, Look::gathers on and off in turns
+static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light; 5: as 3, and what each sort of layer costs the chip, once, 15 s into the fight; 6: as 3, small effects from 1.6 and from 3.2 pictures of them in turns; 7: as 3, Look::lifts on and off in turns; 8: as 3, the second helper on and off in turns; 9: as 3, Look::moving on and off in turns; 10: as 3, Look::gathers on and off in turns; 11: as 3, and the layers' costs in two pictures (costs_now)
 static std::atomic<int> g_way{0};
+// Trial 11: what each sort of layer costs the chip in two pictures of the fight, by their number after the first hit (the sixth and seventh numbers of
+// fight.txt: the fight is the same each time), or, where these are 0, in the first ones that the chip is slow with, some seconds apart.
+static int g_cost_at[2] = {};
+static std::atomic<u32> g_first_hit{0};
+static bool costs_now(u32 number, u32 chip) {
+    static u32 mean = 0, last = 0, done = 0;
+    mean = (7 * mean + std::min(chip, 40000u)) / 8;
+    const u32 hit = g_first_hit;
+    if (g_trial != 11 || !hit || done == 2 || number <= hit)
+        return false;
+    const bool now = g_cost_at[0] ? number - hit == u32(g_cost_at[done]) : mean > 21500 && number - last > 300;
+    if (now)
+        last = number, done++, say("cost: picture %u, %u after the first hit; the chip had %u us a picture", number, number - hit, mean), mean = 0;
+    return now;
+}
 static std::atomic<bool> g_seen{false};
 static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
@@ -196,7 +211,7 @@ bool Console::open(std::string& err) {
         const std::string line(text.begin(), text.end());
         honmaru::Setup s;
 #ifdef HONMARU_FIGHT_TEST
-        std::sscanf(line.c_str(), "%*d %*d %*d %*d %d", &g_trial);
+        std::sscanf(line.c_str(), "%*d %*d %*d %*d %d %d %d", &g_trial, &g_cost_at[0], &g_cost_at[1]);
         tries(recorder_.look), cost_ |= g_trial == 5, say("fight test: trial %d", g_trial);
 #endif
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
@@ -420,6 +435,11 @@ void Console::draw_pictures() {
             screen_.flashes(f, [](const char* name, int w, int h, const u32* px) { write_file(kData + "/" + name + ".rgba", {reinterpret_cast<const u8*>(px), size_t(w) * size_t(h) * 4}); });
         // For measuring (chip.txt on the card): a fight's picture some seconds into it, and another after each pause without a fight.
         static int fought = 0, quiet = 0;
+#ifdef HONMARU_FIGHT_TEST
+        static u32 chip_was = 0;
+        if (costs_now(on_screen.given, chip_was))
+            screen_.cost(frames_[turn]);
+#endif
         if (const Frame& f = frames_[turn]; cost_) {
             if (f.skins.size() > 8 && f.places.size() > 20)
                 fought++, quiet = 0;
@@ -448,7 +468,7 @@ void Console::draw_pictures() {
         if (any) {
             const u32 chip = t2 - (s32(begun - done) > 0 ? begun : done), most = std::max({one[0], one[1], one[2], chip});
 #ifdef HONMARU_FIGHT_TEST
-            g_times.of(on_screen.given - 2).chip = chip;
+            g_times.of(on_screen.given - 2).chip = chip, chip_was = chip;
 #endif
             ++slow.pictures;
             if (most > 18500) // a steady 60 has the chip done now a little sooner, now a little later than 16.7 ms
@@ -524,6 +544,8 @@ void Console::run() {
                 for (u32 k = 0; k < 2; k++) {
                     const u32 f = rd32(game_->ram(), 0x2A9420 + 4 * k) & 0x1FFFFFF;
                     it.health[k] = f ? rd32(game_->ram(), f + 0x6BC) >> 16 : 0;
+                    if (const u32 was = given > 1 ? g_times.of(given - 2).health[k] : 0; it.health[k] && it.health[k] < was && !g_first_hit)
+                        g_first_hit = given - 1;
                     for (u32 slot = 0; f && slot < 2; slot++) {
                         const u32 at = f + 0x544 + 0x30 * slot, bit = 2 * k + slot;
                         it.slots |= u32(game_->ram()[at + 0x28] != 0) << bit | u32(game_->ram()[at + 0x29] != 0) << (bit + 4);
@@ -606,7 +628,7 @@ void Console::run() {
             first = begins ? given - 1 : first;
             say(begins ? "fight test: begins, way %u" : "fight test: way %u", way);
         }
-        if (const u32 t = now_us(); (fought && t - fought >= kTestSeconds * 1000000) || t >= 180000000) {
+        if (const u32 t = now_us(); (fought && t - fought >= (kTestSeconds + (g_trial == 11 ? 30 : 0)) * 1000000) || t >= 180000000) {
             if (fought && !g_times.write(kData + "/frames.txt", first, given))
                 say("fight test: no room for frames.txt");
             say("fight test: %s", fought ? "over" : "no fight came");

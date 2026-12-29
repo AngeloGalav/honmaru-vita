@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The fight test on the console, all by itself: puts the test build there once, starts it once for each stage, waits each time until it has closed
 # itself and fetches its log. Installs nothing else. Only with the owner's yes.
-#   tools/fight_test.sh <folder of the build> <folder for the logs> [stages, default "3 0": the Jungle, the airport; 3:1: with trial 1, console.cpp's g_trial]
+#   tools/fight_test.sh <folder of the build> <folder for the logs> [stages, default "3 0": the Jungle, the airport; 3:1: with trial 1, console.cpp's g_trial; 3:11,1172,1526: and its numbers]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 FROM=$1 TO=$2 STAGES=${3:-3 0} C=tools/console.sh D=ux0:/data/honmaru
@@ -10,7 +10,7 @@ again() { for _ in 1 2 3 4; do "$@" && return; sleep 3; done; echo "failed: $*" 
 dumps() { $C ls ux0:/data | grep -a psp2core | awk '{print $NF}' | sort; }
 one() { # a stage, a folder, a trial
     mkdir -p "$2"
-    if [ "$1" -ge 12 ]; then echo "9 $1 -1 -1 $3"; else echo "1 $1 ${FILES:-28 28} $3"; fi >"$2/fight.txt" # Tekken Force, its player walking by itself; or the computer against itself, two Xiaoyus in skirts, for the cloth (until 2026-12-29 FILES="56 29", Kazuya and Xiaoyu in trousers)
+    if [ "$1" -ge 12 ]; then echo "9 $1 -1 -1 $3"; else echo "1 $1 ${FILES:-28 28} ${3//,/ }"; fi >"$2/fight.txt" # Tekken Force, its player walking by itself; or the computer against itself, two Xiaoyus in skirts, for the cloth (until 2026-12-29 FILES="56 29", Kazuya and Xiaoyu in trousers)
     again $C put "$2/fight.txt" $D/fight.txt
     $C rm $D/frames.txt 2>/dev/null || true # the last test's
     $C run; sleep 45
