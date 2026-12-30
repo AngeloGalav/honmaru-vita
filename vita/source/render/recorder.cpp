@@ -1193,13 +1193,16 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         }
     }
     if (n && !o.mesh && may_be_small(now[0])) {
-        const u32 every = std::max(1u, count / 3 / 16);
+        // Of a long list some 128 triangles stand for all, each of another sprite (two triangles): with 16 the Jungle's drops, a thousand in one list, were
+        // found up to two pictures too large or small, and what goes to the small picture is decided by 1.6.
+        const u32 all = count / 3, one_in = std::max(1u, all / 128), every = one_in + (one_in > 1 ? one_in & 1 : 0);
         float area = 0;
-        for (u32 k = 0; k + 2 < count; k += 3 * every) { // mostly two triangles: fog and sparks come one by one
-            const Corner* const c = &corners[k];
+        u32 looked = 0;
+        for (u32 k = 0; k < all; k += every, looked++) {
+            const Corner* const c = &corners[k * 3];
             area += covers(now[0], targets_[o.target], {c[0].x, c[1].x, c[2].x}, {c[0].y, c[1].y, c[2].y});
         }
-        now[0].area = area * float(every);
+        now[0].area = looked ? area * float(all) / float(looked) : 0;
         if (bounded_)
             box_of(now[0], bounds_[0], bounds_[1], bounds_[2], bounds_[3]);
         else
