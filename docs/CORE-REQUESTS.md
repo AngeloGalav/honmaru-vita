@@ -197,3 +197,18 @@ Angelo: smooth, even if the loading takes a bit longer. `run-89733e18` and `run-
 **Timed** (`run-5de2688b`): long pictures of the game's thread 36 to 7 in stage 0, 34 to 6 in stage 3, 53 to 7 in stage 4; together 1,547 to 252, 1,427 to 215 and 1,876 to 307 ms; the screen lasts 3.7 s, not 4.5. What is left is the step's two long ones, 43 to 64 and 12 to 61 ms, and the fight's first picture, 31 to 40.
 
 Also seen there: the game's step takes 43 to 60 ms once at some 1.3 to 1.5 s, and 32 to 39 in the picture before the fight.
+
+## 22. Tekken Force: the beaten enemies leave after 10 seconds - open, 2026-12-30
+
+Angelo, playing `052e3c4e`: they sometimes do not disappear; "10s is enough for the ps vita". **Verified on a PC** (`view --kind 9 --stage 12..15 --walks 1`, 9,000 frames each): most leave, but in stage 15 the enemy `0x1138F80`, beaten and out since frame 901, is still there at frame 8,700, its count at +0x1C full at 1,800 since long.
+
+- **Why**: `beaten_leave` (`core/fight/force_draw.cpp`) goes on to the next one while the body's word +0 is 0 and its +0xC is not, before it looks at the time and the distance. That one has 0 and 1 all the while, 3,200 units from the player, though none of its bones is in the picture (+0x10 is 0). The rule is the original's as far as the spec says; it was not run against the original here.
+- **Also**: the first of the waiting list is never looked at, so the first one beaten can stay when no other waits before it.
+- **Asked for**: an option of the port's, off in every test (as `fight::vs_held`): a beaten enemy leaves 600 frames after it is beaten (181 of them pass before it is on the list), in the picture or not, the list's first too. The points for a hit on one that lies there may stay as they are.
+
+## 23. YOU ARE THE CHAMPION! is too bright - open, 2026-12-30
+
+Angelo, on the console. **Seen on a PC** (`view --mode 9`, with and without `--software`): the Vita's renderer and the core's own drawing show the same, YOU ARE THE CHAMPION! in pale yellow, nearly white, so it is not the renderer's.
+
+- **Inferred**: `TextPrinter::draw` adds fonts 2 to 5 onto the picture with the alpha · 64 / 128. These lines ask for 0xFF (`ending.md`), which adds the letters nearly twice; 0x80 is once. The time's 0xC0 is one and a half times.
+- **Asked for**: what the original's printer does with an alpha above 0x80 (held at 0x80 or not), from the program, and the same here.
