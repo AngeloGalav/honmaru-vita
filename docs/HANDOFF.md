@@ -206,7 +206,21 @@
   - **Item 18, `Recorder::flats`**: droplets, dust and sparks straight from the scene's corners; `paint()` and it share one body (`Recorder::shapes`). What lies outside the scissor or has no area is left out here. `Look::flats`, `view --flats 0`.
   - **Item 19, `Console::before_draw`**: the game waits there until the GS's thread is done with the pictures before; in the game too now, not only in the test. The timing copy of the core (`build/timed/honmaru`) has no `before_draw` of its own any more; `held` in `frames.txt` is the core's.
   - **Verified (PC)**: 472 pictures of stages 9, 3, 6, 5 and 0 the same to the byte as with core `3e7abf2`, as many draws; ASan clean in 3, 9, 6 and 5; in every eighth of 1,200 pictures 21,707 shapes went this way in stage 3, 11,024 in 9, 16,662 in 5. Both builds compile. **Unknown**: the console's times.
-- **Next test**: `build/timed/ready` = `b3c854bc`, two Xiaoyus: `3:16 3:17 3:3 9:16 9:17 9:3 5:16 5:17 5:3 0:3`. **Not run yet.** 16: the merge alone; 17: with `flats`; 3: with the wait too, as it is played. For each: late, `held`, `draw`, `gs`, and what the game waited for the helpers after it (the works' `_wait`).
+- **Run: `b3c854bc`** (2026-12-30, ten fights, two Xiaoyus, no crash; `build/console/run-b3c854bc`). **Verified**, averages of the fighting, one fight each, so differences of a few late pictures say little (stage 3 without the wait had 34, 36 and 40 in three runs):
+
+  | Stage, trial | fps | late | held | draw | GS's thread | waited for the helpers |
+  |---|---|---|---|---|---|---|
+  | 3:16, the merge alone | 58.6 | 40 | 0 | 5.88 | 10.59 | 0.85 |
+  | 3:17, `flats` | 59.1 | 27 | 0 | 5.64 | 9.90 | 0.78 |
+  | 3:3, and the wait | 58.4 | 48 | 0.85 | 5.32 | 9.95 | 0.77 |
+  | 9:16 | 59.8 | 5 | 0 | 5.27 | 8.96 | 0.46 |
+  | 9:17 | 59.7 | 6 | 0 | 5.20 | 8.94 | 1.41 |
+  | 9:3 | 59.7 | 8 | 0.35 | 4.74 | 8.69 | 1.57 |
+  | 5:16, 5:17, 5:3 | 59.9 | 0 | 0.01 | 3.35, 3.34, 3.75 | 6.52, 6.42, 6.42 | 0.73, 0.28, 0.76 |
+  | 0:3 | 59.1 | 25 | 0.34 | 3.37 | 9.29 | 0.53 |
+
+  - **`flats` stays**: 0.7 ms less for the GS's thread in stage 3, 0.1 in 5, nothing in 9.
+  - **The wait where the core has it now does not do what trial 12 did** (late 26 and 21 there, with the wait before all of the drawing). In the 460 pictures of stage 3 that waited, 2.4 ms of the drawing came before the wait, over 3 ms in 182 of them, beside the GS's thread; before all of it in trial 12: none. **Off in the game until it can come first** (`waits_`; trial 12 has it on): CORE-REQUESTS 20.
 - **Next after it**: the small picture, and what comes after it, laid while the picture goes to the screen, with no way back to it: stage 6 first. To mind: the picture before shown once more (`Recorder::end`, `last_again`) and the fade. Then the arena's lights (`mesh adds` 5.6 to 5.7 ms).
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.

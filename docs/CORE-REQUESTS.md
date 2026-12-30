@@ -166,7 +166,7 @@ Core `798f15f`: `stage_late_draw` (draw_nodes.cpp:1138) calls `std::find`, and t
 
 From `53801009` (core `798f15f`, two Xiaoyus in skirts), ms a field on the game's thread for want of a free helper: `stage` 2.9 in stage 9 and 1.6 in stage 3; `crowd` 0.7 in stage 5 (never taken by a helper). The cloth has one helper for 7.3, 8.5 and 5.2 ms a field.
 
-## 18. Sprites straight to the painter - done in core `8eb5736`, taken in (`Recorder::flats`), not timed on the console yet, 2026-12-30
+## 18. Sprites straight to the painter - done in core `8eb5736`, taken in (`Recorder::flats`): the GS's thread 10.59 to 9.90 ms in stage 3 (`run-b3c854bc`), 2026-12-30
 
 When a fighter falls into the water there are some 660 droplets in a picture, and the GS's thread needs some 6 us for each (`run-46b7f423`, stage 3): 1.5 ms in `Geometry::draw`'s "shapes" probe and 2.5 to 2.9 in `Gs::sync`, for 0.5 in all in a quiet picture. `Gs::flat` makes a `Prim` of three `Vertex` (some 110 bytes) of each two `FlatCorner`, which wait in `fill_->prims` for `submit()`; the painter then reads them all again. Asked for: a call of the painter's that takes them as they are, as `strip()` does for strips, for example
 
@@ -175,9 +175,13 @@ When a fighter falls into the water there are some 660 droplets in a picture, an
 
 with what is queued handed over before it, so that the order stays; the painter leaves out what is off the picture. The renderer's side is then ours to write.
 
-## 19. A place to wait between the step and the drawing - done in core `6af6624`, taken in (`Console::before_draw`), not timed on the console in this place yet, 2026-12-30
+## 19. A place to wait between the step and the drawing - done in core `6af6624`, taken in (`Console::before_draw`), but it comes too late to help: 20, 2026-12-30
 
 `run-80e81a7f`: where the GS's thread is still at the picture before for over 3 ms of the game's drawing, both are slower (stage 3: 16.5 ms to 8.7 and 8.9 to 4.9, some of it for more to draw) and 7.6 % of the pictures late, to 0.6 % elsewhere; one late picture is enough to begin it. With trial 12, the game waiting before its drawing until that thread is done, they never meet: stage 3 59.1 fps to 58.8, late 26 to 34, for 1.1 ms of waiting (`run-f73d90e9`, one fight each). It hangs on a call that only our timing copy of the core has (`before_draw`, in `Game::frame` between the two). Asked for: such a call for good, of the platform's or set by the port, empty where nobody sets it. If the helpers had work to do meanwhile (the cloth, the stage's pieces), the wait would cost less.
 
 Again in `run-de0a9ce4`: late 21 with the wait, 36 without; 59.3 and 58.8 fps; 1.0 ms of waiting.
 The airport too, `run-3a2ede12`: 59.4 fps, late 18, with the wait; 59.2 and 23 without (`run-de0a9ce4`).
+
+## 20. The wait before all of the drawing - open, 2026-12-30
+
+`run-b3c854bc`, stage 3: with `before_draw` where it is (after `draw_sprites_start` and `draw_rigs_start`) 48 pictures late, without it 27. In the throwaway place of trial 12, between the step and the drawing, 26 and 21 were late, where 34 and 36 were without. In the 460 pictures that waited, 2.4 ms of the drawing came before the wait on average, and over 3 ms in 182: those two starts run beside the GS's thread, which is what the wait is to keep apart. Asked for: the call before them, as the first thing of the drawing. The helpers have the cloth, the stage's pieces and the see-through things from the step, which is enough for them meanwhile.
