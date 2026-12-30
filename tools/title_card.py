@@ -12,8 +12,8 @@ LINES = (  # text, the letters' height, where, how light, bold
     ("AI-assisted port by AngeloGalav", 34, 112, 255, True),
     ("github.com/AngeloGalav", 22, 160, 160, False),
     ("Based on the work of:", 26, 236, 255, False),
-    ("Matthew Pulsipher's GT3 Revisited", 26, 296, 255, True),
-    ("github.com/matt-pulsipher/GT3-revisited", 20, 332, 160, False),
+    ("AngeloGalav's honmaru", 26, 296, 255, True),
+    ("github.com/AngeloGalav/honmaru", 20, 332, 160, False),
     ("Rinnegatamante's vitaGL", 26, 392, 255, True),
     ("github.com/Rinnegatamante/vitaGL", 20, 428, 160, False),
 )
