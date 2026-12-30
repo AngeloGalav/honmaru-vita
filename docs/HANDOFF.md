@@ -206,6 +206,8 @@
   - **Item 18, `Recorder::flats`**: droplets, dust and sparks straight from the scene's corners; `paint()` and it share one body (`Recorder::shapes`). What lies outside the scissor or has no area is left out here. `Look::flats`, `view --flats 0`.
   - **Item 19, `Console::before_draw`**: the game waits there until the GS's thread is done with the pictures before; in the game too now, not only in the test. The timing copy of the core (`build/timed/honmaru`) has no `before_draw` of its own any more; `held` in `frames.txt` is the core's.
   - **Verified (PC)**: 472 pictures of stages 9, 3, 6, 5 and 0 the same to the byte as with core `3e7abf2`, as many draws; ASan clean in 3, 9, 6 and 5; in every eighth of 1,200 pictures 21,707 shapes went this way in stage 3, 11,024 in 9, 16,662 in 5. Both builds compile. **Unknown**: the console's times.
+- **Core `df57eef` is in** (2026-12-30, Angelo: in place of `c16622d`): one commit more, the fighters' cards of the select and the VS screen in a wide picture; no fight code, so `run-b3c854bc` below holds for it. **Verified (PC)**: 472 pictures of stages 9, 3, 6, 5 and 0 the same to the byte, ASan clean in 3, 9, 6 and 5, both screens looked at in 16:9. Both builds compile.
+- **A game build for Angelo to play** (asked for on 2026-12-30): `build/game-df5` = `01a55764`, the normal game, as trial 3 but without the wait in `before_draw`. **Not on the console yet.**
 - **Run: `b3c854bc`** (2026-12-30, ten fights, two Xiaoyus, no crash; `build/console/run-b3c854bc`). **Verified**, averages of the fighting, one fight each, so differences of a few late pictures say little (stage 3 without the wait had 34, 36 and 40 in three runs):
 
   | Stage, trial | fps | late | held | draw | GS's thread | waited for the helpers |
