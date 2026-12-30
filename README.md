@@ -1,4 +1,4 @@
-# honmaru for the PS Vita
+# honmaru-vita: Tekken 4 for the PS Vita
 
 The PS Vita port of [honmaru](https://github.com/AngeloGalav/honmaru), the open-source reimplementation of the Tekken 4 engine. It is
 native code, not an emulator. **Nothing of the game is in here**: you pack your own disc (NTSC-U, SLUS-20328) on a PC, and the console
