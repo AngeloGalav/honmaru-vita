@@ -425,6 +425,7 @@ void Console::draw_pictures() {
         was = now;
 #ifdef HONMARU_FIGHT_TEST
         screen_.lean = g_trial != 0 || g_way == 0;
+        screen_.small_shift = g_trial == 13 ? 2 : 1; // 13: as 3, with the small picture a quarter as wide and high as the picture, not half
 #endif
         screen_.draw(frames_[turn]);
 #ifdef HONMARU_FIGHT_TEST

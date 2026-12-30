@@ -161,6 +161,9 @@ void Screen::cost(const Frame& f) {
     part("no sides left out", {}, [](Draw& d) { d.away = 0; });
     part("unfiltered", {}, [](Draw& d) { d.linear = false; });
     part("a corner of the picture", {}, [&](Draw& d) { if (screens(d)) d.clip[0] = d.clip[1] = 0, d.clip[2] = d.clip[3] = 32; });
+    small_shift++;
+    part("the small picture at half its size again", {});
+    small_shift--;
     sheds = false;
     part("every depth read and kept", {}); // as before 2026-12-30
     sheds = true;
