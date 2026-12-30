@@ -26,6 +26,9 @@ struct FrameTime {
     u32 gs = 0, sound = 0;                        // the GS's thread, us; the sound's share of the time meanwhile
     u32 draws = 0, flat = 0, corners = 0, made = 0; // the picture's draws, those that are no mesh's, their corners, new textures
     u32 picture = 0, chip = 0, stayed = 0;        // the picture's thread and the chip, us; refreshes on the screen
+    // When each began with this picture, us of one clock for all; 0: not at all. The drawing: after the step and what it stood still. A helper: the
+    // first it was given in this field (what it is still at from the field before is not that).
+    u32 game_at = 0, draw_at = 0, gs_at = 0, picture_at = 0, chip_at = 0, helper_at[2] = {};
 };
 
 class FrameTimes {
@@ -34,14 +37,14 @@ public:
     FrameTimes() : all_(kKept) {}
     FrameTime& of(u32 number) { return all_[number % kKept]; }
     bool write(const std::string& path, u32 first, u32 end) {
-        std::string text = "number at_ms way game waited step draw gs sound draws flat corners made picture chip stayed health1 health2 slots held";
+        std::string text = "number at_ms way game waited step draw gs sound draws flat corners made picture chip stayed health1 health2 slots held game_at draw_at gs_at picture_at chip_at helper1_at helper2_at";
         for (const char* n : kSideNames)
             for (const char* who : {"_game", "_wait", "_helper"})
                 text += std::string(" ") + n + who;
         text += '\n';
         for (u32 k = end - first > kKept ? end - kKept : first; k != end; k++) {
             const FrameTime& f = of(k);
-            for (const u32 v : {f.number, f.at_ms, f.way, f.game, f.waited, f.step, f.draw, f.gs, f.sound, f.draws, f.flat, f.corners, f.made, f.picture, f.chip, f.stayed, f.health[0], f.health[1], f.slots, f.held})
+            for (const u32 v : {f.number, f.at_ms, f.way, f.game, f.waited, f.step, f.draw, f.gs, f.sound, f.draws, f.flat, f.corners, f.made, f.picture, f.chip, f.stayed, f.health[0], f.health[1], f.slots, f.held, f.game_at, f.draw_at, f.gs_at, f.picture_at, f.chip_at, f.helper_at[0], f.helper_at[1]})
                 text += std::to_string(v) + ' ';
             for (const auto& w : f.side)
                 for (const u32 v : w)

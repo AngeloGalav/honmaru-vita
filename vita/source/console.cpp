@@ -374,7 +374,7 @@ void Console::write_pictures() {
 #ifdef HONMARU_FIGHT_TEST
         static u32 written = 0;
         FrameTime& it = g_times.of(written++);
-        it.way = u32(g_way), it.gs = spent, it.sound = sound_.spent - sound_before, it.draws = u32(f.draws.size()), it.corners = f.used, it.made = u32(f.made.size()), it.flat = 0;
+        it.way = u32(g_way), it.gs = spent, it.gs_at = t0, it.sound = sound_.spent - sound_before, it.draws = u32(f.draws.size()), it.corners = f.used, it.made = u32(f.made.size()), it.flat = 0;
         for (const Draw& d : f.draws)
             it.flat += !d.mesh;
 #endif
@@ -486,7 +486,7 @@ void Console::draw_pictures() {
         if (any) {
             const u32 chip = t2 - (s32(begun - done) > 0 ? begun : done), most = std::max({one[0], one[1], one[2], chip});
 #ifdef HONMARU_FIGHT_TEST
-            g_times.of(on_screen.given - 2).chip = chip, chip_was = chip;
+            g_times.of(on_screen.given - 2).chip = chip, g_times.of(on_screen.given - 2).chip_at = t2 - chip, chip_was = chip;
 #endif
             ++slow.pictures;
             if (most > 18500) // a steady 60 has the chip done now a little sooner, now a little later than 16.7 ms
@@ -494,7 +494,7 @@ void Console::draw_pictures() {
         }
         done = t2, begun = t0, one[0] = frames_[turn].game_us, one[1] = frames_[turn].gs_us, one[2] = spent;
 #ifdef HONMARU_FIGHT_TEST
-        g_times.of(on_screen.given - 1).picture = spent;
+        g_times.of(on_screen.given - 1).picture = spent, g_times.of(on_screen.given - 1).picture_at = t0;
 #endif
         before = mine;
         chip_us_ += t2 - t1, picture_us_ += spent, shown_++;
@@ -544,6 +544,9 @@ void Console::run() {
         if (!pace.skipped()) // (ram() would wait for the cloth of a field that was not drawn; what this sets is there by then)
             setup_.before(game_->ram(), int(fields)), chosen = setup_.presses(game_->ram(), int(fields));
         helper_.field_begins(pace.skipped());
+#ifdef HONMARU_FIGHT_TEST
+        helper_.began(), second_.began();
+#endif
         job.shown = game_->frame(pad_word() | chosen | (script.empty() ? 0 : honmaru::scripted(script, int(fields))), {}, seen);
         if (!job.shown.unseen)
             job.drawn.swap(now_), job.game_us = now_us() - t1;
@@ -561,6 +564,7 @@ void Console::run() {
 #ifdef HONMARU_SIDE_TIMES
             it.held = std::exchange(g_held, 0), it.game -= it.held;
 #endif
+            it.game_at = t1, it.draw_at = t2 - took.draw, it.helper_at[0] = helper_.began(), it.helper_at[1] = second_.began();
             if (game_->mode() == 4)
                 for (u32 k = 0; k < 2; k++) {
                     const u32 f = rd32(game_->ram(), 0x2A9420 + 4 * k) & 0x1FFFFFF;
