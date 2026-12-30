@@ -100,6 +100,7 @@ struct Draw {
     u8 mask = 15;           // red 1, green 2, blue 4, alpha 8
     u8 depth = 0;           // the depth's test: 0 no depth, 1 always, 2 as near or nearer, 3 nearer
     bool depth_write = false;
+    bool levels = false;    // leaves one depth on all of the target: what was there before doesn't count any more (Screen::plan)
     u8 wrap = 0;            // repeats: 1 along s, 2 along t
     u16 target = 0, source = kNoSlot, texture = kNoSlot; // `source`: a target as the texture
     float area = 0;         // pixels of the target it covers, about, of what `small` could be: what is behind others too
@@ -343,6 +344,7 @@ private:
     u16 target(u32 key, int w, int h, bool depth);
     u16 texture(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal, bool smooth);
     void shadows_first(Frame& f);
+    bool levels(const Draw& d, const Corner* corners, u32 count) const;
     void box_of(Draw& d, const Corner* corners, u32 count);
     void box_of(Frame& f, size_t from, size_t to); // of a small run
     void small_ones(Frame& f);

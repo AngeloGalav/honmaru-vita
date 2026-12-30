@@ -84,6 +84,7 @@ int main(int argc, char** argv) {
     Recorder::Look look;
     bool software = false;
     int cover = 0; // of each so many frames, the pixels put out by each sort of draw, in pictures of the screen's size
+    bool sheds = true, spoils = false; // Screen's
     bool lean = true; // Screen::lean
     int small_shift = 1; // Screen::small_shift
     for (int i = 1; i < argc; i++) {
@@ -108,6 +109,8 @@ int main(int argc, char** argv) {
         else if (a == "--shadows") look.small_shadows = std::atoi(next()) != 0;
         else if (a == "--mists") look.small_mists = std::atoi(next()) != 0;
         else if (a == "--gathers") look.gathers = std::atoi(next()) != 0;
+        else if (a == "--sheds") sheds = std::atoi(next()) != 0;
+        else if (a == "--spoils") spoils = std::atoi(next()) != 0;
         else if (a == "--dense") look.dense = std::atoi(next()) != 0;
         else if (a == "--boxes") look.boxes = std::atoi(next()) != 0;
         else if (a == "--bakes") look.bakes = std::atoi(next()) != 0;
@@ -151,6 +154,7 @@ int main(int argc, char** argv) {
         source = PackSource::open(source, err);
     Disc disc;
     Screen screen;
+    screen.sheds = sheds, screen.spoils = spoils;
     screen.lean = lean, screen.small_shift = small_shift;
     Frame frame;
     if (!source || !disc.open(source, err) || !context(err, cover > 0) || !screen.open(programs, err) || !screen.room(&frame, 1, 100000, 200000))
@@ -337,8 +341,8 @@ int main(int argc, char** argv) {
         char name[32];
         std::snprintf(name, sizeof name, "/f%05d.png", f);
         write_png(out + name, Screen::kWidth, Screen::kHeight, rows.data());
-        std::printf("%d: prims %u (%u of meshes, %u by the strip; %u corners in part %u) corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u; program changes %u, scissors %u\n", f, frame.stats.prims, frame.stats.meshes, frame.stats.strips, eyes.recorder.meshes.used, eyes.recorder.meshes.begun, screen.stats.corners, screen.stats.draws, screen.stats.tests,
-                    screen.stats.scenes, screen.stats.programs, eyes.recorder.texture_bytes() / 1024, frame.stats.texels, frame.stats.lost, screen.stats.turns, screen.stats.clips);
+        std::printf("%d: prims %u (%u of meshes, %u by the strip; %u corners in part %u) corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u; program changes %u, scissors %u; depth: %u passes, %u read, %u kept, %u missed\n", f, frame.stats.prims, frame.stats.meshes, frame.stats.strips, eyes.recorder.meshes.used, eyes.recorder.meshes.begun, screen.stats.corners, screen.stats.draws, screen.stats.tests,
+                    screen.stats.scenes, screen.stats.programs, eyes.recorder.texture_bytes() / 1024, frame.stats.texels, frame.stats.lost, screen.stats.turns, screen.stats.clips, screen.stats.passes, screen.stats.read, screen.stats.kept, screen.stats.missed);
     }
     if (draws > 1)
         std::printf("%d of %d frames not drawn\n", unseen, frames);

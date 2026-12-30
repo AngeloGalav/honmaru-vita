@@ -24,6 +24,9 @@
 #include <GLES2/gl2ext.h>
 #endif
 
+#ifdef __vita__
+extern "C" unsigned vgl_depth_reads, vgl_depth_keeps; // of the next pass the library begins (vita/build.sh)
+#endif
 namespace t4r {
 
 void say(const char* format, ...); // the port's log
@@ -634,7 +637,7 @@ void Screen::begin_small(Target& t, const s16 (&box)[4]) {
 #else
     depth = t.depth;
 #endif
-    bind(less_);
+    bind(less_, false, false);
     glUseProgram(shrink_.id);
     glUniform4f(shrink_.fog, u, 1, float(1 << less_.shift) * 0.25f * u / float(t.w), float(1 << less_.shift) * 0.25f / float(t.h));
     glBindTexture(GL_TEXTURE_2D, depth);
@@ -645,8 +648,8 @@ void Screen::begin_small(Target& t, const s16 (&box)[4]) {
 }
 
 // Its colours come on top of what its alpha leaves of the target's.
-void Screen::lay_small(const Target& t) {
-    bind(t);
+void Screen::lay_small(Target& t, bool old, bool kept) {
+    bind(t, old, kept);
     glUseProgram(lay_.id);
     glBindTexture(GL_TEXTURE_2D, less_.tex);
     glDisable(GL_SCISSOR_TEST), glDisable(GL_DEPTH_TEST), glEnable(GL_BLEND);
@@ -803,6 +806,58 @@ void Screen::plain_depth(bool on) {
 #endif
 }
 
+// What the chip draws, it has tile by tile in memory of its own; a target's depth is read from the main one for that and written back after, 2 MB each way for a
+// whole picture and at each turn to another target. Most of it is for nothing: the depth is wiped first in each picture, and nobody asks for it after the last.
+// From the last draw to the first: is what the depth holds there still asked for?
+void Screen::plan(const Frame& f) {
+    const size_t n = f.draws.size();
+    plan_.assign(n, 0), live_.resize(targets_.size());
+    for (size_t k = 0; k < targets_.size(); k++) // what the next picture asks for is not known: as this one's before did
+        live_[k] = !f.targets[k].wipe && targets_[k].asked;
+    bool kept = false;
+    for (size_t i = n; i-- > 0;) {
+        const Draw& d = f.draws[i];
+        const Draw* const next = i + 1 < n ? &f.draws[i + 1] : nullptr;
+        const bool ends = !next || next->target != d.target || (next->copy && !next->again) || next->small != d.small;
+        u8& live = live_[d.target];
+        if (ends)
+            kept = live;
+        plan_[i] = u8((live ? kNext : 0) | (kept ? kKept : 0) | (ends ? kEnds : 0));
+        if (d.levels && !d.small)
+            live = 0;
+        else if (d.depth >= 2 || d.small) // (a small run begins with it)
+            live = 1;
+        if (live)
+            plan_[i] |= kOld;
+    }
+    for (size_t k = 0; k < targets_.size(); k++)
+        targets_[k].asked = live_[k];
+}
+
+void Screen::bind(Target& t, bool old, bool kept) {
+    if (!sheds || timed)
+        old = kept = true;
+    if (t.fresh)
+        old = false;
+    bind(t);
+    if (!t.depth)
+        old = kept = false;
+    else {
+        stats.passes++, stats.read += old, stats.kept += kept;
+        if (old && !t.holds)
+            stats.missed++;
+        t.holds = kept;
+    }
+#ifdef __vita__
+    vgl_depth_reads = old, vgl_depth_keeps = kept;
+#else
+    if (spoils && t.depth && !old) { // the nearest there is: what asks for it is gone
+        glDisable(GL_SCISSOR_TEST), glDepthMask(GL_TRUE), glClearDepthf(1);
+        glClear(GL_DEPTH_BUFFER_BIT);
+    }
+#endif
+}
+
 void Screen::bind(const Target& t) {
     glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
     const int by = (1 << t.shift) - 1;
@@ -830,6 +885,9 @@ void Screen::quad(unsigned tex, bool linear, float x, float y, float w, float h,
 // To the screen, with black where the picture isn't. The targets' first row is their lowest in OpenGL's eyes: turned over here.
 void Screen::show(unsigned tex, float shape, bool cut, const float* fade) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+#ifdef __vita__
+    vgl_depth_reads = vgl_depth_keeps = !sheds;
+#endif
     glViewport(0, 0, kWidth, kHeight);
     glDisable(GL_SCISSOR_TEST);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
@@ -843,6 +901,9 @@ void Screen::show(unsigned tex, float shape, bool cut, const float* fade) {
         w = shape / kShape;
     quad(tex, true, -w, -h, 2 * w, 2 * h, 1, -1, fade);
     stats.scenes++;
+#ifdef __vita__
+    vgl_depth_reads = vgl_depth_keeps = 1; // for all that is not a picture
+#endif
 }
 
 void Screen::draw(const Frame& f) {
@@ -921,15 +982,25 @@ void Screen::draw(const Frame& f) {
             glCullFace(side == 1 ? GL_BACK : GL_FRONT), glEnable(GL_CULL_FACE);
         away = side;
     };
-    const Target* small = nullptr; // what is drawn goes into the small picture, and then over this
+    plan(f);
+    Target* small = nullptr; // what is drawn goes into the small picture, and then over this
     for (const Draw& d : f.draws) {
         if (&d + 2 < f.draws.data() + f.draws.size()) // they come from the other thread, in the main memory
             __builtin_prefetch(&d + 2), __builtin_prefetch(reinterpret_cast<const char*>(&d + 2) + 64), __builtin_prefetch(reinterpret_cast<const char*>(&d + 2) + 128);
         Target& t = targets_[d.target];
         unsigned tex = 0;
+        const size_t nth = size_t(&d - f.draws.data());
+        bool laid = false; // this target's pass has begun
+        const u8 now = plan_[nth], before = nth ? plan_[nth - 1] : 0;
         if (small && !(d.small && small == &t)) {
             leave_out(0);
-            lay_small(*small), small = nullptr, told = nullptr;
+            // Drawn on in at once, or only laid there.
+            if (small == &t && !(d.copy && !d.again))
+                lay_small(*small, now & kOld, now & kKept);
+            else
+                lay_small(*small, before & kNext, before & kNext);
+            laid = small == &t && !(d.copy && !d.again);
+            small = nullptr, told = nullptr;
         }
         const bool copies = d.copy && !d.again;
         if (copies || !told || told->target != d.target)
@@ -939,14 +1010,19 @@ void Screen::draw(const Frame& f) {
         if (copies) { // the target as it is now
             if (!copy_.fbo || copy_.w != t.w || copy_.h != t.h)
                 make(copy_, {~0u, t.w, t.h, false, false});
-            bind(copy_);
+            bind(copy_, false, false);
             static constexpr float kNone[4] = {};
             quad(t.tex, false, -1, -1, 2, 2, 1, 1, kNone);
             told = nullptr, clipped = ~0u;
             tex = copy_.tex;
         }
         if (!told || told->target != d.target) {
-            bind(t), clipped = ~0u;
+            // (After a small run its pass has begun; before one it doesn't: the small one's does.)
+            if (d.small && less_.fbo)
+                t.fresh ? bind(t, false, true) : bind(t);
+            else if (!laid)
+                bind(t, now & kOld, now & kKept);
+            clipped = ~0u;
             if (t.fresh) {
                 glDisable(GL_SCISSOR_TEST);
                 glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
@@ -1211,7 +1287,7 @@ void Screen::draw(const Frame& f) {
         was = told = &d, on->last = &d, on->run = run_;
     }
     if (small)
-        leave_out(0), lay_small(*small);
+        leave_out(0), lay_small(*small, plan_.back() & kNext, plan_.back() & kNext);
     leave_out(0);
 #ifdef __vita__
     if (timed)
@@ -1220,7 +1296,7 @@ void Screen::draw(const Frame& f) {
     if (failed)
         say("picture: %u draws without a program", failed);
     if (Target& t = targets_[f.shown]; t.fresh) { // nothing was drawn: black
-        bind(t);
+        bind(t, false, false);
         glDisable(GL_SCISSOR_TEST);
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glClearColor(0, 0, 0, 1);
@@ -1228,6 +1304,8 @@ void Screen::draw(const Frame& f) {
         t.fresh = false;
     }
     show(targets_[f.shown].tex, f.shape, false, f.fade);
+    if (static int told_missed = 0; stats.missed && told_missed < 20)
+        told_missed++, say("picture %u: %u passes ask for a depth that was not kept", f.number, stats.missed);
 }
 
 void Screen::draw_pixels(const u32* px, int w, int h, float shape, bool cut) {

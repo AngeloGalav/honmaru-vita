@@ -1068,6 +1068,8 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         for (size_t k = 1; k < n; k++)
             std::memcpy(now[k].box, now[0].box, sizeof now[k].box);
     }
+    if (n && !o.mesh && now[0].depth == 1 && now[0].depth_write && now[0].test == 1 && targets_[o.target].depth)
+        now[0].levels = levels(now[0], corners, count);
     // Two draws over a run are the two of each only when one doesn't cover the other's: what is hard first, then the soft edges.
     // A mesh's draws are the last write()'s, so that they have the same places in the order.
     bool goes_on = n > 0 && f.draws.size() >= n && (!o.mesh || last_n_ >= n);
@@ -1353,6 +1355,22 @@ float Recorder::shows(const Draw& d, const float (&at)[3][3]) {
 
 // Dust and spray lie over a seventh of the arena's picture, and over half of the Jungle's; the way to the small picture and back is as large as they are.
 // Where one's corners are far beside the picture it is all of it, and a mesh's is not known.
+// Whether a draw covers all of its target: its triangles are as large together as the box round them, which is all of it. (The game wipes the depth with
+// upright stripes that touch.)
+bool Recorder::levels(const Draw& d, const Corner* c, u32 count) const {
+    const TargetSize& t = targets_[d.target];
+    if (d.clip[0] > 0 || d.clip[1] > 0 || d.clip[0] + d.clip[2] < t.w || d.clip[1] + d.clip[3] < t.h || d.away || count > 600)
+        return false;
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, area = 0;
+    for (u32 k = 0; k + 2 < count; k += 3) {
+        for (u32 i = k; i < k + 3; i++)
+            x0 = std::min(x0, c[i].x), x1 = std::max(x1, c[i].x), y0 = std::min(y0, c[i].y), y1 = std::max(y1, c[i].y);
+        area += std::abs((c[k + 1].x - c[k].x) * (c[k + 2].y - c[k].y) - (c[k + 2].x - c[k].x) * (c[k + 1].y - c[k].y)) / 2;
+    }
+    const float all = (x1 - x0) * (y1 - y0);
+    return x0 <= 0 && y0 <= 0 && x1 >= float(t.w) && y1 >= float(t.h) && area >= all * 0.9999f && area <= all * 1.0001f;
+}
+
 void Recorder::box_of(Draw& d, const Corner* corners, u32 count) {
     const TargetSize& t = targets_[d.target];
     float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;

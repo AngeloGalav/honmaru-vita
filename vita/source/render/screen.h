@@ -36,9 +36,12 @@ public:
         u32 draws = 0, scenes = 0, corners = 0, programs = 0;
         u32 clips = 0, turns = 0; // how often the scissor was set, and the program changed
         u32 tests = 0; // draws whose program can throw pixels away, which costs the chip its hidden-surface removal
+        u32 read = 0, kept = 0, passes = 0, missed = 0; // passes of the chip over a target with a depth; those that read it, that keep it; that would have to and can't
         u32 made = 0, making_us = 0, programs_us = 0; // new textures, and the time for them and for new programs
     } stats;
     bool keeps = true; // a program change leaves what is not the program's as it is, and its own numbers as they were. False as before 2026-12-26: all anew
+    bool sheds = true; // a target's depth is not read from the memory when nothing asks for it, nor written there when nothing will. False: always both
+    bool spoils = false; // for testing, on a PC: what was not kept is made wrong
     bool lean = true;  // no setting of a corner's layout, of blending or of the depth's test that is so already, and a place in one call. False as before, to compare
     int small_shift = 1; // of the picture for Draw::small: 1 half as wide and high, 2 a quarter
     std::vector<u32>* counts = nullptr; // on a PC with a desktop's OpenGL (view --cover): the pixels each draw puts out, after the depth's test
@@ -54,6 +57,8 @@ private:
         unsigned fbo = 0, tex = 0, depth = 0;
         int shift = 0; // it has so many times half the pixels each way: w and h are what is told of it
         bool fresh = true;
+        bool asked = true;  // the picture before began with the depth of the one before that
+        bool holds = true;  // its depth was kept when it was last left
         bool slow = false; // not in the video memory
     };
     struct Program {
@@ -106,8 +111,13 @@ private:
     Target less_;             // what fog and light are drawn into first (Draw::small)
     unsigned seen_ = 0;       // a texture that is the depth of the target they go over
     Program shrink_, lay_;    // the depth of four pixels to one; the small picture over the other
+    enum Plan : u8 { kOld = 1, kNext = 2, kKept = 4, kEnds = 8 }; // of each draw: the depth before it still counts; after it; the pass that begins with it keeps its own; it is the last of its pass
+    std::vector<u8> plan_;
+    std::vector<u8> live_;
+    void plan(const Frame& f);
+    void bind(Target& t, bool old, bool kept); // old: the depth it has still counts; kept: will still when the chip leaves it
     void begin_small(Target& t, const s16 (&box)[4]);
-    void lay_small(const Target& t);
+    void lay_small(Target& t, bool old, bool kept);
     void corners_of_all(const Program&, const float (&in)[4]); // all of the target, or a part: from and to, of one // a quad over all of the target
     float laid_box_[4] = {0, 0, 1, 1}, begun_box_[4] = {0, 0, 1, 1}; // of the small run that is drawn
     std::vector<Texture> textures_;
