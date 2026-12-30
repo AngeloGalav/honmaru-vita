@@ -14,7 +14,7 @@
 namespace t4r {
 
 // platform/side.h's works, in its order (Side::Work).
-inline constexpr const char* kSideNames[] = {"crowd", "motion", "pose", "cloth", "people", "poses", "nodes", "sprites", "rigs", "stage", "late", "flocks"};
+inline constexpr const char* kSideNames[] = {"crowd", "motion", "pose", "cloth", "people", "poses", "nodes", "sprites", "rigs", "stage", "late", "flocks", "tidy"};
 inline constexpr u32 kSides = u32(std::size(kSideNames));
 
 struct FrameTime {
