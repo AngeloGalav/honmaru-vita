@@ -31,6 +31,8 @@ public:
     u32 check(const Frame& frame, const std::function<void(const char* name, int w, int h, const u32* px)>& keep);
     // For measuring: what the parts of the picture cost the chip, in the log (chip.cpp). It takes some ten seconds.
     void cost(const Frame& frame);
+    // For testing: which draws change a row of the picture, each left out in turn, with their numbers (blame.cpp).
+    void blame(const Frame& frame, int row, const std::function<void(const std::string& name, const void* data, size_t bytes)>& keep);
     static std::string sort_of(const Draw& d, const Frame& frame); // what sort of layer it is, in words
     // For testing, after draw(): keeps a picture with something black that neither the one before nor the next has.
     void flashes(const Frame& frame, const std::function<void(const char* name, int w, int h, const u32* px)>& keep);
@@ -56,7 +58,6 @@ public:
         void room(u32 pictures) { px.resize(size_t(kW) * kH * pictures); }
     };
     Watch* watch = nullptr;
-    static inline bool nudges = true; // a corner in the eye's own plane is put a little before it; before the programs are made
     std::vector<u32>* counts = nullptr; // on a PC with a desktop's OpenGL (view --cover): the pixels each draw puts out, after the depth's test
     int smaller_by = 0; // on the console: so many levels smaller than the chip would take of a texture that has them. To measure what their size costs
     bool timed = false; // the next picture draw by draw, in the log

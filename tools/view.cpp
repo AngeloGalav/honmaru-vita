@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
     bool meshes = true, times = false;
     std::string programs;
     std::string from, pad, saves = "/tmp/view-saves", out = "build/view", shots;
-    int frames = 600, mode = 2, check = -1, cost = -1, loose = 0, heap = 0, draws = 1, unseen = 0;
+    int frames = 600, mode = 2, check = -1, cost = -1, blame = -1, loose = 0, heap = 0, draws = 1, unseen = 0;
     Setup setup;
     Recorder::Look look;
     bool software = false;
@@ -102,6 +102,7 @@ int main(int argc, char** argv) {
         else if (a == "--loose") loose = std::atoi(next()); // names the pictures with so many triangles or more outside the meshes
         else if (a == "--heap") heap = std::atoi(next()), mallopt(M_ARENA_MAX, 1); // the memory in use, every so many frames
         else if (a == "--cost") cost = std::atoi(next()); // what that frame's parts cost this machine's chip (render/chip.cpp)
+        else if (a == "--blame") blame = std::atoi(next()); // which of that frame's draws make its row 484 (render/blame.cpp)
         else if (a == "--check") check = std::atoi(next()); // that frame's models one by one (render/check.cpp)
         else if (a == "--cover") cover = std::atoi(next());
         else if (a == "--halves") look.halves = std::atoi(next()) != 0;
@@ -123,6 +124,7 @@ int main(int argc, char** argv) {
         else if (a == "--mist-size") small_shift = std::atoi(next());
         else if (a == "--watch") watched = next();
         else if (a == "--flats") look.flats = std::atoi(next()) != 0;
+        else if (a == "--leads") look.leads = std::atoi(next()) != 0;
         else if (a == "--throws") look.throws = std::atoi(next()) != 0;
         else if (a == "--tight") look.tight = std::atoi(next()) != 0;
         else if (a == "--direct") look.direct = std::atoi(next()) != 0;
@@ -195,6 +197,11 @@ int main(int argc, char** argv) {
         }
         if (f == cost)
             screen.cost(frame);
+        if (f == blame)
+            screen.blame(frame, 484, [&](const std::string& name, const void* data, size_t bytes) {
+                if (std::FILE* to = std::fopen((out + "/" + name).c_str(), "wb"))
+                    std::fwrite(data, 1, bytes, to), std::fclose(to);
+            });
         if (f == check)
             screen.check(frame, [](const char*, int, int, const u32*) {});
         if (shown.unseen) // the picture before stays

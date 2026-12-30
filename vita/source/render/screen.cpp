@@ -236,15 +236,12 @@ const Screen::Program& Screen::program(const Draw& d) {
     }
     if (d.flat) // a silhouette: seen from the light, all of it at one depth
         tied = tied.substr(0, tied.find("  l = max")) + "  colour = float4(0.50196, 0.50196, 0.50196, 0.50196) * tint;\n  float4 p = row0 * g.x + row1 * g.y + row3;\n  p.z = 0.0;\n  o_place = p;\n";
-    // A corner in the very plane of the eye, of a triangle that goes far: the console's chip seems to lose that corner's colour, and a dark wedge lies on the
-    // floor for one picture (docs/HANDOFF.md, 2026-12-30). Such a corner is far beside the picture: it is put a little before the eye.
-    const std::string near = nudges ? "  p.w = abs(p.w) < 8.0 ? 8.0 : p.w;\n" : "";
     // What is lit or mirrors, as gs/mesh.cpp's shade() has it.
     std::string shone, where = "stq.xy";
     if (d.shaded()) {
         shone = "  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n";
         shone += d.backdrop ? "  p.z = 0.5 * lit.w * p.w;\n" : d.thrown ? "" : "  p.z += stq.z * lit.w * p.w;\n";
-        shone += near + "  o_place = p;\n";
+        shone += "  o_place = p;\n";
         if (d.env || d.lamp)
             shone += "  float3 n = float3(oct.x, oct.y, 1.0 - abs(oct.x) - abs(oct.y));\n  float under = max(-n.z, 0.0);\n"
                      "  n.x += n.x >= 0.0 ? -under : under;\n  n.y += n.y >= 0.0 ? -under : under;\n  n = normalize(n);\n";
@@ -268,7 +265,7 @@ const Screen::Program& Screen::program(const Draw& d) {
         else
             shone += "  colour = float4(rgba.xyz, rgba.w * lit.z) * tint;\n";
     }
-    std::string v = d.joint ? tied : d.shaded() ? shone : d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = 0.5 * lit.w * p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") + near +
+    std::string v = d.joint ? tied : d.shaded() ? shone : d.skin ? held : d.mesh ? std::string("  float4 p = row0 * at.x + row1 * at.y + row2 * at.z + row3;\n") + (d.backdrop ? "  p.z = 0.5 * lit.w * p.w;\n" : "  p.z += stq.z * lit.w * p.w;\n") +
                                  "  o_place = p;\n  colour = float4(rgba.xyz, rgba.w * lit.z) * tint;\n"
                            : "  o_place = float4(at.x * size.x - 1.0, at.y * size.y - 1.0, at.z, 1.0);\n  colour = rgba * tint;\n";
     if (sheet)

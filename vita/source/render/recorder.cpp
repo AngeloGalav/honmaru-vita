@@ -1130,6 +1130,13 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
     Corner* const corners = made_.data(); // no mesh's
     const u8 mask = r.mask;
     const bool passes = r.passes, fails = r.fails;
+    // What the processor cuts and places over ground that the chip places: the sheen on a stage's floor, two triangles larger than the picture. The two
+    // depths come out a step apart at times, and one of the triangles was gone for a picture: a dark wedge on the floor. It goes a little nearer.
+    if (look.leads && !o.mesh && o.blend && o.depth == 2 && o.kind != Draw::kSheet && o.src == Draw::kDstAlpha) {
+        const float by = 4 / (d.zmax == 0xFFFF ? 65536.0f : d.zmax == 0xFFFFFF ? 16777216.0f : 4294967296.0f);
+        for (u32 k = 0; k < count; k++)
+            corners[k].z = std::min(corners[k].z + by, 1.0f);
+    }
 
     // One paint is up to two draws over the same corners; a run of paints alike keeps them together.
     Draw now[2];

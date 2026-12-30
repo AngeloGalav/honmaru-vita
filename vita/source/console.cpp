@@ -99,6 +99,7 @@ static Screen::Watch g_watch; // trial 15: as 3, with each picture of the fight 
 static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
     look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3 || g_trial >= 5;
+    look.leads = g_trial != 18 && g_trial != 19; // 18: as 15, without this
     look.throws = g_trial != 14, look.flats = g_trial != 16; // 16: as 3, without this; 17: as 3, and before_draw does not wait
     look.lifts = g_trial != 7 || g_way == 0;
     look.moving = g_trial != 9 || g_way == 0;
@@ -288,13 +289,6 @@ bool Console::start_graphics(std::string& err) {
             say("program, line %d: %s", line, text);
     });
     vglWaitVblankStart(GL_TRUE);
-#ifdef HONMARU_FIGHT_TEST
-    if (Bytes text; read_file(kData + "/fight.txt", text)) { // 18: as 15, but a corner in the eye's plane stays there. Here, as the programs are made next
-        int trial = 0;
-        if (const std::string line(text.begin(), text.end()); std::sscanf(line.c_str(), "%*d %*d %*d %*d %d", &trial) == 1)
-            Screen::nudges = trial != 18, say("fight test: corners in the eye's plane are %s", Screen::nudges ? "put before it" : "left there");
-    }
-#endif
     if (!screen_.open(kData + "/programs", err))
         return false;
     if (!screen_.room(frames_, kFrames, kCorners, kOrder))
@@ -477,6 +471,11 @@ void Console::draw_pictures() {
             glReadPixels(0, 0, Screen::kWidth, Screen::kHeight, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
             write_file(kData + "/shot" + std::to_string(number++ % 8) + ".rgba", {reinterpret_cast<const u8*>(px.data()), px.size() * 4});
         }
+#ifdef HONMARU_FIGHT_TEST
+        // 19: as 3, and which draws make the row of two pictures by their numbers (render/blame.cpp); each takes half a minute.
+        if (const Frame& f = frames_[turn]; g_trial == 19 && f.number && (f.number == g_cost_at[0] || f.number == g_cost_at[1]))
+            screen_.blame(f, 484, [](const std::string& name, const void* data, size_t bytes) { say("fight test: %s: %s", name.c_str(), write_file(kData + "/" + name, {static_cast<const u8*>(data), bytes}) ? "written" : "not written"); });
+#endif
         // For testing (check.txt on the card), once, in the first fight with models of both kinds: what the chip makes of them. The picture stands
         // still for some seconds.
         static int seen = 0;
@@ -691,7 +690,7 @@ void Console::run() {
             first = begins ? given - 1 : first;
             say(begins ? "fight test: begins, way %u" : "fight test: way %u", way);
         }
-        if (const u32 t = now_us(); (fought && t - fought >= (kTestSeconds + (g_trial == 11 ? 30 : 0)) * 1000000) || t >= 180000000) {
+        if (const u32 t = now_us(); (fought && t - fought >= (kTestSeconds + (g_trial == 11 ? 30 : g_trial == 19 ? 100 : 0)) * 1000000) || t >= 180000000) {
             if (fought && !g_times.write(kData + "/frames.txt", first, given))
                 say("fight test: no room for frames.txt");
             if (const u32 n = g_watch.n; n)

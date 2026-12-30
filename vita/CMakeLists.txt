@@ -8,7 +8,7 @@ set(VITAGL ${CMAKE_SOURCE_DIR}/build/deps/vitagl) # made by vita/build.sh
 
 add_executable(honmaru
   source/main.cpp source/console.cpp source/title_card.cpp source/film.cpp source/log.cpp source/last_words.cpp source/card.cpp source/pad.cpp source/sound_out.cpp
-  source/render/recorder.cpp source/render/texels.cpp source/render/screen.cpp source/render/check.cpp source/render/chip.cpp)
+  source/render/recorder.cpp source/render/texels.cpp source/render/screen.cpp source/render/check.cpp source/render/chip.cpp source/render/blame.cpp)
 # What the linker's --wrap puts in the place of the library's is not to be seen by it as unused.
 set_source_files_properties(source/last_words.cpp source/log.cpp PROPERTIES COMPILE_OPTIONS -fno-lto)
 target_include_directories(honmaru PRIVATE source ${HONMARU}/ports ${VITAGL}/source)
