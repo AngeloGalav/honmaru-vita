@@ -212,3 +212,12 @@ Angelo, on the console. **Seen on a PC** (`view --mode 9`, with and without `--s
 
 - **Inferred**: `TextPrinter::draw` adds fonts 2 to 5 onto the picture with the alpha · 64 / 128. These lines ask for 0xFF (`ending.md`), which adds the letters nearly twice; 0x80 is once. The time's 0xC0 is one and a half times.
 - **Asked for**: what the original's printer does with an alpha above 0x80 (held at 0x80 or not), from the program, and the same here.
+
+## 24. Fewer draws at the Mall's fountain and the street's shops - open, 2026-12-30
+
+Angelo: 50 as soon as the camera has the fountain (stage 2) or the shops (stage 4), 60 elsewhere. These are the times your note on joining by where the camera can be was waiting for ("worth it only if the draws at the start of stages 2 and 4 still make pictures late"): **they do**.
+
+- **On the console** (`run-2e18306f`, core `bab35f6`, two Xiaoyus, 700 draws or more, the middle one, with the shorter wait before the drawing): stage 2, 305 pictures, 29 late: step 11.0 ms, drawing 5.0, the game's thread 16.3, the GS's 15.0, the picture's 17.8. Stage 4, 1,076 pictures, 75 late: 10.5, 4.5, 15.5, 14.7, 17.4. All three threads are near or over the 16.7 ms, the picture's the most. In stage 4 it is so through much of the fight, not at its start alone.
+- **Counted on a PC**: the fountain's view 994 draws (frame 760), the hotel's side 160 to 200; the shops' doors 824 (frame 760), away from them some 230. At the fountain 292 solid with depth, 227 see-through tested with depth (0.22 screens together), 61 tested without, 54 over, 46 solid, 43 adding; on the street 263, 121, 92 and 72 of the first four.
+- **Asked for**, in this order: the joining by where the camera can be, if its 94 to 98 draws at the most (your count) can be had with a safe check; whatever else joins the small tested see-through parts, which are many and cover next to nothing; then the game's step and drawing in these views, some 1 to 2 ms less.
+- **Mine meanwhile**: why the picture's thread is at work for only some 11 of its 18 ms, and what the renderer can join by itself.
