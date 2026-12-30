@@ -300,7 +300,7 @@ bool Console::start_graphics(std::string& err) {
         say("graphics: no memory for the models' meshes: drawn the slow way");
     free = {}, free.size = sizeof free;
     sceKernelGetFreeMemorySize(&free);
-    say("graphics: ready; %d MB of memory are nobody's", int(free.size_user) >> 20);
+    say("graphics: ready; %d MB of memory are nobody's, %u KB are left of the pictures'", int(free.size_user) >> 20, unsigned(vglMemFree(VGL_MEM_RAM) / 1024));
     return true;
 }
 
