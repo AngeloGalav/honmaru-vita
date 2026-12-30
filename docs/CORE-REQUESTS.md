@@ -178,3 +178,5 @@ with what is queued handed over before it, so that the order stays; the painter 
 ## 19. A place to wait between the step and the drawing - open, 2026-12-30
 
 `run-80e81a7f`: where the GS's thread is still at the picture before for over 3 ms of the game's drawing, both are slower (stage 3: 16.5 ms to 8.7 and 8.9 to 4.9, some of it for more to draw) and 7.6 % of the pictures late, to 0.6 % elsewhere; one late picture is enough to begin it. With trial 12, the game waiting before its drawing until that thread is done, they never meet: stage 3 59.1 fps to 58.8, late 26 to 34, for 1.1 ms of waiting (`run-f73d90e9`, one fight each). It hangs on a call that only our timing copy of the core has (`before_draw`, in `Game::frame` between the two). Asked for: such a call for good, of the platform's or set by the port, empty where nobody sets it. If the helpers had work to do meanwhile (the cloth, the stage's pieces), the wait would cost less.
+
+Again in `run-de0a9ce4`: late 21 with the wait, 36 without; 59.3 and 58.8 fps; 1.0 ms of waiting.
