@@ -161,3 +161,7 @@ From `23e7925a` (core `0056766`, two Xiaoyus in skirts), every picture of three 
 ## 16. `draw_nodes.cpp` has no `#include <algorithm>` - open, 2026-12-30
 
 Core `798f15f`: `stage_late_draw` (draw_nodes.cpp:1138) calls `std::find`, and the file includes nothing that has it with the Vita's compiler (GCC 15.2): the console's build stops there. Asked for: the include. Until then `CMakeLists.txt` here puts it in front of every file.
+
+## 17. Which works the helpers get to first - for information, 2026-12-30
+
+From `53801009` (core `798f15f`, two Xiaoyus in skirts), ms a field on the game's thread for want of a free helper: `stage` 2.9 in stage 9 and 1.6 in stage 3; `crowd` 0.7 in stage 5 (never taken by a helper). The cloth has one helper for 7.3, 8.5 and 5.2 ms a field.

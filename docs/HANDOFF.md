@@ -140,8 +140,14 @@
   - Of the late pictures no thread was over in 39 of 84 (9) and 46 of 144 (3): those are the chip's.
 - **Core `798f15f` merged** (Angelo passed its message on, 2026-12-30): what is seen through is prepared by a helper (`Side::kLate`, a column `late` in `frames.txt`), the trails go in one go, the bones for the picture are a helper's. **Verified** on a PC: of 472 pictures of stages 9, 3, 6, 5 and 0 69 differ from `57d0aa8`'s, by more than 8 of 255 in five pixels at most; ASan clean in 3, 9, 6 and 5 with two helpers. The normal build compiles with `<algorithm>` put in front of every file (`CMakeLists.txt`; CORE-REQUESTS 16). **Unknown**: the console.
 - **The way to the small picture may cost by itself** (**inferred**): how large it is made no difference on the console. To leave the picture, its colours and depth are written to the memory and read again. "the small picture's way alone" (new in the layers' costs) has next to nothing drawn in it.
-- **Next test**: `build/timed/ready` = `53801009`, two Xiaoyus: `9:3 5:3 3:3 9:12 3:12 9:11,493,963 3:11,1172,1526 6:11,1,314`. **Not run yet.** The first three compare with `24a53daa` (the core alone) and with `38a38f75`; 12 says what the GS's thread costs the game's now; 11 what the way alone costs.
-- **Next after it**: the arena's lights (six or seven lamps, their beams 2 to 4 pictures on a PC) and the dust on the chip.
+- **Run: `53801009`** (2026-12-30, two Xiaoyus, 8 fights, no crash; `build/console/run-53801009`), core `798f15f`, the same fights as `24a53daa`. **Verified**, averages of the fighting:
+  - **Frames a second**: stage 9 57.2 to 58.8, 3 55.5 to 56.6, 5 59.8 to 59.9; late 84 to 34, 144 to 107, 3 to 0.
+  - **The game's drawing** 8.4 to 5.9 ms (9), 8.3 to 6.7 (3), 4.8 to 3.5 (5); its thread over 16.7 ms in 29 to 7 % of the pictures (9) and 47 to 28 % (3). It waits for the helpers 0.9, 0.7 and 0.6 ms (0.5, 0.5, 0.3 before).
+  - Of the late pictures no thread was over in 25 of 34 (9) and 44 of 107 (3).
+  - **Work the game's thread still does because the helpers are at something else**: `stage` 2.9 ms in 9 and 1.6 in 3; `crowd` 0.7 in 5, where no helper ever took it.
+  - **Trial 12 again**: with the GS's thread done first the drawing is 5.2 ms (9), 4.7 (3) in place of 5.9 and 6.7. The waiting is 1.2 and 2.5 ms now, and the fights are no worse for it: 58.9 and 56.9 fps, late 31 and 98. Too near to tell from chance.
+  - **The way to the small picture costs 2.6 to 3.0 ms by itself in stages 9 and 3, and 5.5 in stage 6** ("without the small picture's" less "way alone", six pictures), however large it is. What is drawn in it is 4.0 to 6.3 ms more.
+- **Next**: the way to the small picture: once in a picture at most, and cheaper. Then the arena's lights (`mesh adds` 5.3 to 5.5 ms).
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 
