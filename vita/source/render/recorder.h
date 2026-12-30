@@ -263,6 +263,7 @@ public:
         int models = 0; // 0 all as meshes; 1 the stage alone, 2 the fighters alone, 3 none: the others as strips
         bool halves = true;     // the programs' sums on the colours in halves; false: in floats
         bool unseen = false;    // the second draw of a pair too when all it does is to put nothing over what is there
+        bool flats = true;      // droplets, dust and sparks straight from the scene (gs::Painter::flats)
         bool throws = true;     // the thrown shadows at all; false: to see whether the black shapes on the console are theirs
         bool tight = true;      // a thrown shadow asks only the pixels it can fall on, not all of the ground
         bool solid = true;      // the core takes what is solid out of the stage's blended models (gs::Painter::solids); asked when a model is first seen
@@ -286,6 +287,8 @@ public:
     void end(const float fade[3], float amount, bool last_again); // last_again: the picture before this one is shown
     void paint(const gs::DrawState& state, std::span<const gs::Prim> prims) override;
     bool strip(const gs::DrawState& state, const Strip& s) override;
+    bool takes_flats() override { return look.flats; }
+    bool flats(const gs::DrawState& state, const Flats& f) override;
     bool takes(const std::shared_ptr<const gs::Mesh>& mesh) override;
     bool blocks() override { return true; }
     bool shades(const gs::MeshShade& shade) override;
@@ -340,6 +343,8 @@ private:
     void write(const gs::DrawState& d, const Ready& r, u32 first, u32 count);
     // A paint's corners until they are whole: the chip's memory is not cached, and to read them there again is slow.
     std::vector<Corner> made_;
+    std::vector<u32> flat_kept_; // flats(): the first corners of the shapes that are to be drawn
+    template <class Shapes> void shapes(const gs::DrawState& d, const Shapes& prims);
     Corner* corners_for(u32 n) { return made_.size() < n ? made_.resize(n), made_.data() : made_.data(); }
     size_t last_n_ = 0; // how many draws the last write() that drew was
     u16 target(u32 key, int w, int h, bool depth);

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "gs/scene.h"
 #include "scene/canvas.h"
 
 #ifdef __ARM_NEON
@@ -337,13 +338,65 @@ void Recorder::snap() {
         }
 }
 
-void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
+void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) { shapes(d, prims); }
+
+namespace {
+// The scene's corners as the shapes that paint() has: made one at a time as they are looked at, and only what is looked at.
+struct FlatShapes {
+    struct Shape {
+        u8 kind;
+        bool flat;
+        gs::Vertex v[3];
+    };
+    const gs::Painter::Flats& f;
+    std::span<const u32> kept; // the first corners of those there are to draw
+    size_t size() const { return kept.size(); }
+    bool empty() const { return kept.empty(); }
+    __attribute__((always_inline)) Shape operator[](size_t k) const {
+        const gs::FlatCorner* const from = &f.corners[kept[k]];
+        __builtin_prefetch(from + 6);
+        Shape s;
+        s.kind = f.sprites, s.flat = f.flat;
+        for (int i = 0; i < (f.sprites ? 2 : 3); i++) {
+            s.v[i].x = from[i].x - f.ox, s.v[i].y = from[i].y - f.oy, s.v[i].z = from[i].z;
+            std::memcpy(s.v[i].rgba, &from[i].rgba, 4);
+            s.v[i].s = from[i].s, s.v[i].t = from[i].t, s.v[i].q = from[i].q;
+        }
+        return s;
+    }
+};
+} // namespace
+
+bool Recorder::flats(const gs::DrawState& d, const Flats& f) {
+    if (!to_ || !d.fb || d.ztst == 0)
+        return true;
+    // Those with nothing in the scissor, or no pixel at all, are left out, as the core does for paint().
+    const s32 left = d.x0 * 16 + f.ox, right = d.x1 * 16 + 15 + f.ox, top = d.y0 * 16 + f.oy, bottom = d.y1 * 16 + 15 + f.oy;
+    const size_t n = f.sprites ? 2 : 3;
+    flat_kept_.clear();
+    for (size_t k = 0; k + n <= f.corners.size(); k += n) {
+        const gs::FlatCorner* const c = &f.corners[k];
+        s32 x0 = std::min(c[0].x, c[1].x), x1 = std::max(c[0].x, c[1].x), y0 = std::min(c[0].y, c[1].y), y1 = std::max(c[0].y, c[1].y);
+        if (n == 3)
+            x0 = std::min(x0, c[2].x), x1 = std::max(x1, c[2].x), y0 = std::min(y0, c[2].y), y1 = std::max(y1, c[2].y);
+        if (x1 < left || x0 > right || y1 < top || y0 > bottom)
+            continue;
+        if (n == 3 && s64(c[1].x - c[0].x) * (c[2].y - c[0].y) == s64(c[2].x - c[0].x) * (c[1].y - c[0].y))
+            continue;
+        flat_kept_.push_back(u32(k));
+    }
+    shapes(d, FlatShapes{f, flat_kept_});
+    return true;
+}
+
+template <class Shapes> void Recorder::shapes(const gs::DrawState& d, const Shapes& prims) {
     if (!to_ || prims.empty() || !d.fb || d.ztst == 0)
         return;
     Frame& f = *to_;
     f.stats.prims += u32(prims.size());
     int low = 255, high = 0; // the alphas there can be, for the tests that never or always hold
-    for (const gs::Prim& p : prims) {
+    for (size_t at = 0; at < prims.size(); at++) {
+        const auto& p = prims[at];
         const int n = p.kind == 0 ? 3 : p.kind == 3 ? 1 : 2;
         for (int k = p.flat ? n - 1 : 0; k < n; k++)
             low = std::min(low, int(p.v[k].rgba[3])), high = std::max(high, int(p.v[k].rgba[3]));
@@ -366,7 +419,8 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
     const float px = scale_x_ / 16 * d.narrow, ax = d.aside * scale_x_ + mid_x_, py = scale_y_ / 16;
     const u32 zmax = d.zmax;
     if (prims[0].kind == 0) {
-        for (const gs::Prim& p : prims) {
+        for (size_t at = 0; at < prims.size(); at++) {
+            const auto& p = prims[at];
             if (p.kind != 0)
                 continue;
             for (int k = 0; k < 3; k++, to++) {
@@ -380,7 +434,8 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
             }
         }
     } else if (prims[0].kind >= 2) { // lines and points, a GS pixel wide
-        for (const gs::Prim& p : prims) {
+        for (size_t at = 0; at < prims.size(); at++) {
+            const auto& p = prims[at];
             const gs::Vertex &a = p.v[0], &b = p.kind == 3 ? p.v[0] : p.v[1];
             const float dx = float(b.x - a.x), dy = float(b.y - a.y), len = std::max(1.0f, std::sqrt(dx * dx + dy * dy)), nx = -dy / len * 8, ny = dx / len * 8;
             const auto put = [&](const gs::Vertex& v, float ex, float ey) {
@@ -400,7 +455,7 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
         // A sprite covers whole GS pixels, and its texture's coordinates stay within those the GS would reach.
         // Clouds and sparks have a whole small picture each: nothing lies beside it to keep out, and without limits the chip fetches its texels
         // before the program runs. The fog of stage 6 is ten such layers over the whole picture.
-        const auto whole = [&](const gs::Prim& p) {
+        const auto whole = [&](const auto& p) {
             const gs::Vertex &a = p.v[0], &b = p.v[1];
             const float qa = a.q == 0 ? 1 : 1 / a.q, qb = b.q == 0 ? 1 : 1 / b.q;
             const auto all = [](float x, float y, float texel) { return std::min(x, y) <= texel && std::max(x, y) >= 1 - texel && std::min(x, y) > -texel && std::max(x, y) < 1 + texel; };
@@ -409,13 +464,16 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
         const bool effect = o.linear && o.blend && o.depth && !o.wrap && !d.smooth && limit_u > 0 && limit_v > 0;
         // One after the other they mostly have the same part of the texture. (Compared as whole numbers: a comparison of floats holds the A9 up.)
         const auto all_whole = [&] {
-            const gs::Prim* was = nullptr;
-            for (const gs::Prim& p : prims) {
-                if (was && p.kind == was->kind && !std::memcmp(&p.v[0].s, &was->v[0].s, 12) && !std::memcmp(&p.v[1].s, &was->v[1].s, 12))
+            int kind = -1; // of the one before, and its places in the texture
+            float was[2][3] = {};
+            static_assert(offsetof(gs::Vertex, q) == offsetof(gs::Vertex, s) + 8);
+            for (size_t at = 0; at < prims.size(); at++) {
+                const auto& p = prims[at];
+                if (p.kind == kind && !std::memcmp(&p.v[0].s, was[0], 12) && !std::memcmp(&p.v[1].s, was[1], 12))
                     continue;
                 if (!whole(p))
                     return false;
-                was = &p;
+                kind = p.kind, std::memcpy(was[0], &p.v[0].s, 12), std::memcpy(was[1], &p.v[1].s, 12);
             }
             return true;
         };
@@ -427,11 +485,13 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
             snap();
         int least[2] = {kSnaps, kSnaps}, most_n[2] = {-1, -1}; // the places in snaps_ of all of them
         bool all_snap = snaps;
-        for (const gs::Prim& p : prims) {
+        for (size_t at = 0; at < prims.size(); at++) {
+            const auto& p = prims[at];
             const gs::Vertex &a = p.v[0], &b = p.v[1];
             if (p.kind != 1 || a.x == b.x || a.y == b.y)
                 continue;
-            __builtin_prefetch(&p + 3), __builtin_prefetch(reinterpret_cast<const char*>(&p + 3) + 64);
+            if constexpr (std::is_same_v<Shapes, std::span<const gs::Prim>>)
+                __builtin_prefetch(&p + 3), __builtin_prefetch(reinterpret_cast<const char*>(&p + 3) + 64);
             u32 qs[2];
             std::memcpy(&qs[0], &a.q, 4), std::memcpy(&qs[1], &b.q, 4);
             const bool ones = qs[0] == 0x3F800000 && qs[1] == 0x3F800000;

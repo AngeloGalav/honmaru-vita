@@ -172,6 +172,7 @@ public:
     Reader* second_helper() override { return second_.is_open() ? &second_ : nullptr; }
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override;
+    void before_draw() override;
     void film_sound(const s16* pcm, size_t frames, int rate) override { sound_.film(pcm, frames, rate); }
     void film_sound_stop() override { sound_.film_stop(); }
 
@@ -217,6 +218,8 @@ private:
     std::vector<u32> card_; // the port's, made as soon as the data is open
     Signal free_, ready_, begun_, carded_, introduced_, slots_, work_;
     std::string failed_;
+    std::atomic<int> writing_{0}; // pictures given to the GS's thread that it is not done with
+    bool waits_ = true;           // before_draw() does
     std::atomic<bool> quit_{false};
     std::atomic<u32> picture_us_{0}, picture_most_{0}, chip_us_{0}, shown_{0}, draws_{0}, scenes_{0}, writing_us_{0}, writing_most_{0};
     std::atomic<u32> used_{0}, prims_{0}, meshes_{0}, strips_{0}, texture_kb_{0}, lost_{0}; // of the last picture written

@@ -122,6 +122,7 @@ int main(int argc, char** argv) {
         else if (a == "--lean") lean = std::atoi(next()) != 0;
         else if (a == "--mist-size") small_shift = std::atoi(next());
         else if (a == "--watch") watched = next();
+        else if (a == "--flats") look.flats = std::atoi(next()) != 0;
         else if (a == "--throws") look.throws = std::atoi(next()) != 0;
         else if (a == "--tight") look.tight = std::atoi(next()) != 0;
         else if (a == "--direct") look.direct = std::atoi(next()) != 0;

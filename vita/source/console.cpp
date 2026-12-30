@@ -96,22 +96,10 @@ static bool costs_now(u32 number, u32 chip) {
 }
 static std::atomic<bool> g_seen{false};
 static Screen::Watch g_watch; // trial 15: as 3, with each picture of the fight kept small
-#ifdef HONMARU_SIDE_TIMES
-// Trial 12: the game draws only when the GS's thread is done with the pictures before, to see what they cost each other (docs/CORE-REQUESTS.md, 15 c). The
-// throwaway core calls it.
-static std::atomic<int> g_writing{0}; // pictures given to the GS's thread and not done
-static u32 g_held = 0;
-static void hold() {
-    const u32 t0 = now_us();
-    while (g_writing > 0)
-        sceKernelDelayThread(50);
-    g_held = now_us() - t0;
-}
-#endif
 static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
     look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3 || g_trial >= 5;
-    look.throws = g_trial != 14;
+    look.throws = g_trial != 14, look.flats = g_trial != 16; // 16: as 3, without this and without waiting in before_draw; 17: with this alone
     look.lifts = g_trial != 7 || g_way == 0;
     look.moving = g_trial != 9 || g_way == 0;
     look.gathers = g_trial == 10 && g_way == 0;
@@ -235,9 +223,7 @@ bool Console::open(std::string& err) {
         tries(recorder_.look), cost_ |= g_trial == 5, say("fight test: trial %d", g_trial);
         if (g_trial == 15)
             g_watch.room(2200);
-#ifdef HONMARU_SIDE_TIMES
-        before_draw = g_trial == 12 ? hold : nullptr;
-#endif
+        waits_ = g_trial != 16 && g_trial != 17;
 #endif
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
             s.at = 90, s.walks = s.kind == 9, setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
@@ -391,9 +377,7 @@ void Console::write_pictures() {
         if (spent > writing_most_)
             writing_most_ = spent;
         ready_.raise();
-#if defined HONMARU_FIGHT_TEST && defined HONMARU_SIDE_TIMES
-        g_writing--;
-#endif
+        writing_--;
         slots_.raise();
 #ifdef T4R_PROBES
         if (Probe::on) {
@@ -408,6 +392,13 @@ void Console::write_pictures() {
         }
 #endif
     }
+}
+
+// The GS's thread and the game's drawing both go through much memory: side by side each took about twice as long, and one late picture was enough to
+// bring the next ones there too (docs/CORE-REQUESTS.md, 19). So the drawing begins when that thread is done with the pictures before.
+void Console::before_draw() {
+    while (waits_ && writing_ > 0)
+        sceKernelDelayThread(50);
 }
 
 // The port's own card, before the game's first logo: five seconds, or until a button is pressed. The game is made ready meanwhile.
@@ -602,9 +593,7 @@ void Console::run() {
             FrameTime& it = g_times.of(given);
             it.number = given++, it.at_ms = t1 / 1000, it.game = t2 - t1, it.waited = t1 - t0, it.step = took.step, it.draw = took.draw, it.slots = 0;
             it.chip = it.stayed = 0;
-#ifdef HONMARU_SIDE_TIMES
-            it.held = std::exchange(g_held, 0), it.game -= it.held;
-#endif
+            it.held = took.held, it.game -= took.held;
             it.game_at = t1, it.draw_at = t2 - took.draw, it.helper_at[0] = helper_.began(), it.helper_at[1] = second_.began();
             if (game_->mode() == 4)
                 for (u32 k = 0; k < 2; k++) {
@@ -637,12 +626,7 @@ void Console::run() {
         if (job.shown.unseen)
             slots_.raise(), ++unseen; // the picture before stays
         else
-        {
-#if defined HONMARU_FIGHT_TEST && defined HONMARU_SIDE_TIMES
-            g_writing++;
-#endif
-            turn ^= 1, work_.raise();
-        }
+            writing_++, turn ^= 1, work_.raise();
         game_us += t2 - t1, waited_us += t1 - t0, game_most = std::max(game_most, t2 - t1);
         ++fields, ++told;
         // (Not after a field that was not drawn: ram() would wait for the cloth, which has until the next.)
