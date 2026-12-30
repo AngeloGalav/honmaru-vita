@@ -176,11 +176,8 @@ public:
     void film_sound_stop() override { sound_.film_stop(); }
 
 private:
-    // One written, one drawn, one that the chip is at, and one to spare: without it the GS's thread began late whenever the chip was, and ran beside the
-    // game's drawing, where each holds the other up at the memory; that made the next one late too (docs/HANDOFF.md, 2026-12-30). As many as
-    // Meshes::kPictures and Recorder's parts of the meshes allow for.
-    static constexpr int kFrames = 4;
-    static_assert(kFrames <= int(Meshes::kPictures));
+    // One written, one drawn, one that the chip is at. (A fourth was tried, 2026-12-30: next to no picture less was late, and all of them came 5 to 20 ms later.)
+    static constexpr int kFrames = 3;
     void apply_look();
     void write_pictures(); // the GS's thread
     void draw_pictures(); // the picture's thread

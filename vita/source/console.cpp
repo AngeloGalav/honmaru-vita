@@ -226,7 +226,7 @@ bool Console::open(std::string& err) {
         std::sscanf(line.c_str(), "%*d %*d %*d %*d %d %d %d", &g_trial, &g_cost_at[0], &g_cost_at[1]);
         tries(recorder_.look), cost_ |= g_trial == 5, say("fight test: trial %d", g_trial);
 #ifdef HONMARU_SIDE_TIMES
-        before_draw = g_trial == 12 ? hold : nullptr;
+        before_draw = g_trial == 12 || g_trial == 14 ? hold : nullptr;
 #endif
 #endif
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
@@ -425,7 +425,7 @@ void Console::draw_pictures() {
         was = now;
 #ifdef HONMARU_FIGHT_TEST
         screen_.lean = g_trial != 0 || g_way == 0;
-        screen_.small_shift = g_trial == 13 ? 2 : 1; // 13: as 3, with the small picture a quarter as wide and high as the picture, not half
+        screen_.small_shift = g_trial == 13 || g_trial == 14 ? 2 : 1; // 13: as 3, with the small picture a quarter as wide and high as the picture, not half; 14: 12 and 13
 #endif
         screen_.draw(frames_[turn]);
 #ifdef HONMARU_FIGHT_TEST
