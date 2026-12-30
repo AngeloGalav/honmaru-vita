@@ -133,7 +133,7 @@ void Recorder::make_room() {
         }
     }
     if (areas_.size() > 4096)
-        std::erase_if(areas_, [&](const auto& e) { return e.second.seen < number_ - 600; });
+        areas_.erase_if([&](const Area& a) { return a.seen < number_ - 600; });
     if (indices_.size() > 4096)
         std::erase_if(indices_, [&](const auto& e) { return e.second.last < number_ - 600; });
 }
@@ -534,18 +534,18 @@ bool Recorder::takes(const std::shared_ptr<const gs::Mesh>& m) {
         last_put_ = m->id;
         return true;
     }
-    const auto at = put_.find(m->id);
-    const bool known = at != put_.end(), next = known && meshes.parts > 1 && at->second.part == (meshes.part + 1) % meshes.parts;
+    const Put* const at = put_.find(m->id);
+    const bool known = at != nullptr, next = known && meshes.parts > 1 && at->part == (meshes.part + 1) % meshes.parts;
     if (!known || (next && (full_ || moved_ < kMoved))) {
         if (put(*m)) {
             moved_ += next ? u32(m->corners.size()) : 0;
         } else if (!known || full_) {
             return false;
         } else {
-            last_ = at->second;
+            last_ = *at;
         }
     } else {
-        last_ = at->second;
+        last_ = *at;
     }
     last_put_ = m->id;
     part_last_[last_.part] = number_;
@@ -578,7 +578,7 @@ bool Recorder::put_moving(const gs::Mesh& m) {
     std::memcpy(to, m.corners.data(), n * sizeof *to);
     with_normals(m, to);
     std::vector<u16>& order = meshes.order[meshes.moving];
-    moving_.push_back({m.id, last_ = {meshes.moving, in, u32(order.size()), 0}});
+    moving_.push_back({m.id, last_ = {meshes.moving, in, u32(order.size()), 0, ~0u}});
     for (const u16 k : m.order)
         order.push_back(u16(k + in));
     moving_used_ += n;
@@ -597,9 +597,9 @@ bool Recorder::put(const gs::Mesh& mesh) {
         full_ = number_ - part_last_[next] < 4;
         if (full_)
             return false;
-        std::erase_if(put_, [&](const auto& e) { return e.second.part == next; });
+        put_.erase_if([&](const Put& p) { return p.part == next; });
         meshes.part = next, meshes.used = in = 0, meshes.begun++;
-        meshes.order[next].clear();
+        meshes.order[next].clear(), firsts_[next].clear();
     }
     const u32 at = meshes.part * Meshes::kPart + in;
     std::vector<u16>& order = meshes.order[meshes.part];
@@ -612,7 +612,9 @@ bool Recorder::put(const gs::Mesh& mesh) {
         std::memcpy(static_cast<void*>(&c), &m->corners[k], sizeof c);
         bones = std::max({bones, c.bone[0] + 1u, c.bone[1] + 1u});
     }
-    put_[m->id] = last_ = {meshes.part, in, u32(order.size()), bones};
+    put_[m->id] = last_ = {meshes.part, in, u32(order.size()), bones, u32(firsts_[meshes.part].size())};
+    for (const gs::MeshPart& p : m->parts)
+        firsts_[meshes.part].push_back(first_of(*m, p));
     for (const u16 k : m->order)
         order.push_back(u16(k + in / (wide ? 2 : 1)));
     if (const size_t from = last_.order; meshes.fixed && from < Meshes::kFixed)
@@ -811,6 +813,16 @@ u32 Recorder::layer_on(u64 key) {
 }
 
 // How many of the GS's own steps of depth nearer a part goes, and what is counted for those after it.
+u64 Recorder::first_of(const gs::Mesh& m, const gs::MeshPart& part) {
+    if (!part.count)
+        return 0;
+    u32 words[3];
+    std::memcpy(words, &m.corners[m.order[part.first]].x, sizeof words);
+    u64 key = 0;
+    for (const u32 w : words)
+        key = (key ^ w) * 0x9E3779B97F4A7C15ull, key ^= key >> 29;
+    return key;
+}
 float Recorder::step_of(const gs::DrawState& d, bool leaves_depth, const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place) {
     // The chip's own rounding is not the same for every program (a sixteenth of a step): one layer over another that has left its depth goes a
     // little nearer still. Without it they come and go on the console.
@@ -828,11 +840,9 @@ float Recorder::step_of(const gs::DrawState& d, bool leaves_depth, const gs::Mes
     const bool once = d.ztst == 3;
     const bool over = d.abe || d.layer; // what is solid of a blended model lies as near as the rest of it (docs/dev/PAINTER_CONTRACT.md of the core)
     if (over && !once && leaves_depth && part.count) {
-        u32 words[3];
-        std::memcpy(words, &m.corners[m.order[part.first]].x, sizeof words);
-        u64 key = over_key_ + part.count;
-        for (const u32 w : words)
-            key = (key ^ w) * 0x9E3779B97F4A7C15ull, key ^= key >> 29;
+        const u64 first = last_put_ == m.id && last_.firsts != ~0u ? firsts_[last_.part][last_.firsts + size_t(&part - m.parts.data())] : first_of(m, part);
+        u64 key = ((over_key_ + part.count) ^ first) * 0x9E3779B97F4A7C15ull;
+        key ^= key >> 29;
         again = layer_on(key);
     }
     const u32 before = layers_;

@@ -202,6 +202,56 @@ struct Frame {
     } stats;
 };
 
+// What is known by a number, all in one piece: std::unordered_map's things lie about in the memory, and each step to one is a wait for it.
+template <class V>
+class Table {
+public:
+    size_t size() const { return used_; }
+    V* find(u64 key) {
+        for (size_t at = place(key);; at = (at + 1) & (all_.size() - 1))
+            if (all_[at].key == named(key))
+                return &all_[at].value;
+            else if (!all_[at].key)
+                return nullptr;
+    }
+    V& operator[](u64 key) { // good until another is put in
+        if (V* const there = find(key))
+            return *there;
+        if (used_ * 2 >= all_.size())
+            again(all_.size() * 2, [](const V&) { return true; });
+        used_++;
+        Slot& to = free_for(key);
+        to = {named(key), {}};
+        return to.value;
+    }
+    template <class F>
+    void erase_if(F goes) { again(all_.size(), [&](const V& v) { return !goes(v); }); }
+
+private:
+    struct Slot {
+        u64 key = 0; // 0: none
+        V value{};
+    };
+    static u64 named(u64 key) { return key ? key : ~0ull; }
+    size_t place(u64 key) const { return size_t((named(key) * 0x9E3779B97F4A7C15ull) >> 32) & (all_.size() - 1); }
+    Slot& free_for(u64 key) {
+        size_t at = place(key);
+        while (all_[at].key)
+            at = (at + 1) & (all_.size() - 1);
+        return all_[at];
+    }
+    template <class F>
+    void again(size_t size, F stays) {
+        std::vector<Slot> old(size);
+        old.swap(all_), used_ = 0;
+        for (const Slot& s : old)
+            if (s.key && stays(s.value))
+                free_for(s.key) = s, used_++;
+    }
+    std::vector<Slot> all_ = std::vector<Slot>(1024); // always a power of two
+    size_t used_ = 0;
+};
+
 class Recorder final : public gs::Painter {
 public:
     struct Look {
@@ -303,7 +353,7 @@ private:
         int when = -1000, seen = -1; // the pictures it was measured in and last met in
     };
     Area& area_of(u64 key, bool& measure); // the next one's
-    std::unordered_map<u64, Area> areas_;
+    Table<Area> areas_;
     u32 measured_ = 0;
     float step_of(const gs::DrawState& d, bool leaves_depth, const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place);
     static void alphas_of(const gs::Mesh& m, const gs::MeshPart& part, const gs::MeshPlace& place, int& low, int& high);
@@ -334,8 +384,11 @@ private:
     struct Put { // a mesh in `meshes`
         u32 part = 0, corner = 0, order = 0;
         u32 bones = 0; // of two a corner: how many it knows
+        u32 firsts = ~0u; // where its parts' begin in firsts_
     };
-    std::unordered_map<u64, Put> put_;
+    Table<Put> put_;
+    std::vector<u64> firsts_[Meshes::kParts]; // of each part of the meshes there: a number made of its first corner's place
+    static u64 first_of(const gs::Mesh& m, const gs::MeshPart& part);
     std::vector<std::pair<u64, Put>> moving_; // of this picture
     u32 moving_used_ = 0;
     bool put_moving(const gs::Mesh& m);
