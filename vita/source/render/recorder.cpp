@@ -325,6 +325,18 @@ const Recorder::Ready* Recorder::noted(const gs::DrawState& d, int low, int high
     return n.draws ? &n.ready : nullptr;
 }
 
+void Recorder::snap() {
+    const float scale[2] = {scale_x_, scale_y_};
+    for (int k = 0; k < 2; k++)
+        if (snapped_[k] != scale[k] || snaps_[k].empty()) {
+            snapped_[k] = scale[k], snaps_[k].resize(kSnaps);
+            for (int n = 0; n < kSnaps; n++) {
+                Snap& s = snaps_[k][size_t(n)];
+                s.at = std::floor(float(n + kSnapFrom) * scale[k] + 0.5f), s.back = s.at / scale[k] - 0.5f;
+            }
+        }
+}
+
 void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
     if (!to_ || prims.empty() || !d.fb || d.ztst == 0)
         return;
@@ -395,16 +407,38 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
             return p.kind != 1 || (all(a.s * qa * su - ou, b.s * qb * su - ou, limit_u) && all(a.t * qa * sv - ov, b.t * qb * sv - ov, limit_v));
         };
         const bool effect = o.linear && o.blend && o.depth && !o.wrap && !d.smooth && limit_u > 0 && limit_v > 0;
-        const bool sheet = o.kind == Draw::kPicture && o.texture != kNoSlot && !(effect && std::all_of(prims.begin(), prims.end(), whole));
+        // One after the other they mostly have the same part of the texture. (Compared as whole numbers: a comparison of floats holds the A9 up.)
+        const auto all_whole = [&] {
+            const gs::Prim* was = nullptr;
+            for (const gs::Prim& p : prims) {
+                if (was && p.kind == was->kind && !std::memcmp(&p.v[0].s, &was->v[0].s, 12) && !std::memcmp(&p.v[1].s, &was->v[1].s, 12))
+                    continue;
+                if (!whole(p))
+                    return false;
+                was = &p;
+            }
+            return true;
+        };
+        const bool sheet = o.kind == Draw::kPicture && o.texture != kNoSlot && !(effect && all_whole());
         if (sheet)
             o.kind = Draw::kSheet;
+        const bool snaps = d.narrow == 1 && d.aside == 0;
+        if (snaps)
+            snap();
+        int least[2] = {kSnaps, kSnaps}, most_n[2] = {-1, -1}; // the places in snaps_ of all of them
+        bool all_snap = snaps;
         for (const gs::Prim& p : prims) {
             const gs::Vertex &a = p.v[0], &b = p.v[1];
             if (p.kind != 1 || a.x == b.x || a.y == b.y)
                 continue;
-            const float qa = a.q == 0 ? 1 : 1 / a.q, qb = b.q == 0 ? 1 : 1 / b.q;
+            __builtin_prefetch(&p + 3), __builtin_prefetch(reinterpret_cast<const char*>(&p + 3) + 64);
+            u32 qs[2];
+            std::memcpy(&qs[0], &a.q, 4), std::memcpy(&qs[1], &b.q, 4);
+            const bool ones = qs[0] == 0x3F800000 && qs[1] == 0x3F800000;
+            const float qa = ones || a.q == 0 ? 1 : 1 / a.q, qb = ones || b.q == 0 ? 1 : 1 / b.q;
             struct Side {
                 float p[2], t[2], lo, hi;
+                int n0, n1; // in snaps_
             };
             const auto side = [](float scale, float shift, int from, int upto, float ta, float tb, float times, float off, Side& s) {
                 const int n0 = (std::min(from, upto) + 15) >> 4, n1 = (std::max(from, upto) + 15) >> 4;
@@ -416,8 +450,35 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
                 s.lo = std::min(e0, e1), s.hi = std::max(e0, e1);
                 return n1 > n0;
             };
+            // The same by the table; false: beyond it.
+            const auto snapped = [&](int k, int from, int upto, float ta, float tb, float times, float off, Side& s) {
+                const int n0 = ((std::min(from, upto) + 15) >> 4) - kSnapFrom, n1 = ((std::max(from, upto) + 15) >> 4) - kSnapFrom;
+                if (u32(n0) >= u32(kSnaps) || u32(n1) >= u32(kSnaps))
+                    return -1;
+                if (n1 <= n0)
+                    return 0;
+                const float slope = (tb - ta) / float(upto - from), start = float(from);
+                const Snap &one = snaps_[k][size_t(n0)], &two = snaps_[k][size_t(n1)];
+                s.p[0] = one.at, s.p[1] = two.at;
+                s.t[0] = (ta + slope * (one.back * 16 - start)) * times - off, s.t[1] = (ta + slope * (two.back * 16 - start)) * times - off;
+                if (sheet) {
+                    const auto at = [&](float n) { return (ta + slope * (n * 16 - start)) * times - off; };
+                    const float e0 = at(float(n0 + kSnapFrom)), e1 = at(float(n1 + kSnapFrom - 1));
+                    s.lo = std::min(e0, e1), s.hi = std::max(e0, e1);
+                }
+                s.n0 = n0, s.n1 = n1;
+                return 1;
+            };
             Side h, v;
-            if (!side(scale_x_ * d.narrow, d.aside * scale_x_, a.x, b.x, a.s * qa, b.s * qb, su, ou, h) || !side(scale_y_, 0, a.y, b.y, a.t * qa, b.t * qb, sv, ov, v))
+            const int across = snaps ? snapped(0, a.x, b.x, a.s * qa, b.s * qb, su, ou, h) : -1;
+            const int down = across > 0 ? snapped(1, a.y, b.y, a.t * qa, b.t * qb, sv, ov, v) : across;
+            if (!across || !down)
+                continue;
+            if (down > 0)
+                least[0] = std::min(least[0], h.n0), most_n[0] = std::max(most_n[0], h.n1), least[1] = std::min(least[1], v.n0), most_n[1] = std::max(most_n[1], v.n1);
+            else
+                all_snap = false;
+            if (down < 0 && (!side(scale_x_ * d.narrow, d.aside * scale_x_, a.x, b.x, a.s * qa, b.s * qb, su, ou, h) || !side(scale_y_, 0, a.y, b.y, a.t * qa, b.t * qb, sv, ov, v)))
                 continue;
             u32 rgba;
             std::memcpy(&rgba, b.rgba, 4);
@@ -428,7 +489,9 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
                     x = (std::floor(x / one + 1 / 256.0f) + 0.5f) * one;
                 return u16(std::clamp(x, 0.0f, 1.0f) * 65535.0f + 0.5f);
             };
-            const u16 limit[4] = {edge(h.lo, limit_u), edge(v.lo, limit_v), edge(h.hi, limit_u), edge(v.hi, limit_v)};
+            u16 limit[4] = {};
+            if (sheet)
+                limit[0] = edge(h.lo, limit_u), limit[1] = edge(v.lo, limit_v), limit[2] = edge(h.hi, limit_u), limit[3] = edge(v.hi, limit_v);
             for (const auto [x, y] : {std::pair{0, 0}, {1, 0}, {0, 1}, {0, 1}, {1, 0}, {1, 1}}) {
                 if (sheet) {
                     SheetCorner c{h.p[x], v.p[y], z, rgba, h.t[x], v.t[y], {limit[0], limit[1], limit[2], limit[3]}};
@@ -438,8 +501,14 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
                 }
             }
         }
+        if (all_snap && to != made) {
+            bounded_ = true;
+            for (int k = 0; k < 2; k++)
+                bounds_[k] = snaps_[k][size_t(least[k])].at, bounds_[k + 2] = snaps_[k][size_t(most_n[k])].at;
+        }
     }
     write(d, r, first, u32(to - made));
+    bounded_ = false;
 }
 
 // The strips of the stages and the fighters: from the packet to the chip's corners in one go.
@@ -1045,13 +1114,18 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         bool fits = true;
         Corner* const c = corners; // a sprite's has its colour in the same place
         for (u32 k = 0; fits && k < count; k++)
-            fits = (c[k].rgba & 255) <= most && (c[k].rgba >> 8 & 255) <= most && (c[k].rgba >> 16 & 255) <= most;
+            fits = (k && c[k].rgba == c[k - 1].rgba) || ((c[k].rgba & 255) <= most && (c[k].rgba >> 8 & 255) <= most && (c[k].rgba >> 16 & 255) <= most);
         if (fits) {
             const u32 by = u32(std::lround(now[0].times[0] * 65536));
+            u32 last = 0, made = 0; // a sprite's six are alike
             for (u32 k = 0; by != 65536 && k < count; k++) {
                 const u32 was = c[k].rgba;
+                if (k && was == last) {
+                    c[k].rgba = made;
+                    continue;
+                }
                 const auto one = [&](u32 at) { return ((was >> at & 255) * by + 32768) >> 16 << at; };
-                c[k].rgba = one(0) | one(8) | one(16) | (was & 0xFF000000);
+                last = was, made = c[k].rgba = one(0) | one(8) | one(16) | (was & 0xFF000000);
             }
             now[0].times[0] = 1, now[0].fix = 0;
         }
@@ -1064,7 +1138,10 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
             area += covers(now[0], targets_[o.target], {c[0].x, c[1].x, c[2].x}, {c[0].y, c[1].y, c[2].y});
         }
         now[0].area = area * float(every);
-        box_of(now[0], corners, count);
+        if (bounded_)
+            box_of(now[0], bounds_[0], bounds_[1], bounds_[2], bounds_[3]);
+        else
+            box_of(now[0], corners, count);
         for (size_t k = 1; k < n; k++)
             std::memcpy(now[k].box, now[0].box, sizeof now[k].box);
     }
@@ -1372,7 +1449,6 @@ bool Recorder::levels(const Draw& d, const Corner* c, u32 count) const {
 }
 
 void Recorder::box_of(Draw& d, const Corner* corners, u32 count) {
-    const TargetSize& t = targets_[d.target];
     float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
     for (u32 c = 0; c < count; c++) {
         const Corner& at = corners[c];
@@ -1380,6 +1456,11 @@ void Recorder::box_of(Draw& d, const Corner* corners, u32 count) {
             return;
         x0 = std::min(x0, at.x), x1 = std::max(x1, at.x), y0 = std::min(y0, at.y), y1 = std::max(y1, at.y);
     }
+    box_of(d, x0, y0, x1, y1);
+}
+
+void Recorder::box_of(Draw& d, float x0, float y0, float x1, float y1) const {
+    const TargetSize& t = targets_[d.target];
     const float to_end[4] = {std::clamp(std::floor(x0), 0.0f, float(t.w)), std::clamp(std::floor(y0), 0.0f, float(t.h)), std::clamp(std::ceil(x1), 0.0f, float(t.w)), std::clamp(std::ceil(y1), 0.0f, float(t.h))};
     for (int i = 0; i < 4; i++)
         d.box[i] = s16(to_end[i]);

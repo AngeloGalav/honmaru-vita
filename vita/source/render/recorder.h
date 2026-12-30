@@ -345,7 +345,19 @@ private:
     u16 texture(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal, bool smooth);
     void shadows_first(Frame& f);
     bool levels(const Draw& d, const Corner* corners, u32 count) const;
+    // Where the GS's pixel n begins on the picture, and which place of the GS's the middle of the picture's pixel there is: worked out once for a size of
+    // the picture. A sprite's sides are such; of a splash there are hundreds.
+    struct Snap {
+        float at, back;
+    };
+    static constexpr int kSnapFrom = -1024, kSnaps = 3072;
+    std::vector<Snap> snaps_[2]; // across, down
+    float snapped_[2] = {};      // for these scales
+    void snap();
+    float bounds_[4] = {};  // of the sprites paint() has just made: x and y, least and most
+    bool bounded_ = false;  // they are known
     void box_of(Draw& d, const Corner* corners, u32 count);
+    void box_of(Draw& d, float x0, float y0, float x1, float y1) const;
     void box_of(Frame& f, size_t from, size_t to); // of a small run
     void small_ones(Frame& f);
     bool may_be_small(const Draw& d) const;

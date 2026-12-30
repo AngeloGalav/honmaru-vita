@@ -165,3 +165,12 @@ Core `798f15f`: `stage_late_draw` (draw_nodes.cpp:1138) calls `std::find`, and t
 ## 17. Which works the helpers get to first - the stage done in core `61f1719` (timed in `46b7f423`: HANDOFF.md); the crowd stays, 2026-12-30
 
 From `53801009` (core `798f15f`, two Xiaoyus in skirts), ms a field on the game's thread for want of a free helper: `stage` 2.9 in stage 9 and 1.6 in stage 3; `crowd` 0.7 in stage 5 (never taken by a helper). The cloth has one helper for 7.3, 8.5 and 5.2 ms a field.
+
+## 18. Sprites straight to the painter - open, 2026-12-30
+
+When a fighter falls into the water there are some 660 droplets in a picture, and the GS's thread needs some 6 us for each (`run-46b7f423`, stage 3): 1.5 ms in `Geometry::draw`'s "shapes" probe and 2.5 to 2.9 in `Gs::sync`, for 0.5 in all in a quiet picture. `Gs::flat` makes a `Prim` of three `Vertex` (some 110 bytes) of each two `FlatCorner`, which wait in `fill_->prims` for `submit()`; the painter then reads them all again. Asked for: a call of the painter's that takes them as they are, as `strip()` does for strips, for example
+
+    // `n` of `corners` make a shape: 2 a sprite, 3 a triangle; ox, oy: XYOFFSET. False: it is wanted by paint().
+    virtual bool flats(const DrawState& state, u32 type, bool flat, s32 ox, s32 oy, std::span<const FlatCorner> corners) { return false; }
+
+with what is queued handed over before it, so that the order stays; the painter leaves out what is off the picture. The renderer's side is then ours to write.
