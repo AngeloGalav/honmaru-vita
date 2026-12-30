@@ -13,6 +13,10 @@ public:
     static constexpr int kSkips = 1;                       // fields not drawn, one after the other: one of two is always drawn, however late the game is
     static constexpr uint64_t kBehind = 3 * kField;        // what is caught up on with the lock; the rest is lost, as after a load
 
+    // What is caught up on without the lock. With nothing, each field a little too long put the game that much later for good, until a picture
+    // missed its refresh: a hitch for some fifteen fields of 18 ms, at 60 fields a second.
+    uint64_t makes_up = kField;
+
     explicit Pace(uint64_t now) : due_(now) {}
     // Whether the field that begins now is to be drawn: all of them without the lock; with it every other one, never fewer.
     bool draws(bool locked) {
@@ -23,11 +27,12 @@ public:
     uint64_t over(bool drawn, uint64_t now) {
         const bool asked = locked_ && skipped_ > 0; // drawn because it was its turn, not because it could not be left out
         due_ += kField;
-        if (const uint64_t behind = locked_ && (!drawn || asked) ? kBehind : 0; due_ + behind < now)
+        if (const uint64_t behind = !locked_ ? makes_up : !drawn || asked ? kBehind : 0; due_ + behind < now)
             due_ = now - behind; // a late field starts the next one at once
         skipped_ = drawn ? 0 : skipped_ + 1;
         return due_;
     }
+    uint64_t due() const { return due_; }
     bool skipped() const { return skipped_ > 0; } // the field before was not drawn
 
 private:

@@ -398,7 +398,7 @@ void Console::write_pictures() {
 // The GS's thread and the game's drawing both go through much memory: side by side each took about twice as long, and one late picture was enough to
 // bring the next ones there too (docs/CORE-REQUESTS.md, 19). So the drawing begins when that thread is done with the pictures before.
 void Console::before_draw() {
-    while (waits_ && writing_ > 0 && !quit_)
+    while (waits_ && writing_ > 0 && !quit_ && !(draw_by_ && s32(now_us() - draw_by_) >= 0))
         sceKernelDelayThread(50);
 }
 
@@ -576,6 +576,11 @@ void Console::run() {
             slots_.wait(), slots_.raise();
         const bool seen = pace.draws(settings_.lock == 1);
         const u32 t1 = now_us();
+#ifdef HONMARU_FIGHT_TEST
+        pace.makes_up = g_trial == 20 ? 0 : Pace::kField; // 20: as 3, with the clock as it was before 2026-12-30
+        static u32 drew = 0; // the last drawing's time
+        draw_by_ = g_trial == 21 ? std::max(1u, u32((pace.due() + Pace::kField) / 1000) - drew) : 0;
+#endif
         counters.begin();
         Job& job = jobs_[turn];
         job.look = look_, job.two = pace.skipped();
@@ -594,6 +599,9 @@ void Console::run() {
         counters.end();
         const u32 t2 = now_us();
         const Game::Spent took = game_->spent();
+#ifdef HONMARU_FIGHT_TEST
+        drew = took.draw;
+#endif
         spent.step += took.step, spent.draw += took.draw, spent.lists += took.lists, spent.geometry += took.geometry;
 #ifdef HONMARU_FIGHT_TEST
         if (!job.shown.unseen) {

@@ -12,14 +12,14 @@ using t4r::Shows;
 namespace {
 struct Run { double fields, pictures; };
 // Ten seconds of fields that take so many ms with their drawing and without; `can`: a field may go undrawn.
-Run run(bool locked, double seen, double unseen, bool can = true) {
+Run run(bool locked, double seen, double unseen, bool can = true, int every = 0, double slow = 0) { // one in `every` takes `slow`
     uint64_t now = 1000000000;
     const uint64_t from = now, to = now + 10000000000ull;
     Pace pace(now);
     int fields = 0, pictures = 0;
     while (now < to) {
         const bool drawn = pace.draws(locked) || !can;
-        now += uint64_t((drawn ? seen : unseen) * 1e6);
+        now += uint64_t((every && fields % every == every - 1 ? slow : drawn ? seen : unseen) * 1e6);
         now = std::max(now, pace.over(drawn, now));
         fields++, pictures += drawn;
     }
@@ -75,6 +75,9 @@ void want(const char* what, Run r, double fields, double pictures) {
 int main() {
     want("no lock, quick", run(false, 10, 5), 59.94, 59.94);
     want("no lock, 25 ms", run(false, 25, 15), 40, 40);
+    want("no lock, 13 ms and every tenth 24", run(false, 13, 5, true, 10, 24), 59.94, 59.94);
+    want("no lock, 13 ms and every hundredth 24", run(false, 13, 5, true, 100, 24), 59.94, 59.94);
+    want("no lock, 13 ms and every tenth 200", run(false, 13, 5, true, 10, 200), 10000 / (200 + 9 * Pace::kField / 1e6 - Pace::kField / 1e6), 10000 / (200 + 9 * Pace::kField / 1e6 - Pace::kField / 1e6)); // after a load no more than one field is made up
     want("lock, quick", run(true, 10, 5), 59.94, 29.97);
     want("lock, 18 and 14 ms", run(true, 18, 14), 59.94, 29.97);
     want("lock, 24 and 13: too much, one of two still", run(true, 24, 13), 2000 / 37.0, 1000 / 37.0);
