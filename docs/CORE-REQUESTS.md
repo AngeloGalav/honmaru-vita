@@ -213,7 +213,7 @@ Angelo, on the console. **Seen on a PC** (`view --mode 9`, with and without `--s
 - **Inferred**: `TextPrinter::draw` adds fonts 2 to 5 onto the picture with the alpha · 64 / 128. These lines ask for 0xFF (`ending.md`), which adds the letters nearly twice; 0x80 is once. The time's 0xC0 is one and a half times.
 - **Asked for**: what the original's printer does with an alpha above 0x80 (held at 0x80 or not), from the program, and the same here.
 
-## 24. Fewer draws at the Mall's fountain and the street's shops - open, 2026-12-30
+## 24. Fewer draws at the Mall's fountain and the street's shops - merged (`16f839e`), to be timed, 2026-12-30
 
 Angelo: 50 as soon as the camera has the fountain (stage 2) or the shops (stage 4), 60 elsewhere. These are the times your note on joining by where the camera can be was waiting for ("worth it only if the draws at the start of stages 2 and 4 still make pictures late"): **they do**.
 
@@ -240,10 +240,18 @@ In the heavy views (item 24) the picture's thread stands still for as long as th
 - **Asked for**: a way to say which works the second helper may take, and that it leaves the cloth alone while the first one can still have it done in time. The cloth has until the next field, the stage and the rigs have not.
 - **Expected (inferred)**: with 3 ms less of the helper, 28 of the Mall's 305 heavy pictures would have the picture's thread over 16.7 ms in place of 285, and 56 of the street's 1,075 in place of 991; with 2 ms less, 99 and 239. The first helper would come to some 12.3 and 13.5 ms on average; its core is shared with the system. The game's thread at 15.5 and the GS's at 14.9 stay near the limit, so item 24 is needed too.
 
-## 26. A row that grows draws the wrong parts for one picture - open, 2026-12-30
+## 26. A row that grows draws the wrong parts for one picture - done (`16f839e`), 2026-12-30
 
 `Runs::at` (`core/gs/runs.h`, core `511ee9b`): `best`, `what.k`, `from` and `to` are found first, then `learn()` may let the same row grow (`make()`: its `ones` are others then, `at` and the mesh too), and `stretch(*what.row, from, to, best)` takes the old places in the new row. That picture shows other parts than it should.
 
 - **Seen on a PC**: stage 9, two Xiaoyus, `tools/view --draw 8`, picture 1128, and `--draw 3`, picture 903: the light boxes on the cage's posts are missing for one picture (2,505 pixels). Not with `--joins 0`.
 - **Tried in a throwaway copy**: with nothing found (`best.models = 0`) in a picture in which `make()` has made something, both are right.
 - **How often**: a row grew after something was found in it 0 to 254 times in 2,600 pictures, by the stage. With every picture drawn it did not show: 2,600 pictures of ten stages against `bab35f6`, and 2,380 of seven stages against the copy with the change. So it takes a view that jumps: a cut, or pictures left out (the 30 fps lock).
+- **Done in `16f839e`, verified on a PC** with the commands below: pixels off by over 16 against `--joins 0`, `511ee9b` and then `16f839e`: 1,246 and 11 (picture 1128), 2,505 and 17 (picture 903).
+- **The commands**, in honmaru-vita. `view` is `tools/view` built there (`cmake --build <a PC build> --target view`), with the renderer's own `Recorder` and the core of the submodule at `511ee9b`; `HELPER=2` gives it both helpers. The folder for `--saves` was an empty one each time; whether that matters is not known. The core's own viewer has another painter, which is likely why it did not show there (inferred).
+
+```sh
+HELPER=2 view tekken4.pak --stage 9 --kind 1 --files 28,28 --solid 1 --mists 1 --shadows 1 --dense 0 --frames 1137 --draw 8 --shots 1128-1128/1 --saves /tmp/empty1 --out out-1128
+HELPER=2 view tekken4.pak --stage 9 --kind 1 --files 28,28 --solid 1 --mists 1 --shadows 1 --dense 0 --frames 904 --draw 3 --shots 903-903/1 --saves /tmp/empty2 --out out-903
+# and each once more with --joins 0, to compare
+```

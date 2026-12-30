@@ -103,6 +103,7 @@ static void tries(Recorder::Look& look) {
     look.lifts = g_trial != 7 || g_way == 0;
     look.moving = g_trial != 9 || g_way == 0;
     look.packs = g_trial != 26; // 26: as 3, without packed textures
+    look.rows = g_trial != 27;  // 27: as 3, without the rows made on the VS screen
     look.gathers = g_trial == 10 && g_way == 0;
     look.worth = g_trial == 6 && g_way == 1 ? 3.2f : 1.6f;
     look.small_shadows = g_trial >= 2; // not in turns: its targets would be made anew each time
