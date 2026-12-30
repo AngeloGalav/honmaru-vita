@@ -274,6 +274,7 @@ public:
         bool boxes = true;  // the way to the small picture and back is as large as what is drawn there; false: the whole picture
         bool bakes = true;  // what is only added has its strength in its corners' colours: a hit's sparks are one draw
         bool moving = true; // takes the skirts' meshes too (gs::Painter::moving)
+        bool packs = true;      // takes textures of several in full colour, packed (gs::Painter::packs)
         bool leaves_out = true; // does not get what lies wholly beside the picture (gs::Painter::leaves_out)
         bool joins = true;      // and may join what is drawn alike (gs::Painter::joins)
         bool direct = true; // what goes over a fight's picture is drawn into it (Recorder::straight); false: into a copy, as the game has it
@@ -292,6 +293,7 @@ public:
     bool flats(const gs::DrawState& state, const Flats& f) override;
     bool takes(const std::shared_ptr<const gs::Mesh>& mesh) override;
     bool blocks() override { return true; }
+    bool packs() override { return look.packs; }
     bool shades(const gs::MeshShade& shade) override;
     bool silhouettes() override { return true; }
     bool solids() override { return look.solid; }

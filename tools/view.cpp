@@ -3,6 +3,7 @@
 // Prints what the drawing costs at each picture saved.
 
 #define EGL_EGLEXT_PROTOTYPES
+#include "platform/side.h"
 #include <malloc.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -43,6 +44,7 @@ public:
         static OneThread* const one = std::getenv("HELPER") && std::atoi(std::getenv("HELPER")) > 1 ? new OneThread : nullptr;
         return one;
     }
+    u32 second_takes() override { return ~(1u << Side::kCloth); } // as on the console
     Reader* helper() override { // HELPER=1 in the environment: as on the console
         static OneThread* const one = std::getenv("HELPER") ? new OneThread : nullptr;
         return one;
@@ -109,6 +111,7 @@ int main(int argc, char** argv) {
         else if (a == "--unseen") look.unseen = std::atoi(next()) != 0;
         else if (a == "--solid") look.solid = std::atoi(next()) != 0;
         else if (a == "--shadows") look.small_shadows = std::atoi(next()) != 0;
+        else if (a == "--packs") look.packs = std::atoi(next()) != 0;
         else if (a == "--mists") look.small_mists = std::atoi(next()) != 0;
         else if (a == "--gathers") look.gathers = std::atoi(next()) != 0;
         else if (a == "--sheds") sheds = std::atoi(next()) != 0;

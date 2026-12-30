@@ -198,7 +198,7 @@ Angelo: smooth, even if the loading takes a bit longer. `run-89733e18` and `run-
 
 Also seen there: the game's step takes 43 to 60 ms once at some 1.3 to 1.5 s, and 32 to 39 in the picture before the fight.
 
-## 22. Tekken Force: the beaten enemies leave after 10 seconds - open, 2026-12-30
+## 22. Tekken Force: the beaten enemies leave after 10 seconds - merged (`511ee9b`), not seen on the console yet, 2026-12-30
 
 Angelo, playing `052e3c4e`: they sometimes do not disappear; "10s is enough for the ps vita". **Verified on a PC** (`view --kind 9 --stage 12..15 --walks 1`, 9,000 frames each): most leave, but in stage 15 the enemy `0x1138F80`, beaten and out since frame 901, is still there at frame 8,700, its count at +0x1C full at 1,800 since long.
 
@@ -206,7 +206,7 @@ Angelo, playing `052e3c4e`: they sometimes do not disappear; "10s is enough for 
 - **Also**: the first of the waiting list is never looked at, so the first one beaten can stay when no other waits before it.
 - **Asked for**: an option of the port's, off in every test (as `fight::vs_held`): a beaten enemy leaves 600 frames after it is beaten (181 of them pass before it is on the list), in the picture or not, the list's first too. The points for a hit on one that lies there may stay as they are.
 
-## 23. YOU ARE THE CHAMPION! is too bright - open, 2026-12-30
+## 23. YOU ARE THE CHAMPION! is too bright - merged (`511ee9b`), not seen on the console yet, 2026-12-30
 
 Angelo, on the console. **Seen on a PC** (`view --mode 9`, with and without `--software`): the Vita's renderer and the core's own drawing show the same, YOU ARE THE CHAMPION! in pale yellow, nearly white, so it is not the renderer's.
 
@@ -222,7 +222,7 @@ Angelo: 50 as soon as the camera has the fountain (stage 2) or the shops (stage 
 - **Asked for**, in this order: the joining by where the camera can be, if its 94 to 98 draws at the most (your count) can be had with a safe check; whatever else joins the small tested see-through parts, which are many and cover next to nothing; then the game's step and drawing in these views, some 1 to 2 ms less.
 - **Mine meanwhile**: why the picture's thread is at work for only some 11 of its 18 ms, and what the renderer can join by itself.
 
-## 25. The second helper holds the picture's thread up: the cloth to the first one - open, 2026-12-30
+## 25. The second helper holds the picture's thread up: the cloth to the first one - merged (`511ee9b`), to be timed, 2026-12-30
 
 In the heavy views (item 24) the picture's thread stands still for as long as the second helper works: both have core 1, and the helper goes first. **Measured on the console** (`run-1eece4bf`, core `bab35f6`, two Xiaoyus, pictures with 700 draws or more, averages in ms, one run each):
 
@@ -239,3 +239,11 @@ In the heavy views (item 24) the picture's thread stands still for as long as th
 - **The order the other way round is worse** (trial 23, the picture's thread first): it takes 11.1 and 10.5 ms, but the game's 19.7 and 20.4 in place of 15.5 and 15.7; late in the whole fight 100 and 346 in place of 33 and 108. **No second helper** (trial 24): the picture's 11.0 and 10.5, the game's 18.8 and 19.0, the first helper 13.7 and 14.0; late 39 and 151.
 - **Asked for**: a way to say which works the second helper may take, and that it leaves the cloth alone while the first one can still have it done in time. The cloth has until the next field, the stage and the rigs have not.
 - **Expected (inferred)**: with 3 ms less of the helper, 28 of the Mall's 305 heavy pictures would have the picture's thread over 16.7 ms in place of 285, and 56 of the street's 1,075 in place of 991; with 2 ms less, 99 and 239. The first helper would come to some 12.3 and 13.5 ms on average; its core is shared with the system. The game's thread at 15.5 and the GS's at 14.9 stay near the limit, so item 24 is needed too.
+
+## 26. A row that grows draws the wrong parts for one picture - open, 2026-12-30
+
+`Runs::at` (`core/gs/runs.h`, core `511ee9b`): `best`, `what.k`, `from` and `to` are found first, then `learn()` may let the same row grow (`make()`: its `ones` are others then, `at` and the mesh too), and `stretch(*what.row, from, to, best)` takes the old places in the new row. That picture shows other parts than it should.
+
+- **Seen on a PC**: stage 9, two Xiaoyus, `tools/view --draw 8`, picture 1128, and `--draw 3`, picture 903: the light boxes on the cage's posts are missing for one picture (2,505 pixels). Not with `--joins 0`.
+- **Tried in a throwaway copy**: with nothing found (`best.models = 0`) in a picture in which `make()` has made something, both are right.
+- **How often**: a row grew after something was found in it 0 to 254 times in 2,600 pictures, by the stage. With every picture drawn it did not show: 2,600 pictures of ten stages against `bab35f6`, and 2,380 of seven stages against the copy with the change. So it takes a view that jumps: a cut, or pictures left out (the 30 fps lock).

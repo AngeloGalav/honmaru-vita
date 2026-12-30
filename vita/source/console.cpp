@@ -1,8 +1,6 @@
 #include "console.h"
 #include "frame_times.h"
-#ifdef HONMARU_SIDE_TIMES
 #include "platform/side.h"
-#endif
 #include "counters.h"
 
 #include <malloc.h>
@@ -18,6 +16,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "fight/force_draw.h"
 #include "fight/round_begin.h"
 #include "base/probe.h"
 #include "film.h"
@@ -103,6 +102,7 @@ static void tries(Recorder::Look& look) {
     look.throws = g_trial != 14, look.flats = g_trial != 16; // 16: as 3, without this; 17: as 3, and before_draw does not wait
     look.lifts = g_trial != 7 || g_way == 0;
     look.moving = g_trial != 9 || g_way == 0;
+    look.packs = g_trial != 26; // 26: as 3, without packed textures
     look.gathers = g_trial == 10 && g_way == 0;
     look.worth = g_trial == 6 && g_way == 1 ? 3.2f : 1.6f;
     look.small_shadows = g_trial >= 2; // not in turns: its targets would be made anew each time
@@ -214,6 +214,7 @@ bool Console::open(std::string& err) {
     if (helper_.is_open() && helper_.fourth() && !second_.open(true))
         say("helper: no thread for a second one");
     game_ = std::make_unique<Game>(*this, disc_);
+    fight::beaten_most = 600; // Tekken Force's beaten enemies leave after ten seconds, in the picture or not (Angelo, 2026-12-30)
     apply_look();
     // For the tests: straight into a fight. fight.txt on the card: the kind of game (1: the computer against itself), the stage, the two fighters' files.
     if (Bytes text; read_file(kData + "/fight.txt", text)) {
@@ -426,6 +427,14 @@ void Console::introduce() {
         show(std::min(1.0f, float(t) / kFade));
     show(1);
     say("the port's card: %u ms", unsigned(now_us() - t0) / 1000);
+}
+
+u32 Console::second_takes() {
+#ifdef HONMARU_FIGHT_TEST
+    if (g_trial == 25) // 25: as 3, and it takes all, as before 2026-12-31
+        return ~0u;
+#endif
+    return ~(1u << Side::kCloth);
 }
 
 void Console::draw_pictures() {

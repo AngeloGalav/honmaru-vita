@@ -777,7 +777,27 @@ void Screen::textures(const Frame& f) {
         }
         glGenTextures(1, &t.id);
         glBindTexture(GL_TEXTURE_2D, t.id);
-        if (from.blocks)
+        if (from.packed) {
+            const u64* at = from.packed->blocks.data();
+#ifdef __vita__
+            const int levels = from.packed->levels;
+#else
+            const int levels = 1; // as all the others have on a PC
+#endif
+            for (int k = 0; k < levels; k++) {
+                const int lw = w >> k, lh = h >> k;
+                glCompressedTexImage2D(GL_TEXTURE_2D, k, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT, lw, lh, 0, lw * lh, at), at += lw * lh / 8;
+            }
+#ifdef __vita__
+            if (levels > 1) {
+                t.mips = true;
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+                sceGxmTextureSetLodBias(vglGetGxmTexture(GL_TEXTURE_2D), u32(31 + 8 * smaller_now_));
+                continue;
+            }
+#endif
+        } else if (from.blocks)
             glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, w, h, 0, w * h / 2, from.blocks);
         else
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, as_it_is ? from.rgba.data() : texels_.data());

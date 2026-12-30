@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "gs/pack.h"
 #include "gs/scene.h"
 #include "scene/canvas.h"
 
@@ -184,16 +185,27 @@ u16 Recorder::texture(const std::shared_ptr<const gs::Texture>& tex, const std::
         for (u32 i = 0; i < 256; i++)
             if (in->second.bits[i >> 6] >> (i & 63) & 1)
                 alpha((*pal)[i]);
+    } else if (t.packed) {
+        k.low = t.packed->low, k.high = t.packed->high;
     } else if (t.opaque) { // a film's picture: not looked through
         k.low = k.high = 255;
     } else {
         for (const u32 c : t.rgba)
             alpha(c);
     }
-    if (k.low <= 2 && k.high >= 128 && !t.opaque && !t.blocks) {
-        size_t clear = 0, solid = 0, all = t.idx.empty() ? t.rgba.size() : t.idx.size();
+    if (t.cut >= 0) { // one made of several says it itself
+        k.cut = t.cut != 0;
+    } else if (k.low <= 2 && k.high >= 128 && !t.opaque && !t.blocks) {
+        size_t clear = 0, solid = 0, all = t.packed ? size_t(t.w) * size_t(t.h) : t.idx.empty() ? t.rgba.size() : t.idx.size();
         const auto count = [&](u32 c) { clear += c >> 24 <= 2, solid += c >> 24 >= 128; };
-        if (t.idx.empty()) {
+        if (t.packed) {
+            for (size_t b = 0; b < all / 8; b += 2) { // the first level's
+                u32 texels[16];
+                gs::unpack_block({t.packed->blocks[b], t.packed->blocks[b + 1]}, texels);
+                for (const u32 c : texels)
+                    count(c);
+            }
+        } else if (t.idx.empty()) {
             for (const u32 c : t.rgba)
                 count(c);
         } else {
@@ -202,8 +214,8 @@ u16 Recorder::texture(const std::shared_ptr<const gs::Texture>& tex, const std::
         }
         k.cut = clear * 4 >= all || (clear > 0 && solid * 10 >= all * 7);
     }
-    const bool half = now_half_ && t.w >= 64 && t.h >= 64 && !smooth && !t.blocks;
-    k.bytes = t.blocks ? size_t(t.w) * size_t(t.h) / 2 : size_t(t.w) * size_t(t.h) * 4 >> (half ? 2 : 0);
+    const bool half = now_half_ && t.w >= 64 && t.h >= 64 && !smooth && !t.blocks && !t.packed;
+    k.bytes = t.packed ? t.packed->blocks.size() * 8 : t.blocks ? size_t(t.w) * size_t(t.h) / 2 : size_t(t.w) * size_t(t.h) * 4 >> (half ? 2 : 0);
     bytes_ += k.bytes, to_->stats.texels += u32(k.bytes / 4);
     u16 slot;
     if (free_.empty())
