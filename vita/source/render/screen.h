@@ -56,6 +56,7 @@ public:
         void room(u32 pictures) { px.resize(size_t(kW) * kH * pictures); }
     };
     Watch* watch = nullptr;
+    static inline bool nudges = true; // a corner in the eye's own plane is put a little before it; before the programs are made
     std::vector<u32>* counts = nullptr; // on a PC with a desktop's OpenGL (view --cover): the pixels each draw puts out, after the depth's test
     int smaller_by = 0; // on the console: so many levels smaller than the chip would take of a texture that has them. To measure what their size costs
     bool timed = false; // the next picture draw by draw, in the log

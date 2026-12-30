@@ -221,7 +221,7 @@ bool Console::open(std::string& err) {
 #ifdef HONMARU_FIGHT_TEST
         std::sscanf(line.c_str(), "%*d %*d %*d %*d %d %d %d", &g_trial, &g_cost_at[0], &g_cost_at[1]);
         tries(recorder_.look), cost_ |= g_trial == 5, say("fight test: trial %d", g_trial);
-        if (g_trial == 15)
+        if (g_trial == 15 || g_trial == 18)
             g_watch.room(2200);
         waits_ = g_trial != 17;
 #endif
@@ -288,6 +288,13 @@ bool Console::start_graphics(std::string& err) {
             say("program, line %d: %s", line, text);
     });
     vglWaitVblankStart(GL_TRUE);
+#ifdef HONMARU_FIGHT_TEST
+    if (Bytes text; read_file(kData + "/fight.txt", text)) { // 18: as 15, but a corner in the eye's plane stays there. Here, as the programs are made next
+        int trial = 0;
+        if (const std::string line(text.begin(), text.end()); std::sscanf(line.c_str(), "%*d %*d %*d %*d %d", &trial) == 1)
+            Screen::nudges = trial != 18, say("fight test: corners in the eye's plane are %s", Screen::nudges ? "put before it" : "left there");
+    }
+#endif
     if (!screen_.open(kData + "/programs", err))
         return false;
     if (!screen_.room(frames_, kFrames, kCorners, kOrder))
@@ -455,7 +462,7 @@ void Console::draw_pictures() {
 #ifdef HONMARU_FIGHT_TEST
         screen_.lean = g_trial != 0 || g_way == 0;
         screen_.small_shift = g_trial == 13 ? 1 : 2; // 13: as 3, with the small picture half as wide and high as the picture, as before 2026-12-30
-        screen_.watch = g_trial == 15 && g_seen ? &g_watch : nullptr;
+        screen_.watch = (g_trial == 15 || g_trial == 18) && g_seen ? &g_watch : nullptr;
 #endif
         screen_.draw(frames_[turn]);
 #ifdef HONMARU_FIGHT_TEST
