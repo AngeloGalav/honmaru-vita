@@ -119,12 +119,12 @@ static void tries(Recorder::Look& look) {
 }
 #endif
 
-Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), introduced_("card shown"), slots_("jobs free", 2), work_("jobs ready") {}
+Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), carded_("card made"), introduced_("card shown"), slots_("jobs free", 2), work_("jobs ready") {}
 
 Console::~Console() {
     sound_.close();
     quit_ = true;
-    work_.raise(), free_.raise();
+    work_.raise(), free_.raise(), carded_.raise();
     writer_.join();
     ready_.raise();
     pictures_.join();
@@ -210,6 +210,11 @@ bool Console::open(std::string& err) {
     if (!data || !disc_.open(data, err))
         return false;
     say("data: open");
+    const u32 t0 = now_us();
+    if (!title_card(disc_, card_))
+        card_.clear(), say("the port's card: no letters for it");
+    say("the port's card: made in %u ms", unsigned(now_us() - t0) / 1000);
+    carded_.raise();
     if (!reader_.open())
         say("loads: no thread for them");
     if (!helper_.open())
@@ -405,14 +410,11 @@ void Console::write_pictures() {
 // The port's own card, before the game's first logo: five seconds, or until a button is pressed. The game is made ready meanwhile.
 void Console::introduce() {
     constexpr u32 kShown = 5000000, kFade = 250000, kHeld = 1000000;
-    {
-        std::vector<u32> px;
-        px.reserve(size_t(kCardWidth) * kCardHeight);
-        for (size_t k = 0; k + 1 < sizeof kCard; k += 2)
-            px.insert(px.end(), kCard[k + 1], 0xFF000000 | kCard[k] * 0x10101u);
-        px.resize(size_t(kCardWidth) * kCardHeight, 0xFF000000);
-        screen_.draw_pixels(px.data(), kCardWidth, kCardHeight, 0, false, 1);
-    }
+    carded_.wait();
+    if (quit_ || card_.empty())
+        return;
+    screen_.draw_pixels(card_.data(), kCardWidth, kCardHeight, 0, false, 1);
+    card_ = {};
     const auto show = [&](float dark) { screen_.draw_pixels(nullptr, kCardWidth, kCardHeight, 0, false, dark), vglSwapBuffers(GL_FALSE); };
     const u32 t0 = now_us();
     bool free = false; // what is held from before does not count
