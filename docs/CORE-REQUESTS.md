@@ -221,3 +221,21 @@ Angelo: 50 as soon as the camera has the fountain (stage 2) or the shops (stage 
 - **Counted on a PC**: the fountain's view 994 draws (frame 760), the hotel's side 160 to 200; the shops' doors 824 (frame 760), away from them some 230. At the fountain 292 solid with depth, 227 see-through tested with depth (0.22 screens together), 61 tested without, 54 over, 46 solid, 43 adding; on the street 263, 121, 92 and 72 of the first four.
 - **Asked for**, in this order: the joining by where the camera can be, if its 94 to 98 draws at the most (your count) can be had with a safe check; whatever else joins the small tested see-through parts, which are many and cover next to nothing; then the game's step and drawing in these views, some 1 to 2 ms less.
 - **Mine meanwhile**: why the picture's thread is at work for only some 11 of its 18 ms, and what the renderer can join by itself.
+
+## 25. The second helper holds the picture's thread up: the cloth to the first one - open, 2026-12-30
+
+In the heavy views (item 24) the picture's thread stands still for as long as the second helper works: both have core 1, and the helper goes first. **Measured on the console** (`run-1eece4bf`, core `bab35f6`, two Xiaoyus, pictures with 700 draws or more, averages in ms, one run each):
+
+| | Mall (2), 305 pictures | Street (4), 1,075 |
+| --- | --- | --- |
+| the picture's thread, begin to end | 18.3 | 18.0 |
+| of it the second helper at work | 7.2 | 7.6 |
+| without that | 11.1 | 10.4 |
+| over 16.7 ms; the same less the helper's time | 285; 3 | 991; 3 |
+| the second helper: cloth, stage, rigs | 2.9, 2.5, 1.0 | 3.1, 3.3, 0.9 |
+| the first helper: all; of it cloth | 9.4; 3.3 | 10.4; 3.6 |
+| the game's waits for helpers | 0.4 | 0.8 |
+
+- **The order the other way round is worse** (trial 23, the picture's thread first): it takes 11.1 and 10.5 ms, but the game's 19.7 and 20.4 in place of 15.5 and 15.7; late in the whole fight 100 and 346 in place of 33 and 108. **No second helper** (trial 24): the picture's 11.0 and 10.5, the game's 18.8 and 19.0, the first helper 13.7 and 14.0; late 39 and 151.
+- **Asked for**: a way to say which works the second helper may take, and that it leaves the cloth alone while the first one can still have it done in time. The cloth has until the next field, the stage and the rigs have not.
+- **Expected (inferred)**: with 3 ms less of the helper, 28 of the Mall's 305 heavy pictures would have the picture's thread over 16.7 ms in place of 285, and 56 of the street's 1,075 in place of 991; with 2 ms less, 99 and 239. The first helper would come to some 12.3 and 13.5 ms on average; its core is shared with the system. The game's thread at 15.5 and the GS's at 14.9 stay near the limit, so item 24 is needed too.
