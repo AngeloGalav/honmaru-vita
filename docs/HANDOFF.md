@@ -157,7 +157,8 @@
   - **Frames a second**: stage 9 58.8 to 59.4, 3 56.6 to 57.9, 5 59.9 and 59.9; late 34 to 15, 107 to 63, 0 and 0. Stage 6: 51.1, late 303 of 1,751, of which no thread was over in 271.
   - **After hard hits**: stage 9 51.9, 51.2 and 50.2 to 57.7, 54.9 and 58.1 fps, the chip 19.7 to 19.9 ms to 17.4 to 18.1; stage 3 49.5 to 53.2 and 55.9 as before.
   - **The chip by itself**, the same picture both ways ("every depth read and kept" less "everything"): 2.1 and 3.8 ms in stage 9, 1.9 and 2.1 in stage 6. The way to the small picture alone: 1.8 to 2.0 ms in stage 9 (2.9 to 3.0 before), 4.2 to 4.8 in stage 6 (5.5 to 5.6).
-  - "Ask for a depth that was not kept" only for picture 1 of each start, which has none before it.
+  - "Ask for a depth that was not kept": never in the fights as they were played. 20 times in the layers' costs, whose copies are all "picture 1", as they leave out the draw that wipes the depth.
+  - **The GS's thread runs on into the game's next drawing** by 2.1 ms a picture in stage 3, 1.8 in 6, 0.8 in 9 and none in 5 (from the new columns). The second helper begins 6 to 7 ms after the game's thread, the first after some 1.
 - **Next after it**: the small picture, and what comes after it, laid while the picture goes to the screen, with no way back to it. Then the arena's lights (`mesh adds` 5.3 to 5.5 ms).
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
