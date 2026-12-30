@@ -24,7 +24,8 @@ public:
     bool room(Meshes& m, u32 parts); // and for the meshes: parts of 65,536 corners
     void draw(const Frame& frame); // into its targets, and then to the screen
     // A picture made elsewhere, over the whole of `shape` (0: the screen's).
-    void draw_pixels(const u32* px, int w, int h, float shape, bool cut);
+    // `px` null: the last one again. `dark`: 0 as it is, 1 black.
+    void draw_pixels(const u32* px, int w, int h, float shape, bool cut, float dark = 0);
     // For testing: what the chip makes of some of the picture's models, in the log (check.cpp). The number that came out wrong.
     u32 check(const Frame& frame, const std::function<void(const char* name, int w, int h, const u32* px)>& keep);
     // For measuring: what the parts of the picture cost the chip, in the log (chip.cpp). It takes some ten seconds.
@@ -43,7 +44,7 @@ public:
     bool sheds = true; // a target's depth is not read from the memory when nothing asks for it, nor written there when nothing will. False: always both
     bool spoils = false; // for testing, on a PC: what was not kept is made wrong
     bool lean = true;  // no setting of a corner's layout, of blending or of the depth's test that is so already, and a place in one call. False as before, to compare
-    int small_shift = 1; // of the picture for Draw::small: 1 half as wide and high, 2 a quarter
+    int small_shift = 2; // of the picture for Draw::small: 1 half as wide and high, 2 a quarter (Angelo, 2026-12-30: no difference to be seen)
     std::vector<u32>* counts = nullptr; // on a PC with a desktop's OpenGL (view --cover): the pixels each draw puts out, after the depth's test
     int smaller_by = 0; // on the console: so many levels smaller than the chip would take of a texture that has them. To measure what their size costs
     bool timed = false; // the next picture draw by draw, in the log

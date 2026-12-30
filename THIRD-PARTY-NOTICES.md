@@ -5,3 +5,6 @@ What the build uses and does not keep in this repository: [VitaSDK](https://vita
 FFmpeg (the packer, run as a program). honmaru's own notices are in `honmaru/THIRD-PARTY-NOTICES.md`.
 
 The ways of Angelo Galavotti's own Vita ports, sh2-vita and Jet2, were a reference; no code of others was copied from them.
+
+The letters of the card shown at the start (`vita/source/title_card.h`, made by `tools/title_card.py`) are drawn from
+[DejaVu Sans](https://dejavu-fonts.github.io) (Bitstream Vera and Arev licences, changes in the public domain). The font itself is not here.

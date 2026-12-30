@@ -1308,18 +1308,19 @@ void Screen::draw(const Frame& f) {
         told_missed++, say("picture %u: %u passes ask for a depth that was not kept", f.number, stats.missed);
 }
 
-void Screen::draw_pixels(const u32* px, int w, int h, float shape, bool cut) {
+void Screen::draw_pixels(const u32* px, int w, int h, float shape, bool cut, float dark) {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, plain_);
-    if (w != plain_w_ || h != plain_h_) {
+    if (!px) {
+    } else if (w != plain_w_ || h != plain_h_) {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         plain_w_ = w, plain_h_ = h;
     } else {
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px);
     }
-    static constexpr float kNone[4] = {};
-    show(plain_, shape, cut, kNone);
+    const float fade[4] = {0, 0, 0, dark};
+    show(plain_, shape, cut, fade);
 }
 
 } // namespace t4r

@@ -263,6 +263,7 @@ public:
         int models = 0; // 0 all as meshes; 1 the stage alone, 2 the fighters alone, 3 none: the others as strips
         bool halves = true;     // the programs' sums on the colours in halves; false: in floats
         bool unseen = false;    // the second draw of a pair too when all it does is to put nothing over what is there
+        bool throws = true;     // the thrown shadows at all; false: to see whether the black shapes on the console are theirs
         bool tight = true;      // a thrown shadow asks only the pixels it can fall on, not all of the ground
         bool solid = true;      // the core takes what is solid out of the stage's blended models (gs::Painter::solids); asked when a model is first seen
         bool gathers = false; // soft pieces with something little between them are one run for small_mists: slower on the console (docs/HANDOFF.md, 2026-12-28)

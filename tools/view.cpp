@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
     int cover = 0; // of each so many frames, the pixels put out by each sort of draw, in pictures of the screen's size
     bool sheds = true, spoils = false; // Screen's
     bool lean = true; // Screen::lean
-    int small_shift = 1; // Screen::small_shift
+    int small_shift = 2; // Screen::small_shift
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         const auto next = [&] { return i + 1 < argc ? argv[++i] : ""; };
@@ -120,6 +120,7 @@ int main(int argc, char** argv) {
         else if (a == "--joins") look.joins = std::atoi(next()) != 0;
         else if (a == "--lean") lean = std::atoi(next()) != 0;
         else if (a == "--mist-size") small_shift = std::atoi(next());
+        else if (a == "--throws") look.throws = std::atoi(next()) != 0;
         else if (a == "--tight") look.tight = std::atoi(next()) != 0;
         else if (a == "--direct") look.direct = std::atoi(next()) != 0;
         else if (a == "--cuts") look.cuts = std::atoi(next()) != 0;

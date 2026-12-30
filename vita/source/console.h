@@ -180,6 +180,7 @@ private:
     static constexpr int kFrames = 3;
     void apply_look();
     void write_pictures(); // the GS's thread
+    void introduce();
     void draw_pictures(); // the picture's thread
     bool start_graphics(std::string& err);
 
@@ -213,7 +214,7 @@ private:
 
     Frame frames_[kFrames];
     Thread pictures_, writer_, waves_, film_reader_;
-    Signal free_, ready_, begun_, slots_, work_;
+    Signal free_, ready_, begun_, introduced_, slots_, work_;
     std::string failed_;
     std::atomic<bool> quit_{false};
     std::atomic<u32> picture_us_{0}, picture_most_{0}, chip_us_{0}, shown_{0}, draws_{0}, scenes_{0}, writing_us_{0}, writing_most_{0};

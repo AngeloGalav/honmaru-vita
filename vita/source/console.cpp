@@ -27,6 +27,7 @@
 #include "pack/waves.h"
 #include "pace.h"
 #include "pad.h"
+#include "title_card.h"
 #include "tools/script.h"
 
 // vitaGL's own: its beginning, and what the chip counts up at each scene's end.
@@ -109,6 +110,7 @@ static void hold() {
 static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
     look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3 || g_trial >= 5;
+    look.throws = g_trial != 14;
     look.lifts = g_trial != 7 || g_way == 0;
     look.moving = g_trial != 9 || g_way == 0;
     look.gathers = g_trial == 10 && g_way == 0;
@@ -117,7 +119,7 @@ static void tries(Recorder::Look& look) {
 }
 #endif
 
-Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), slots_("jobs free", 2), work_("jobs ready") {}
+Console::Console() : saves_(kData + "/saves"), free_("frames free", kFrames), ready_("frames ready"), begun_("graphics begun"), introduced_("card shown"), slots_("jobs free", 2), work_("jobs ready") {}
 
 Console::~Console() {
     sound_.close();
@@ -226,7 +228,7 @@ bool Console::open(std::string& err) {
         std::sscanf(line.c_str(), "%*d %*d %*d %*d %d %d %d", &g_trial, &g_cost_at[0], &g_cost_at[1]);
         tries(recorder_.look), cost_ |= g_trial == 5, say("fight test: trial %d", g_trial);
 #ifdef HONMARU_SIDE_TIMES
-        before_draw = g_trial == 12 || g_trial == 14 ? hold : nullptr;
+        before_draw = g_trial == 12 ? hold : nullptr;
 #endif
 #endif
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
@@ -400,6 +402,35 @@ void Console::write_pictures() {
     }
 }
 
+// The port's own card, before the game's first logo: five seconds, or until a button is pressed. The game is made ready meanwhile.
+void Console::introduce() {
+    constexpr u32 kShown = 5000000, kFade = 250000, kHeld = 1000000;
+    {
+        std::vector<u32> px;
+        px.reserve(size_t(kCardWidth) * kCardHeight);
+        for (size_t k = 0; k + 1 < sizeof kCard; k += 2)
+            px.insert(px.end(), kCard[k + 1], 0xFF000000 | kCard[k] * 0x10101u);
+        px.resize(size_t(kCardWidth) * kCardHeight, 0xFF000000);
+        screen_.draw_pixels(px.data(), kCardWidth, kCardHeight, 0, false, 1);
+    }
+    const auto show = [&](float dark) { screen_.draw_pixels(nullptr, kCardWidth, kCardHeight, 0, false, dark), vglSwapBuffers(GL_FALSE); };
+    const u32 t0 = now_us();
+    bool free = false; // what is held from before does not count
+    for (u32 t = 0; !quit_ && t < kShown; t = now_us() - t0) {
+        const bool pressed = pad_word() != 0;
+        if (free && pressed)
+            break;
+        free |= !pressed;
+        show(t < kFade ? 1 - float(t) / kFade : 0);
+    }
+    // The button that ends it is not one for the game too.
+    const u32 t1 = now_us();
+    for (u32 t = 0; !quit_ && (t < kFade || (t < kHeld && pad_word())); t = now_us() - t1)
+        show(std::min(1.0f, float(t) / kFade));
+    show(1);
+    say("the port's card: %u ms", unsigned(now_us() - t0) / 1000);
+}
+
 void Console::draw_pictures() {
     Counters counters("the picture");
     if (std::string err; !start_graphics(err))
@@ -407,6 +438,8 @@ void Console::draw_pictures() {
     begun_.raise();
     if (!failed_.empty())
         return;
+    introduce();
+    introduced_.raise();
     vglSetDisplayCallback(next_on_screen);
     u32 was = 0, before = 0; // the count at the end of the picture before
     bool any = false;
@@ -425,7 +458,7 @@ void Console::draw_pictures() {
         was = now;
 #ifdef HONMARU_FIGHT_TEST
         screen_.lean = g_trial != 0 || g_way == 0;
-        screen_.small_shift = g_trial == 13 || g_trial == 14 ? 2 : 1; // 13: as 3, with the small picture a quarter as wide and high as the picture, not half; 14: 12 and 13
+        screen_.small_shift = g_trial == 13 ? 1 : 2; // 13: as 3, with the small picture half as wide and high as the picture, as before 2026-12-30
 #endif
         screen_.draw(frames_[turn]);
 #ifdef HONMARU_FIGHT_TEST
@@ -509,6 +542,7 @@ void Console::draw_pictures() {
 }
 
 void Console::run() {
+    introduced_.wait();
     const auto now_ns = [] { return u64(sceKernelGetProcessTimeWide()) * 1000; };
     Pace pace(now_ns());
     int turn = 0; // of jobs_

@@ -1019,6 +1019,8 @@ void Recorder::mesh(const gs::DrawState& d, const gs::Mesh& m, const gs::MeshPar
                 k /= 255;
         }
         o.hold = u16(f.lamps.size() - 1), o.thrown = shade->thrown;
+        if (o.thrown && !look.throws)
+            return;
         if (!shade->thrown) {
             o.env = shade->mirror || shade->look == 1 ? 1 : shade->look == 2 || shade->look == 3 ? 2 : shade->look == 7 ? 3 : 0;
             o.lamp = !shade->mirror && shade->light == 2;
