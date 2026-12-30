@@ -31,7 +31,7 @@ shots)
     for d in $(names ux0:/picture/SCREENSHOT | awk '{print $NF}'); do names "ux0:/picture/SCREENSHOT/$d" | awk -v d="$d" '{print $NF, d}'; done |
         grep -iE '\.(png|jpg|bmp) ' | sort | tail -"${2:-2}" | while read -r f d; do ftp "$URL/ux0:/picture/SCREENSHOT/$d/$f" -o "$KEPT/shots/$f" </dev/null; echo "$KEPT/shots/$f"; done ;;
 put) ftp -T "$2" "$URL/$3" ;;
-get) mkdir -p "${3:-.}"; ftp "$URL/$2" -o "${3:-.}/$(basename "$2")" ;;
+get) mkdir -p "${3:-.}"; ftp --max-time 400 "$URL/$2" -o "${3:-.}/$(basename "$2")" ;;
 rm) ftp "$URL/" -Q "DELE $2" -o /dev/null ;;
 ls) names "${2%/}" ;;
 run) say "launch $TITLE" ;;
