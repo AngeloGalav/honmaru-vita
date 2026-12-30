@@ -1242,8 +1242,9 @@ void Screen::draw(const Frame& f) {
                 glDisable(GL_SCISSOR_TEST);
             else
                 {
-                const int by = small ? less_.shift : t.shift, x = d.clip[0] >> by, y = d.clip[1] >> by;
-                const auto end = [&](int to) { return (to + (1 << by) - 1) >> by; };
+                // The outermost points of a shadow's silhouette stay empty: the ground beyond it reads them. So its limits go inwards; others' outwards.
+                const int by = small ? less_.shift : t.shift, more = (1 << by) - 1, low = t.shift && !small ? more : 0, x = (d.clip[0] + low) >> by, y = (d.clip[1] + low) >> by;
+                const auto end = [&](int to) { return (to + more - low) >> by; };
                 glEnable(GL_SCISSOR_TEST), glScissor(x, y, end(d.clip[0] + d.clip[2]) - x, end(d.clip[1] + d.clip[3]) - y);
             }
         }
