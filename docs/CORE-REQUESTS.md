@@ -157,3 +157,7 @@ From `23e7925a` (core `0056766`, two Xiaoyus in skirts), every picture of three 
 - **c. The drawing's own part**: 6.7 to 7.1 ms a field in stages 9 and 3 that no work of `platform/side.h` explains (4.5 in stage 5). It goes with the helpers' time for the cloth (correlation 0.77 and 0.88), though the game does not wait for that. Asked for: what it is, and what of it a helper could do.
 - **Answered**: a and b: what is made of a stage stays from round to round. c: no work, but waiting while the GS's thread is late with the picture before (from `frames.txt` of `23e7925a`); trial 12 is to say whether that thread is the cause.
 - **Timed** (`9d9dad65`): a and b are mended: the round's end 15 and 13 refreshes to 3, the drawing after it 183 and 165 ms to 27 to 33; no picture of the Jungle's fight over 25 ms. c: with the GS's thread done first the drawing's own part is 5.3 and 5.4 ms, not 6.8 and 7.3: it is that thread. The port makes it shorter; nothing more is asked of the core here.
+
+## 16. `draw_nodes.cpp` has no `#include <algorithm>` - open, 2026-12-30
+
+Core `798f15f`: `stage_late_draw` (draw_nodes.cpp:1138) calls `std::find`, and the file includes nothing that has it with the Vita's compiler (GCC 15.2): the console's build stops there. Asked for: the include. Until then `CMakeLists.txt` here puts it in front of every file.

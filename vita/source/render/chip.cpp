@@ -120,6 +120,7 @@ void Screen::cost(const Frame& f) {
     part("without copies and sources", [](const Draw& d) { return !d.copy && d.source == kNoSlot; });
     part("without the small picture's", [](const Draw& d) { return !d.small; });
     part("deep patches small too", {}, [](Draw& d) { d.small |= d.dense; });
+    part("the small picture's way alone", {}, [](Draw& d) { if (d.small) d.count = std::min(d.count, 3u); }); // there and back, with next to nothing drawn in it
     part("the small picture's way whole", {}, [](Draw& d) { d.box[0] = d.box[1] = 0, d.box[2] = d.box[3] = 32767; });
     part("the small picture's at full size", {}, [](Draw& d) { d.small = false; });
     part("without what is seen through", [](const Draw& d) { return !d.blend; });

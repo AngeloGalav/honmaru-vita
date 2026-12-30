@@ -133,8 +133,15 @@
   - **What is known of meshes and soft pieces is in flat tables** (`Table`), and a part's first corner is looked at once (`firsts_`).
   - **Counted** (PC, simulated cache, four pictures from 1100 on, two Xiaoyus), a picture: reads that go to the memory, stage 9 11,200 to 6,200, stage 3 13,200 to 7,500; writes 14,500 to 8,500 and 15,700 to 8,900; instructions the same, 1.7 and 1.9 M.
   - **Verified** on a PC: 472 pictures of stages 9, 3, 6, 5 and 0 the same to the byte; ASan clean in 3, 9, 6 and 5 with two helpers. **Unknown**: the gain on the console.
-- **Next test**: `build/timed/ready` = `24a53daa`, two Xiaoyus: `9:3 5:3 3:3`. **Not run yet.** Compare with `9d9dad65` (`pair.py`), `gs`, `draw` and what is late.
-- **Next after it**: the arena's lights and dust on the chip.
+- **Run: `24a53daa`** (2026-12-30, `9:3 5:3 3:3`, two Xiaoyus, no crash; `build/console/run-24a53daa`), the same fights as `9d9dad65`. **Verified**, averages of the fighting:
+  - **The GS's thread**: stage 9 12.0 to 10.2 ms, 3 14.1 to 11.5, 5 7.4 to 6.9. Over 16.7 ms in 8.3 to 4.4 % of the pictures in stage 9, 28.2 to 11.0 % in stage 3.
+  - **The game's thread hardly follows**: its drawing 8.7 to 8.4 ms (9), 8.4 to 8.3 (3), over 16.7 ms in 29 and 47 % of the pictures.
+  - **Frames a second**: 57.2 and 57.2 (9), 59.9 and 59.8 (5), 55.3 and 55.5 (3); late 87 and 84, 2 and 3, 151 and 144.
+  - Of the late pictures no thread was over in 39 of 84 (9) and 46 of 144 (3): those are the chip's.
+- **Core `798f15f` merged** (Angelo passed its message on, 2026-12-30): what is seen through is prepared by a helper (`Side::kLate`, a column `late` in `frames.txt`), the trails go in one go, the bones for the picture are a helper's. **Verified** on a PC: of 472 pictures of stages 9, 3, 6, 5 and 0 69 differ from `57d0aa8`'s, by more than 8 of 255 in five pixels at most; ASan clean in 3, 9, 6 and 5 with two helpers. The normal build compiles with `<algorithm>` put in front of every file (`CMakeLists.txt`; CORE-REQUESTS 16). **Unknown**: the console.
+- **The way to the small picture may cost by itself** (**inferred**): how large it is made no difference on the console. To leave the picture, its colours and depth are written to the memory and read again. "the small picture's way alone" (new in the layers' costs) has next to nothing drawn in it.
+- **Next test**: `build/timed/ready` = `53801009`, two Xiaoyus: `9:3 5:3 3:3 9:12 3:12 9:11,493,963 3:11,1172,1526 6:11,1,314`. **Not run yet.** The first three compare with `24a53daa` (the core alone) and with `38a38f75`; 12 says what the GS's thread costs the game's now; 11 what the way alone costs.
+- **Next after it**: the arena's lights (six or seven lamps, their beams 2 to 4 pictures on a PC) and the dust on the chip.
 - **Fog at a quarter of the size** (`Screen::small_shift` 2, `view --mist-size 2`): made, **off**, to be decided by Angelo. On the PC in stage 6 the worst pictures go from 8.48 to 6.39 and from 8.12 to 5.38 screens of pixels. The fog looks the same; the fighters' edges in it are jagged, in steps of four pixels.
 - **Since**: `Recorder::texture`'s key could be the same for two textures (found by the core's agent on a PC); now never on the console. 67 pictures the same. **Not known** whether the black polygons came from it. Not on the console yet.
 
