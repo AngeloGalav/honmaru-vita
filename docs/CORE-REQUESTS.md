@@ -182,6 +182,6 @@ with what is queued handed over before it, so that the order stays; the painter 
 Again in `run-de0a9ce4`: late 21 with the wait, 36 without; 59.3 and 58.8 fps; 1.0 ms of waiting.
 The airport too, `run-3a2ede12`: 59.4 fps, late 18, with the wait; 59.2 and 23 without (`run-de0a9ce4`).
 
-## 20. The wait before all of the drawing - done in core `0ce75b0`, taken in, not timed on the console yet, 2026-12-30
+## 20. The wait before all of the drawing - done in core `0ce75b0`: 45 and 44 late pictures in stage 3 to 17 and 16 (`run-63c159a4`), 2026-12-30
 
 `run-b3c854bc`, stage 3: with `before_draw` where it is (after `draw_sprites_start` and `draw_rigs_start`) 48 pictures late, without it 27. In the throwaway place of trial 12, between the step and the drawing, 26 and 21 were late, where 34 and 36 were without. In the 460 pictures that waited, 2.4 ms of the drawing came before the wait on average, and over 3 ms in 182: those two starts run beside the GS's thread, which is what the wait is to keep apart. Asked for: the call before them, as the first thing of the drawing. The helpers have the cloth, the stage's pieces and the see-through things from the step, which is enough for them meanwhile.

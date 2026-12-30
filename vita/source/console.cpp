@@ -99,7 +99,7 @@ static Screen::Watch g_watch; // trial 15: as 3, with each picture of the fight 
 static void tries(Recorder::Look& look) {
     look.solid = g_trial != 0;
     look.small_mists = (g_trial == 2 && g_way == 0) || g_trial == 3 || g_trial >= 5;
-    look.throws = g_trial != 14, look.flats = g_trial != 16; // 16: as 3, without this; 12: as 3, and before_draw waits
+    look.throws = g_trial != 14, look.flats = g_trial != 16; // 16: as 3, without this; 17: as 3, and before_draw does not wait
     look.lifts = g_trial != 7 || g_way == 0;
     look.moving = g_trial != 9 || g_way == 0;
     look.gathers = g_trial == 10 && g_way == 0;
@@ -223,7 +223,7 @@ bool Console::open(std::string& err) {
         tries(recorder_.look), cost_ |= g_trial == 5, say("fight test: trial %d", g_trial);
         if (g_trial == 15)
             g_watch.room(2200);
-        waits_ = g_trial == 12;
+        waits_ = g_trial != 17;
 #endif
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
             s.at = 90, s.walks = s.kind == 9, setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
@@ -397,7 +397,7 @@ void Console::write_pictures() {
 // The GS's thread and the game's drawing both go through much memory: side by side each took about twice as long, and one late picture was enough to
 // bring the next ones there too (docs/CORE-REQUESTS.md, 19). So the drawing begins when that thread is done with the pictures before.
 void Console::before_draw() {
-    while (waits_ && writing_ > 0)
+    while (waits_ && writing_ > 0 && !quit_)
         sceKernelDelayThread(50);
 }
 

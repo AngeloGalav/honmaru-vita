@@ -219,7 +219,7 @@ private:
     Signal free_, ready_, begun_, carded_, introduced_, slots_, work_;
     std::string failed_;
     std::atomic<int> writing_{0}; // pictures given to the GS's thread that it is not done with
-    bool waits_ = false;          // before_draw() does: not worth it where the core calls it now (docs/CORE-REQUESTS.md, 20)
+    bool waits_ = true;           // before_draw() does; not in the test's trial 17
     std::atomic<bool> quit_{false};
     std::atomic<u32> numbers_most_{0}; // KB of the programs' numbers in one picture (Screen::Stats::numbers): their ring has 12 MB
     std::atomic<u32> picture_us_{0}, picture_most_{0}, chip_us_{0}, shown_{0}, draws_{0}, scenes_{0}, writing_us_{0}, writing_most_{0};
