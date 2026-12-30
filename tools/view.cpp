@@ -329,6 +329,8 @@ int main(int argc, char** argv) {
         game.sound().render(pcm.data(), f % 5 < 4 ? 801 : 800);
         if (const unsigned e = glGetError())
             std::fprintf(stderr, "%d: GL error %X\n", f, e);
+        if (static u32 most = 0; screen.stats.numbers > most)
+            most = screen.stats.numbers, std::printf("%d: the programs' numbers: %u KB, the most so far, in %u draws\n", f, most / 1024, screen.stats.draws);
         if (!wanted.count(f))
             continue;
         if (software) {

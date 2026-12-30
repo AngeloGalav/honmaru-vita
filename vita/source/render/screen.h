@@ -37,6 +37,7 @@ public:
     struct {
         u32 draws = 0, scenes = 0, corners = 0, programs = 0;
         u32 clips = 0, turns = 0; // how often the scissor was set, and the program changed
+        u32 numbers = 0; // bytes of the programs' own numbers given to the chip: they go through a ring of vitaGL's that nobody waits for
         u32 tests = 0; // draws whose program can throw pixels away, which costs the chip its hidden-surface removal
         u32 read = 0, kept = 0, passes = 0, missed = 0; // passes of the chip over a target with a depth; those that read it, that keep it; that would have to and can't
         u32 made = 0, making_us = 0, programs_us = 0; // new textures, and the time for them and for new programs
@@ -84,6 +85,7 @@ private:
         unsigned id = 0;
         mutable const Draw* last = nullptr; // the last drawn with it, in the run `run`: its numbers are still there
         mutable u32 run = 0;
+        u32 vertex_bytes = 0, fragment_bytes = 0; // of its numbers, given again whenever one of them changes
         int rows = 1; // of a mesh's place, how many of its five rows one call gives
         int size = -1, tint = -1, times = -1, more = -1, fog = -1, alphas = -1, picture = -1, row[4] = {-1, -1, -1, -1}, lit = -1, map = -1, bone = -1, light = -1, hue = -1, ambient = -1, towards = -1, power = -1, world = -1, view = -1;
     };

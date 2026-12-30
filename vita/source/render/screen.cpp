@@ -393,6 +393,9 @@ const Screen::Program& Screen::program(const Draw& d) {
         say("picture: %s", err.c_str());
         return p;
     }
+    // What its own numbers take in vitaGL's ring at each change, whole 64 bytes of it (vita/build.sh).
+    p.vertex_bytes = ((d.joint ? 137 : d.shaded() ? 22 : d.skin ? 76 : d.mesh ? 7 : 2) * 16 + 63) & ~63u;
+    p.fragment_bytes = d.half || d.test != 1 || d.fixed_alpha || d.blend || d.lift || d.fog ? 64 : 0;
     p.rows = std::max(1, rows_);
     if (d.mesh)
         whole_ += rows_ == 5, places_++;
@@ -1027,6 +1030,7 @@ void Screen::draw(const Frame& f) {
     plan(f);
     Target* small = nullptr; // what is drawn goes into the small picture, and then over this
     for (const Draw& d : f.draws) {
+        bool vertex = false, fragment = false; // whether a number of that program's is set: vitaGL then gives the chip all of them anew
         if (&d + 2 < f.draws.data() + f.draws.size()) // they come from the other thread, in the main memory
             __builtin_prefetch(&d + 2), __builtin_prefetch(reinterpret_cast<const char*>(&d + 2) + 64), __builtin_prefetch(reinterpret_cast<const char*>(&d + 2) + 128);
         Target& t = targets_[d.target];
@@ -1100,7 +1104,7 @@ void Screen::draw(const Frame& f) {
             if (made_.size() != known)
                 stats.programs_us += us(before);
             if (on->id)
-                glUseProgram(on->id);
+                glUseProgram(on->id), vertex = fragment = true;
             was = keeps && on->run == run_ && on->last->target == d.target ? on->last : nullptr, stats.turns++; // its own numbers
             if (!keeps)
                 told = nullptr;
@@ -1111,7 +1115,7 @@ void Screen::draw(const Frame& f) {
         }
         if (!was) {
             if (on->size != -1)
-                glUniform2f(on->size, 2.0f / float(t.w), 2.0f / float(t.h));
+                vertex = true, glUniform2f(on->size, 2.0f / float(t.w), 2.0f / float(t.h));
         }
         if (!told) {
             layout = -1, array = 0, blends = tests = -1;
@@ -1244,55 +1248,56 @@ void Screen::draw(const Frame& f) {
             }
         }
         if (on->times != -1 && (!was || d.times[0] != was->times[0] || d.times[1] != was->times[1]))
-            glUniform2f(on->times, d.times[0], d.times[1]);
+            fragment = true, glUniform2f(on->times, d.times[0], d.times[1]);
         if (on->more != -1 && (!was || d.ref != was->ref || d.fix != was->fix))
-            glUniform2f(on->more, d.ref, d.fix);
+            fragment = true, glUniform2f(on->more, d.ref, d.fix);
         if (on->fog != -1 && (!was || !keeps || !std::equal(d.fog_colour, d.fog_colour + 3, was->fog_colour)))
-            glUniform3fv(on->fog, 1, d.fog_colour);
+            fragment = true, glUniform3fv(on->fog, 1, d.fog_colour);
         if (on->alphas != -1 && (!was || !keeps || !std::equal(d.alphas, d.alphas + 2, was->alphas)))
-            glUniform2f(on->alphas, d.alphas[0], d.alphas[1]);
+            fragment = true, glUniform2f(on->alphas, d.alphas[0], d.alphas[1]);
         if (d.mesh) {
             if (!was || was->place != d.place) {
                 const Place& p = f.places[d.place];
                 static_assert(offsetof(Place, lit) == 64);
                 const int rows = lean ? on->rows : 1;
-                glUniform4fv(on->row[0], rows, p.row[0]); // vitaGL puts as many as it is told of from there on
+                vertex = true, glUniform4fv(on->row[0], rows, p.row[0]); // vitaGL puts as many as it is told of from there on
                 for (int k = rows; k < 4; k++)
-                    glUniform4fv(on->row[k], 1, p.row[k]);
+                    vertex = true, glUniform4fv(on->row[k], 1, p.row[k]);
                 if (rows < 5)
-                    glUniform4fv(on->lit, 1, p.lit);
+                    vertex = true, glUniform4fv(on->lit, 1, p.lit);
             }
             if (d.shaded() && (!was || was->hold != d.hold)) {
                 const Lamps& s = f.lamps[d.hold];
                 if (on->world != -1)
-                    glUniform4fv(on->world, 4, s.world[0]);
+                    vertex = true, glUniform4fv(on->world, 4, s.world[0]);
                 if (on->view != -1)
-                    glUniform4fv(on->view, 4, s.view[0]);
+                    vertex = true, glUniform4fv(on->view, 4, s.view[0]);
                 if (on->light != -1)
-                    glUniform4fv(on->light, 3, s.lamps[0]);
+                    vertex = true, glUniform4fv(on->light, 3, s.lamps[0]);
                 if (on->hue != -1)
-                    glUniform4fv(on->hue, 4, s.lights[0]);
+                    vertex = true, glUniform4fv(on->hue, 4, s.lights[0]);
             }
             if (d.joint && (!was || was->hold != d.hold)) {
                 const Joint& s = f.joints[d.hold];
-                glUniform4fv(on->bone, int(s.bones * gs::MeshJoints::kRows), s.row[0]);
-                glUniform4fv(on->hue, 3, s.hue[0]), glUniform4fv(on->ambient, 1, s.ambient);
+                vertex = true, glUniform4fv(on->bone, int(s.bones * gs::MeshJoints::kRows), s.row[0]);
+                vertex = true, glUniform4fv(on->hue, 3, s.hue[0]), vertex = true, glUniform4fv(on->ambient, 1, s.ambient);
             }
             if (d.skin) {
                 if (!was || was->hold != d.hold) {
                     const Skin& s = f.skins[d.hold];
-                    glUniform4fv(on->bone, int(3 * s.bones), s.bone[0]);
-                    glUniform4fv(on->light, 3, s.light[0]), glUniform4fv(on->hue, 3, s.colour[0]);
-                    glUniform4fv(on->ambient, 1, s.ambient);
+                    vertex = true, glUniform4fv(on->bone, int(3 * s.bones), s.bone[0]);
+                    vertex = true, glUniform4fv(on->light, 3, s.light[0]), vertex = true, glUniform4fv(on->hue, 3, s.colour[0]);
+                    vertex = true, glUniform4fv(on->ambient, 1, s.ambient);
                     if (on->towards != -1)
-                        glUniform4fv(on->towards, 1, s.towards);
+                        vertex = true, glUniform4fv(on->towards, 1, s.towards);
                 }
                 if (on->power != -1 && (!was || was->power[0] != d.power[0] || was->power[1] != d.power[1]))
-                    glUniform2f(on->power, d.power[0], d.power[1]);
+                    vertex = true, glUniform2f(on->power, d.power[0], d.power[1]);
             }
             if (on->map != -1 && (!was || !std::equal(d.map, d.map + 4, was->map)))
-                glUniform4fv(on->map, 1, d.map);
+                vertex = true, glUniform4fv(on->map, 1, d.map);
         }
+        stats.numbers += (vertex ? on->vertex_bytes : 0) + (fragment ? on->fragment_bytes : 0);
 #ifdef __vita__
         if (timed) { // the chip's time for these few, and what they are
             const u32 k = u32(&d - f.draws.data());

@@ -278,7 +278,7 @@ bool Console::start_graphics(std::string& err) {
     free.size = sizeof free;
     sceKernelGetFreeMemorySize(&free);
     const int video = (free.size_cdram - (32 << 20)) & ~(256 * 1024 - 1), contiguous = std::max(1 << 20, (free.size_phycont - (12 << 20)) & ~((1 << 20) - 1)); // 12 MB of this and 32 of the video memory: the films' decoder and its pictures
-    const int ram = std::clamp(int(free.size_user / 3), 12 << 20, 24 << 20) & ~4095;
+    const int ram = (std::clamp(int(free.size_user / 3), 12 << 20, 24 << 20) + (10 << 20)) & ~4095; // the 10: the ring of the programs' numbers has 12 MB, not 2 (vita/build.sh)
     vglInitWithCustomSizes(0, Screen::kWidth, Screen::kHeight, ram, video, contiguous, 6 << 20, SCE_GXM_MULTISAMPLE_NONE);
     say("graphics: %d MB of %d free, %d MB of video memory, %d MB contiguous", ram >> 20, int(free.size_user) >> 20, video >> 20, contiguous >> 20);
     if (shark_init(nullptr) < 0)
@@ -531,6 +531,7 @@ void Console::draw_pictures() {
         chip_us_ += t2 - t1, picture_us_ += spent, shown_++;
         if (spent > picture_most_)
             picture_most_ = spent;
+        numbers_most_ = std::max(numbers_most_.load(), screen_.stats.numbers / 1024); // only this thread makes it larger
         draws_ = screen_.stats.draws, scenes_ = screen_.stats.scenes;
         if (any)
             free_.raise();
@@ -638,9 +639,9 @@ void Console::run() {
         }
         if (const u32 all = now_us() - since; all >= (game_->mode() == 4 ? 1000000u : 5000000u)) { // a fight changes fast
             const u32 n = std::max<u32>(1, shown_.exchange(0));
-            say("mode %u: %u.%u fields a second; the game %u us, at most %u; the GS %u us, at most %u; the picture %u us, at most %u; then the chip %u us; waiting %u us; %u draws in %u scenes, %u corners, of %u triangles %u meshes' and %u by the strip, %u KB of textures, %u lost; sound %u us, late %u; heap %u KB", game_->mode(),
+            say("mode %u: %u.%u fields a second; the game %u us, at most %u; the GS %u us, at most %u; the picture %u us, at most %u; then the chip %u us; waiting %u us; %u draws in %u scenes, %u corners, of %u triangles %u meshes' and %u by the strip, %u KB of textures, %u lost; sound %u us, late %u; heap %u KB; the programs' numbers at most %u KB", game_->mode(),
                 unsigned(told * 1000000ull / all), unsigned(told * 10000000ull / all % 10), game_us / told, game_most, writing_us_.exchange(0) / told, writing_most_.exchange(0), picture_us_.exchange(0) / n, picture_most_.exchange(0), chip_us_.exchange(0) / n, waited_us / told, draws_.load(), scenes_.load(), used_.load(), prims_.load(), meshes_.load(), strips_.load(),
-                texture_kb_.load(), lost_.load(), u32(sound_.spent - sound_told) / told, sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024);
+                texture_kb_.load(), lost_.load(), u32(sound_.spent - sound_told) / told, sound_.late.exchange(0), unsigned(mallinfo().uordblks) / 1024, numbers_most_.exchange(0));
             const Game::Spent s = std::exchange(spent, {});
             const Helper::Idle one = helper_.idle(false), two = helper_.idle(true); // on the same line: a line costs up to 4 ms
             const auto each = [](u32 us, const Helper::Idle& of) { return us / std::max<u32>(1, of.fields); };
