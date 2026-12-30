@@ -148,7 +148,7 @@ Its findings are in HANDOFF.md (2026-12-25). **None of this is measured in our g
   2. One skirt in two parts, if its steps allow it, so that a single skirt also uses both helpers.
   3. The skirts' meshes to a painter that asks for it, as those of a fighter are, their corners staying as they are until the picture's end. The port would copy them into a place of its own for each picture; the rest (light, shade) goes the way of the other meshes.
 
-## 15. What the game's thread is late with now - answered by `57d0aa8`, 2026-12-29, to be timed on the console
+## 15. What the game's thread is late with now - answered by `57d0aa8` and timed, 2026-12-30
 
 From `23e7925a` (core `0056766`, two Xiaoyus in skirts), every picture of three fights:
 
@@ -156,3 +156,4 @@ From `23e7925a` (core `0056766`, two Xiaoyus in skirts), every picture of three 
 - **b. The round's end**: the screen stands still for 7 to 14 refreshes (0.12 to 0.23 s), and the next picture's drawing takes the game's thread 93 to 183 ms, with 33 to 61 new textures. Asked for: what is prepared there done before, or a little in each picture.
 - **c. The drawing's own part**: 6.7 to 7.1 ms a field in stages 9 and 3 that no work of `platform/side.h` explains (4.5 in stage 5). It goes with the helpers' time for the cloth (correlation 0.77 and 0.88), though the game does not wait for that. Asked for: what it is, and what of it a helper could do.
 - **Answered**: a and b: what is made of a stage stays from round to round. c: no work, but waiting while the GS's thread is late with the picture before (from `frames.txt` of `23e7925a`); trial 12 is to say whether that thread is the cause.
+- **Timed** (`9d9dad65`): a and b are mended: the round's end 15 and 13 refreshes to 3, the drawing after it 183 and 165 ms to 27 to 33; no picture of the Jungle's fight over 25 ms. c: with the GS's thread done first the drawing's own part is 5.3 and 5.4 ms, not 6.8 and 7.3: it is that thread. The port makes it shorter; nothing more is asked of the core here.
