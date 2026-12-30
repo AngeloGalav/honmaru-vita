@@ -578,8 +578,13 @@ void Console::run() {
         const u32 t1 = now_us();
 #ifdef HONMARU_FIGHT_TEST
         pace.makes_up = g_trial == 20 ? 0 : Pace::kField; // 20: as 3, with the clock as it was before 2026-12-30
+#endif
+        // before_draw() waits no longer than leaves the drawing its time in this field: it made the game late in the Mall and on the street.
         static u32 drew = 0; // the last drawing's time
-        draw_by_ = g_trial == 21 ? std::max(1u, u32((pace.due() + Pace::kField) / 1000) - drew) : 0;
+        draw_by_ = std::max(1u, u32((pace.due() + Pace::kField) / 1000) - drew);
+#ifdef HONMARU_FIGHT_TEST
+        if (g_trial == 22) // 22: as 3, and it waits until the pictures before are written, as before 2026-12-30
+            draw_by_ = 0;
 #endif
         counters.begin();
         Job& job = jobs_[turn];
@@ -599,9 +604,7 @@ void Console::run() {
         counters.end();
         const u32 t2 = now_us();
         const Game::Spent took = game_->spent();
-#ifdef HONMARU_FIGHT_TEST
         drew = took.draw;
-#endif
         spent.step += took.step, spent.draw += took.draw, spent.lists += took.lists, spent.geometry += took.geometry;
 #ifdef HONMARU_FIGHT_TEST
         if (!job.shown.unseen) {
