@@ -458,8 +458,20 @@ void Console::draw_pictures() {
         screen_.small_shift = g_trial == 13 ? 1 : 2; // 13: as 3, with the small picture half as wide and high as the picture, as before 2026-12-30
         screen_.watch = (g_trial == 15 || g_trial == 18) && g_seen ? &g_watch : nullptr;
 #endif
+#ifdef HONMARU_FIGHT_TEST
+        // 23: as 3, and this thread goes before the second helper.
+        if (static bool first = false; g_trial == 23 && !first)
+            first = true, say("fight test: the picture's thread goes first: %d", sceKernelChangeThreadPriority(sceKernelGetThreadId(), 94));
+        if (!screen_.beside)
+            screen_.beside = [this] { return second_.busy_us(now_us()); };
+        const u32 beside = second_.busy_us(now_us());
+#endif
         screen_.draw(frames_[turn]);
 #ifdef HONMARU_FIGHT_TEST
+        {
+            FrameTime& it = g_times.of(on_screen.given);
+            it.over = second_.busy_us(now_us()) - beside, it.before_draws = screen_.stats.before_us, it.stall = screen_.stats.stall_us, it.stalls = screen_.stats.stalls;
+        }
         if (!g_seen && screen_.stats.draws > 200)
             g_seen = true, say("fight test: the fight is on the screen");
 #endif
@@ -632,6 +644,9 @@ void Console::run() {
                     const u32 now = side_us[k][w];
                     it.side[k][w] = now >= were[k][w] ? now - were[k][w] : now, were[k][w] = now; // (they begin at 0 again each second)
                 }
+            static u32 second_were[kSides] = {};
+            for (u32 k = 0; k < kSides; k++)
+                it.second[k] = side_second[k] - second_were[k], second_were[k] = side_second[k];
 #endif
         }
 #endif
@@ -697,7 +712,7 @@ void Console::run() {
             way = begins ? 0 : way ^ 1, turned = t; // tried now, another in each test: what it is, tries() has
             fought = begins ? t : fought;
             g_way = int(way);
-            second_.helps = g_trial != 8 || g_way == 0;
+            second_.helps = g_trial != 24 && (g_trial != 8 || g_way == 0); // 24: as 3, without the second helper
             first = begins ? given - 1 : first;
             say(begins ? "fight test: begins, way %u" : "fight test: way %u", way);
         }

@@ -88,8 +88,10 @@ public:
             for (go_.wait(); !quit_; go_.wait()) {
                 const u32 t0 = sceKernelGetProcessTimeLow();
                 if (u32 none = 0; began_.compare_exchange_strong(none, t0)) {} // the field's first
+                since_ = t0, at_it_ = true;
                 job_();
                 const u32 t1 = sceKernelGetProcessTimeLow();
+                all_us_ += t1 - t0, at_it_ = false;
                 work_us_ += t1 - t0, last_ = t1, over_ = true, ended_.raise();
             }
         });
@@ -122,6 +124,8 @@ public:
     }
     Idle idle(bool after_undrawn) { return std::exchange(idle_[after_undrawn], {}); }
     u32 began() { return began_.exchange(0); } // when the first since the last call was begun; 0: none
+    // How long it has been at work since it was opened. For a thread of its own core, which stands still meanwhile.
+    u32 busy_us(u32 now) const { return all_us_ + (at_it_ ? now - since_ : 0); }
     u32 worked_us() { return work_us_.exchange(0); }
     void wait() override {
         while (!over_)
@@ -134,7 +138,8 @@ private:
         Idle& to = idle_[after_];
         given_ = true, ++to.fields, to.before_us += before, to.idle_us += now - begun_ - before;
     }
-    std::atomic<u32> work_us_{0}, last_{0}, began_{0};
+    std::atomic<u32> work_us_{0}, last_{0}, began_{0}, all_us_{0}, since_{0};
+    std::atomic<bool> at_it_{false};
     u32 begun_ = 0;
     bool given_ = true, after_ = false, held_ = false; // held: still at the field before's as this one began
     Idle idle_[2];

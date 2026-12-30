@@ -43,7 +43,10 @@ public:
         u32 tests = 0; // draws whose program can throw pixels away, which costs the chip its hidden-surface removal
         u32 read = 0, kept = 0, passes = 0, missed = 0; // passes of the chip over a target with a depth; those that read it, that keep it; that would have to and can't
         u32 made = 0, making_us = 0, programs_us = 0; // new textures, and the time for them and for new programs
+        u32 before_us, stall_us, stalls; // with `beside`: before the first draw; between two draws where that took more than kStall, and how often
     } stats;
+    static constexpr u32 kStall = 200; // us
+    std::function<u32()> beside; // for measuring: how long another thread has had this one's core, us, counted on
     bool keeps = true; // a program change leaves what is not the program's as it is, and its own numbers as they were. False as before 2026-12-26: all anew
     bool sheds = true; // a target's depth is not read from the memory when nothing asks for it, nor written there when nothing will. False: always both
     bool spoils = false; // for testing, on a PC: what was not kept is made wrong

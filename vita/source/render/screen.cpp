@@ -1029,6 +1029,11 @@ void Screen::draw(const Frame& f) {
     };
     plan(f);
     Target* small = nullptr; // what is drawn goes into the small picture, and then over this
+#ifdef __vita__
+    u32 lap = 0, lap_beside = 0;
+    if (beside)
+        stats.before_us = us(begun), lap_beside = beside(), lap = sceKernelGetProcessTimeLow();
+#endif
     for (const Draw& d : f.draws) {
         bool vertex = false, fragment = false; // whether a number of that program's is set: vitaGL then gives the chip all of them anew
         if (&d + 2 < f.draws.data() + f.draws.size()) // they come from the other thread, in the main memory
@@ -1331,6 +1336,14 @@ void Screen::draw(const Frame& f) {
 #endif
         if (one_by_one_)
             glFinish();
+#ifdef __vita__
+        if (beside) {
+            const u32 at = sceKernelGetProcessTimeLow(), other = beside(), own = at - lap - std::min(at - lap, other - lap_beside);
+            if (own > kStall)
+                stats.stall_us += own, stats.stalls++;
+            lap = at, lap_beside = other;
+        }
+#endif
         stats.draws++, stats.tests += d.test != 1;
         was = told = &d, on->last = &d, on->run = run_;
     }
