@@ -186,12 +186,14 @@ The airport too, `run-3a2ede12`: 59.4 fps, late 18, with the wait; 59.2 and 23 w
 
 `run-b3c854bc`, stage 3: with `before_draw` where it is (after `draw_sprites_start` and `draw_rigs_start`) 48 pictures late, without it 27. In the throwaway place of trial 12, between the step and the drawing, 26 and 21 were late, where 34 and 36 were without. In the 460 pictures that waited, 2.4 ms of the drawing came before the wait on average, and over 3 ms in 182: those two starts run beside the GS's thread, which is what the wait is to keep apart. Asked for: the call before them, as the first thing of the drawing. The helpers have the cloth, the stage's pieces and the see-through things from the step, which is enough for them meanwhile.
 
-## 21. The VS screen without stops - built (`bab35f6`), merged 2026-12-30, not timed on the console yet
+## 21. The VS screen without stops - done (`bab35f6`), timed 2026-12-30
 
 Angelo: smooth, even if the loading takes a bit longer. `run-89733e18` and `run-63c159a4`: nearly all of the VS screen's long pictures are the game's thread in the drawing, with 16 draws to show: stage 2 29 pictures, 1,737 ms together, the longest 167; stage 0 22, 1,139, 148; stage 3 20, 1,026, 143; stage 6 12, 585, 83; stage 9 13, 525, 82. **Inferred**: `GamePicture::prepare`, which goes on while fewer than `kPreparedAFrame` = 8 models are made *or* 3 ms are not over, so eight are made however long they take (the joining of parts came on top of it). Asked for:
 
 - no more than some 4 ms a picture on the game's thread, one model at the least;
 - the long ones (a big model read and joined) in pieces, or by a helper: the two are idle on the VS screen;
 - the VS screen staying until all is made, rather than the rest in one go at the fight's first picture (`prepare(ram, cv, true)`). One to two seconds more are fine.
+
+**Timed** (`run-5de2688b`): long pictures of the game's thread 36 to 7 in stage 0, 34 to 6 in stage 3, 53 to 7 in stage 4; together 1,547 to 252, 1,427 to 215 and 1,876 to 307 ms; the screen lasts 3.7 s, not 4.5. What is left is the step's two long ones, 43 to 64 and 12 to 61 ms, and the fight's first picture, 31 to 40.
 
 Also seen there: the game's step takes 43 to 60 ms once at some 1.3 to 1.5 s, and 32 to 39 in the picture before the fight.
