@@ -28,6 +28,7 @@
 #include "pack/backdrop.h"
 #include "pack/waves.h"
 #include "fight/round_start.h"
+#include "render/recorder.h"
 #include "tools/script.h"
 
 using namespace honmaru;
@@ -149,7 +150,7 @@ private:
 class Head final : public Platform {
 public:
     Head(const std::string& saves, bool paint) : saves_(saves), paint_(paint) {}
-    gs::Painter* painter() override { return late ? static_cast<gs::Painter*>(&queue[0]) : paint_ ? static_cast<gs::Painter*>(&sums) : &none_; }
+    gs::Painter* painter() override { return record ? static_cast<gs::Painter*>(&written) : late ? static_cast<gs::Painter*>(&queue[0]) : paint_ ? static_cast<gs::Painter*>(&sums) : &none_; }
     Workers& workers() override { return alone_; }
     Reader* reader() override { return honmaru::LateReader::asked(); }
     Reader* helper() override { // HELPER=1 in the environment: as on the console
@@ -168,6 +169,23 @@ public:
     NoPainter none_;
     bool late = false; // each picture is painted when the game is done with the next one: as late as it can get on another thread
     gs::Later queue[2]{gs::Later(sums), gs::Later(sums)};
+    // The console's own painter, as its GS's thread has it, writing pictures nobody draws.
+    bool record = false;
+    Recorder recorder;
+    gs::Later written{recorder};
+    Frame frames[3];
+    int turn = 0;
+    void room() {
+        u16* const order = new u16[3 * Meshes::kFixed + 3 * 200000];
+        for (u32 k = 0; k < 3; k++) {
+            Frame& f = frames[k];
+            f.corners = new Corner[f.room = 100000], f.order = order, f.order_from = 3 * Meshes::kFixed + k * 200000, f.order_room = f.order_from + 200000;
+        }
+        recorder.meshes.fixed = order;
+        recorder.meshes.corners = new gs::MeshCorner[size_t(3) * Meshes::kPart + Meshes::kMoving * Meshes::kPictures];
+        recorder.meshes.parts = 3, recorder.meshes.moving = 3;
+        record = true;
+    }
 
 private:
     FolderSaves saves_;
@@ -184,9 +202,18 @@ __attribute__((noinline)) void measured_frame(Game& game, u32 pad) {
     asm volatile("");
 }
 
+__attribute__((noinline)) void gs_thread(Head& head, const Game::Shown& shown) { // what is counted for the GS's thread
+    head.recorder.begin(head.frames[head.turn]);
+    head.written.play();
+    head.recorder.end(shown.fade, shown.painted ? shown.fade_amount : 1.0f, shown.again);
+    head.turn = (head.turn + 1) % 3;
+    asm volatile("");
+}
+
 int main(int argc, char** argv) {
     std::string from, pad, saves = "/tmp/play-saves";
     int slow = 0;
+    bool record = false;
     bool poses_now = false;
     int frames = 600, every = 60, mode = 2, measure = -1, dump = -1;
     Setup setup;
@@ -227,6 +254,7 @@ int main(int argc, char** argv) {
         }
         else if (a == "--beside") beside = true; // the pictures on a thread of their own, for the thread sanitizer
         else if (a == "--meshes") paint = false, meshes = true;
+        else if (a == "--record") record = true; // through the console's painter; for callgrind: --toggle-collect='gs_thread*'
         else if (a == "--quiet") quiet = true;
         else if (a == "--poses-now") poses_now = true; // the motions' first poses all at once, as the original
         else if (a == "--slow") slow = std::atoi(next()); // names the frames whose game took longer, in microseconds
@@ -242,6 +270,8 @@ int main(int argc, char** argv) {
     Head head(saves, paint);
     head.films = films, head.films_by_time = films_by_time;
     head.none_.meshes = meshes, head.late = late || beside;
+    if (record)
+        head.room();
     std::string line; // of --late, until its picture is painted
     Game game(head, disc);
     if (!game.start(err, u32(mode)))
@@ -261,7 +291,9 @@ int main(int argc, char** argv) {
             head.sums.dump = f == dump;
         if (f == measure)
             CALLGRIND_START_INSTRUMENTATION;
-        if (measure >= 0 && f >= measure)
+        if (record)
+            gs_thread(head, game.frame(scripted(pad, f), setup.second(f)));
+        else if (measure >= 0 && f >= measure)
             measured_frame(game, scripted(pad, f));
         else
             game.frame(scripted(pad, f), setup.second(f));

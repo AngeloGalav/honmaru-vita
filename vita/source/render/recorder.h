@@ -41,6 +41,10 @@ struct Meshes {
     // a frame, and the next is begun again when the chip has done with it.
     static constexpr u32 kParts = 4;
     std::vector<u16> order[kParts];
+    // The same once more in memory of the chip's, where Frame::order has it too: what does not change is drawn from there, without a copy in each picture.
+    // A part has room for so many; what is over that is copied into the picture's.
+    static constexpr u32 kFixed = 196608;
+    u16* fixed = nullptr;
     u32 parts = 0; // room: so many times 65,536 corners
     u32 part = 0, used = 0, begun = 0; // the one being filled, its corners, and how many have been begun since the first
     u32 most = kPart; // of a part, to be used: less to try the turns
@@ -99,7 +103,7 @@ struct Draw {
     u8 wrap = 0;            // repeats: 1 along s, 2 along t
     u16 target = 0, source = kNoSlot, texture = kNoSlot; // `source`: a target as the texture
     float area = 0;         // pixels of the target it covers, about, of what `small` could be: what is behind others too
-    s16 box[4] = {0, 0, 32767, 32767}; // of the first of a small run: where all of it lies, x and y, least and most, in the target's pixels
+    s16 box[4] = {0, 0, 32767, 32767}; // of soft sprites, and then of all of a small run in its first: where they lie, x and y, least and most, in the target's pixels
     bool small = false;     // of a run that is drawn into a smaller picture first, which then goes over this one (Recorder::small_ones)
     bool dense = false;     // of a run too small for that, but many layers over a small part of the picture (Look::dense); its first has the box
     bool little = false; // leaves a depth between soft pieces, and covers next to nothing (Recorder::small_ones)
@@ -138,15 +142,45 @@ struct Joint {
     u32 bones = 0;
 };
 
+// A picture's draws: a vector with some room before its first, for what is to go before them all.
+class Draws {
+public:
+    static constexpr size_t kFront = 64;
+    void clear() { all_.resize(kFront), from_ = kFront; }
+    size_t size() const { return all_.size() - from_; }
+    bool empty() const { return size() == 0; }
+    Draw* begin() { return all_.data() + from_; }
+    Draw* end() { return all_.data() + all_.size(); }
+    const Draw* begin() const { return all_.data() + from_; }
+    const Draw* end() const { return all_.data() + all_.size(); }
+    Draw& operator[](size_t k) { return begin()[k]; }
+    const Draw& operator[](size_t k) const { return begin()[k]; }
+    const Draw* data() const { return begin(); }
+    Draw& front() { return *begin(); }
+    const Draw& front() const { return *begin(); }
+    Draw& back() { return all_.back(); }
+    const Draw& back() const { return all_.back(); }
+    void push_back(const Draw& d) { all_.push_back(d); }
+    void erase(const Draw* at) { all_.erase(all_.begin() + (at - all_.data())); }
+    void resize(size_t n) { all_.resize(from_ + n); }
+    void assign(const Draw* from, const Draw* to) { all_.resize(kFront), from_ = kFront, all_.insert(all_.end(), from, to); }
+    void assign(size_t n, const Draw& d) { all_.resize(kFront), from_ = kFront, all_.insert(all_.end(), n, d); }
+    Draw* before(size_t n) { return n <= from_ ? from_ -= n, begin() : nullptr; } // so many more at the front, to be written; null: no room
+
+private:
+    std::vector<Draw> all_ = std::vector<Draw>(kFront);
+    size_t from_ = kFront;
+};
+
 // A picture, written down. Corners are in memory of the chip's, `room` of them, and so is the order of the meshes' triangles: each draw's
 // begins at 32 bytes, as kh1-vita has them. Whether the chip needs that is not known.
 struct Frame {
     static constexpr u32 kOrderStep = 16;
     Corner* corners = nullptr;
     u32 room = 0, used = 0;
-    u16* order = nullptr;
-    u32 order_room = 0, order_used = 0;
-    std::vector<Draw> draws;
+    u16* order = nullptr; // the meshes' that stay (Meshes::fixed), then the pictures': this one's own from order_from on, up to order_room
+    u32 order_from = 0, order_room = 0, order_used = 0;
+    Draws draws;
     std::vector<Place> places;
     std::vector<Skin> skins;
     std::vector<Joint> joints;
@@ -252,9 +286,14 @@ private:
     std::shared_ptr<const gs::Texture> copied_; // what the last copy of a target was made for, and which target
     u16 copied_to_ = kNoSlot;
     void write(const gs::DrawState& d, const Ready& r, u32 first, u32 count);
+    // A paint's corners until they are whole: the chip's memory is not cached, and to read them there again is slow.
+    std::vector<Corner> made_;
+    Corner* corners_for(u32 n) { return made_.size() < n ? made_.resize(n), made_.data() : made_.data(); }
+    size_t last_n_ = 0; // how many draws the last write() that drew was
     u16 target(u32 key, int w, int h, bool depth);
     u16 texture(const std::shared_ptr<const gs::Texture>& tex, const std::shared_ptr<const std::array<u32, 256>>& pal, bool smooth);
     void shadows_first(Frame& f);
+    void box_of(Draw& d, const Corner* corners, u32 count);
     void box_of(Frame& f, size_t from, size_t to); // of a small run
     void small_ones(Frame& f);
     bool may_be_small(const Draw& d) const;

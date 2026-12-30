@@ -494,18 +494,25 @@ void Screen::remember() {
 }
 
 bool Screen::room(Frame* frames, int n, u32 corners, u32 order) {
+    // The order of the meshes that stay, then that of each picture, in one piece: a draw's is found from the same beginning.
+    const u32 stays = 3 * Meshes::kFixed;
+#ifdef __vita__
+    orders_ = static_cast<u16*>(vglAlloc((stays + u32(n) * order) * 2, VGL_MEM_RAM));
+#else
+    orders_ = static_cast<u16*>(::operator new((stays + u32(n) * order) * 2));
+#endif
+    if (!orders_)
+        return false;
     for (int k = 0; k < n; k++) {
         const size_t bytes = size_t(corners) * sizeof(Corner);
 #ifdef __vita__
         frames[k].corners = static_cast<Corner*>(vglAlloc(u32(bytes), VGL_MEM_RAM));
-        frames[k].order = static_cast<u16*>(vglAlloc(order * 2, VGL_MEM_RAM));
 #else
         frames[k].corners = static_cast<Corner*>(::operator new(bytes));
-        frames[k].order = static_cast<u16*>(::operator new(order * 2));
 #endif
-        if (!frames[k].corners || !frames[k].order)
+        if (!frames[k].corners)
             return false;
-        frames[k].room = corners, frames[k].order_room = order;
+        frames[k].room = corners, frames[k].order = orders_, frames[k].order_from = stays + u32(k) * order, frames[k].order_room = frames[k].order_from + order;
     }
     return true;
 }
@@ -520,7 +527,7 @@ bool Screen::room(Meshes& m, u32 parts) {
 #endif
     if (!m.corners)
         return false;
-    m.parts = parts, m.moving = more ? parts : 0;
+    m.parts = parts, m.moving = more ? parts : 0, m.fixed = parts <= 3 ? orders_ : nullptr;
     meshes_ = &m;
     return true;
 }

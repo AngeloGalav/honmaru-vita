@@ -113,6 +113,7 @@ private:
     std::vector<Texture> textures_;
     std::vector<u32> texels_;
     const Meshes* meshes_ = nullptr;
+    u16* orders_ = nullptr; // the meshes' that stay, then the pictures'
     unsigned corners_ = 0, mesh_[4] = {}, order_ = 0, quad_ = 0, plain_ = 0;
     Program show_;
     int plain_w_ = 0, plain_h_ = 0;

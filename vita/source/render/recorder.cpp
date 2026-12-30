@@ -78,7 +78,7 @@ bool Draw::same(const Draw& o) const {
 void Recorder::begin(Frame& to) {
     to_ = &to;
     to.number = ++number_;
-    to.used = to.order_used = 0, to.stats = {};
+    to.used = 0, to.order_used = to.order_from, to.stats = {}, last_n_ = 0;
     to.draws.clear(), to.places.clear(), to.skins.clear(), to.joints.clear(), to.lamps.clear(), surfaces_used_ = 0, casts_.assign(targets_.size(), {}), joint_id_ = lamps_id_ = ~0u, to.made.clear(), to.dropped.clear();
     const float x = float(std::lround(float(look.height) * look.shape)) / 640, y = float(look.height) / 448;
     if (x != scale_x_ || y != scale_y_) {
@@ -348,7 +348,8 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
         f.stats.lost += u32(prims.size());
         return;
     }
-    Corner* to = f.corners + first;
+    Corner* const made = corners_for(most);
+    Corner* to = made;
     const float per_z = d.zmax == 0xFFFF ? 1 / 65536.0f : d.zmax == 0xFFFFFF ? 1 / 16777216.0f : 1 / 4294967296.0f;
     const float px = scale_x_ / 16 * d.narrow, ax = d.aside * scale_x_ + mid_x_, py = scale_y_ / 16;
     const u32 zmax = d.zmax;
@@ -363,7 +364,7 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
                 std::memcpy(&c.rgba, p.flat ? p.v[2].rgba : v.rgba, 4);
                 c.s = v.s * su - v.q * ou, c.t = v.t * sv - v.q * ov, c.q = v.q;
                 c.fog = v.fog;
-                *to = c; // whole and in order: this memory is written through
+                *to = c;
             }
         }
     } else if (prims[0].kind >= 2) { // lines and points, a GS pixel wide
@@ -438,7 +439,7 @@ void Recorder::paint(const gs::DrawState& d, std::span<const gs::Prim> prims) {
             }
         }
     }
-    write(d, r, first, u32(to - f.corners) - first);
+    write(d, r, first, u32(to - made));
 }
 
 // The strips of the stages and the fighters: from the packet to the chip's corners in one go.
@@ -500,11 +501,11 @@ bool Recorder::strip(const gs::DrawState& d, const Strip& s) {
                    u32(from[16]) | u32(from[20]) << 8 | u32(from[24]) << 16 | u32(from[28]) << 24, real(0) * m.su - q * m.ou, real(4) * m.sv - q * m.ov, q, word(44) >> 4 & 0xFF};
 #endif
     }
-    Corner* to = f.corners + first;
+    Corner* to = corners_for(count);
     for (const u32 last : s.last)
         for (u32 k = last - 2; k <= last; k++, to++) {
 #ifdef __ARM_NEON
-            const float32x4x2_t c = vld2q_f32(&made[k].x); // whole and in order: this memory is written through
+            const float32x4x2_t c = vld2q_f32(&made[k].x);
             vst2q_f32(&to->x, c);
 #else
             *to = made[k];
@@ -614,6 +615,8 @@ bool Recorder::put(const gs::Mesh& mesh) {
     put_[m->id] = last_ = {meshes.part, in, u32(order.size()), bones};
     for (const u16 k : m->order)
         order.push_back(u16(k + in / (wide ? 2 : 1)));
+    if (const size_t from = last_.order; meshes.fixed && from < Meshes::kFixed)
+        std::memcpy(meshes.fixed + meshes.part * Meshes::kFixed + from, order.data() + from, (std::min<size_t>(order.size(), Meshes::kFixed) - from) * 2);
     meshes.used = in + n;
     return true;
 }
@@ -981,10 +984,9 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
     Frame& f = *to_;
     const Draw& o = r.draw;
     const u32 kept = first;
-    if (o.mesh)
-        first = f.order_used;
-    else
+    if (!o.mesh)
         f.used += count;
+    Corner* const corners = made_.data(); // no mesh's
     const u8 mask = r.mask;
     const bool passes = r.passes, fails = r.fails;
 
@@ -1031,7 +1033,7 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         now[0].times[1] == 0 && now[0].times[0] <= 1 && (now[0].mask & 8) == 0 && (now[0].kind == Draw::kPlain || now[0].tfx == 0) && count <= 600) {
         const u32 most = now[0].kind == Draw::kPlain ? 255 : 128;
         bool fits = true;
-        Corner* const c = f.corners + first; // a sprite's has its colour in the same place
+        Corner* const c = corners; // a sprite's has its colour in the same place
         for (u32 k = 0; fits && k < count; k++)
             fits = (c[k].rgba & 255) <= most && (c[k].rgba >> 8 & 255) <= most && (c[k].rgba >> 16 & 255) <= most;
         if (fits) {
@@ -1048,26 +1050,53 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         const u32 every = std::max(1u, count / 3 / 16);
         float area = 0;
         for (u32 k = 0; k + 2 < count; k += 3 * every) { // mostly two triangles: fog and sparks come one by one
-            const Corner* const c = &f.corners[first + k];
+            const Corner* const c = &corners[k];
             area += covers(now[0], targets_[o.target], {c[0].x, c[1].x, c[2].x}, {c[0].y, c[1].y, c[2].y});
         }
         now[0].area = area * float(every);
+        box_of(now[0], corners, count);
+        for (size_t k = 1; k < n; k++)
+            std::memcpy(now[k].box, now[0].box, sizeof now[k].box);
     }
     // Two draws over a run are the two of each only when one doesn't cover the other's: what is hard first, then the soft edges.
-    bool goes_on = n > 0 && f.draws.size() >= n;
+    // A mesh's draws are the last write()'s, so that they have the same places in the order.
+    bool goes_on = n > 0 && f.draws.size() >= n && (!o.mesh || last_n_ >= n);
     for (size_t k = 0; goes_on && k < n; k++) {
         const Draw& was = f.draws[f.draws.size() - n + k];
-        goes_on = was.same(now[k]) && was.first + was.count == first;
+        goes_on = was.same(now[k]) && (o.mesh || was.first + was.count == first);
     }
     if (o.mesh && n) {
-        if (!goes_on)
-            first = (first + Frame::kOrderStep - 1) & ~(Frame::kOrderStep - 1);
-        if (first + count > f.order_room) {
-            f.stats.lost += count / 3;
-            return;
+        const bool stays = meshes.fixed && o.part < meshes.parts && kept + count <= Meshes::kFixed;
+        const u32 there = o.part * Meshes::kFixed + kept; // where it stays
+        const u16* const order = meshes.order[o.part].data();
+        const auto room = [&](u32 more) { return f.order_used + Frame::kOrderStep + more <= f.order_room || (f.stats.lost += count / 3, false); };
+        if (goes_on) {
+            Draw* const was = &f.draws[f.draws.size() - n];
+            if (stays && was[0].first + was[0].count == there) {
+                // The one before ends where this begins.
+            } else {
+                if (was[0].first + was[0].count != f.order_used || was[0].first < f.order_from) { // it was drawn from where it stays: together they are a picture's own
+                    if (!room(was[0].count + count))
+                        return;
+                    const u32 at = (f.order_used + Frame::kOrderStep - 1) & ~(Frame::kOrderStep - 1);
+                    std::memcpy(f.order + at, order + (was[0].first - o.part * Meshes::kFixed), was[0].count * 2);
+                    f.order_used = at + was[0].count;
+                    for (size_t k = 0; k < n; k++)
+                        was[k].first = at;
+                } else if (!room(count)) {
+                    return;
+                }
+                std::memcpy(f.order + f.order_used, order + kept, count * 2), f.order_used += count;
+            }
+        } else if (stays) {
+            first = there;
+        } else {
+            if (!room(count))
+                return;
+            first = (f.order_used + Frame::kOrderStep - 1) & ~(Frame::kOrderStep - 1);
+            std::memcpy(f.order + first, order + kept, count * 2);
+            f.order_used = first + count;
         }
-        std::memcpy(f.order + first, meshes.order[o.part].data() + kept, count * 2);
-        f.order_used = first + count;
         for (size_t k = 0; k < n; k++)
             now[k].first = first;
     }
@@ -1079,7 +1108,7 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         bool clear = !o.mesh && o.kind == Draw::kPlain && !o.blend && now[0].test == 1 && !o.depth && count == 6 && o.clip[0] <= 0 && o.clip[1] <= 0 && o.clip[2] >= t.w && o.clip[3] >= t.h;
         float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
         for (u32 k = 0; clear && k < count; k++) {
-            const Corner& c = f.corners[first + k];
+            const Corner& c = corners[k];
             clear = c.rgba >> 24 == 0;
             x0 = std::min(x0, c.x), y0 = std::min(y0, c.y), x1 = std::max(x1, c.x), y1 = std::max(y1, c.y);
         }
@@ -1087,11 +1116,19 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
     }
     if (o.copy && n)
         copied_ = d.tex, copied_to_ = o.target;
+    if (n)
+        last_n_ = n;
     for (size_t k = 0; k < n; k++)
-        if (goes_on)
-            f.draws[f.draws.size() - n + k].count += count, f.draws[f.draws.size() - n + k].area += now[k].area, f.draws[f.draws.size() - n + k].little &= now[k].little;
-        else
+        if (goes_on) {
+            Draw& to = f.draws[f.draws.size() - n + k];
+            to.count += count, to.area += now[k].area, to.little &= now[k].little;
+            for (int i = 0; i < 4; i++)
+                to.box[i] = i < 2 ? std::min(to.box[i], now[k].box[i]) : std::max(to.box[i], now[k].box[i]);
+        } else {
             f.draws.push_back(now[k]);
+        }
+    if (!o.mesh)
+        std::memcpy(static_cast<void*>(f.corners + first), corners, count * sizeof(Corner)); // whole and in order: this memory is written through
 }
 
 // A shadow's silhouette is drawn between two of the picture's draws. The chip works by tiles: to leave a target and come back is to write all of
@@ -1155,27 +1192,34 @@ void Recorder::shadows_first(Frame& f) {
             targets_[k] = own;
         runs[r].now = k;
     }
+    // They are a few, and late in the arena's picture: what comes before them stays where it is.
     sorted_.clear();
     for (const Run& r : runs)
         for (size_t k = r.from; k < r.to; k++)
             sorted_.push_back(f.draws[k]), sorted_.back().target = r.now;
-    size_t r = 0;
+    size_t r = 0, to = runs.front().from;
     std::vector<std::pair<u16, u16>> now; // where what was drawn to a target is, from here on
-    for (size_t k = 0; k < f.draws.size(); k++) {
+    for (size_t k = to; k < f.draws.size(); k++) {
         if (r < runs.size() && k == runs[r].from) {
             std::erase_if(now, [&](const auto& e) { return e.first == runs[r].was; });
             now.push_back({runs[r].was, runs[r].now});
             k = runs[r++].to - 1;
             continue;
         }
-        Draw& d = sorted_.emplace_back(f.draws[k]);
+        Draw& d = f.draws[to++] = f.draws[k];
         for (const auto& [was, is] : now)
             if (d.source == was) {
                 d.source = is;
                 break;
             }
     }
-    f.draws.swap(sorted_);
+    f.draws.resize(to);
+    if (Draw* const at = f.draws.before(sorted_.size())) {
+        std::copy(sorted_.begin(), sorted_.end(), at);
+    } else { // more than there is room for
+        sorted_.insert(sorted_.end(), f.draws.begin(), f.draws.end());
+        f.draws.assign(sorted_.data(), sorted_.data() + sorted_.size());
+    }
 }
 
 // A fight is drawn into a buffer of its own; that is copied to the screen, whole, and the bars, names and times go over the copy. The chip
@@ -1297,25 +1341,26 @@ float Recorder::shows(const Draw& d, const float (&at)[3][3]) {
     return (d.away == 1 && twice < 0) || (d.away == 2 && twice > 0) ? 0 : std::abs(twice) / 8; // the whole picture is 2 by 2
 }
 
-// Dust and spray lie over a seventh of the arena's picture, and over half of the Jungle's; on the console the way there and back cost 3 to 4 ms with the
-// whole of it (docs/HANDOFF.md, 2026-12-29). Known only where none is a mesh's.
-void Recorder::box_of(Frame& f, size_t from, size_t to) {
-    const TargetSize& t = targets_[f.draws[from].target];
+// Dust and spray lie over a seventh of the arena's picture, and over half of the Jungle's; the way to the small picture and back is as large as they are.
+// Where one's corners are far beside the picture it is all of it, and a mesh's is not known.
+void Recorder::box_of(Draw& d, const Corner* corners, u32 count) {
+    const TargetSize& t = targets_[d.target];
     float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
-    for (size_t n = from; n < to; n++) {
-        const Draw& d = f.draws[n];
-        if (d.mesh)
+    for (u32 c = 0; c < count; c++) {
+        const Corner& at = corners[c];
+        if (!(std::abs(at.x) < 30000 && std::abs(at.y) < 30000)) // a corner behind the view may be anywhere
             return;
-        for (u32 c = d.first; c < d.first + d.count; c++) {
-            const Corner& at = f.corners[c];
-            if (!(std::abs(at.x) < 30000 && std::abs(at.y) < 30000)) // a corner behind the view may be anywhere
-                return;
-            x0 = std::min(x0, at.x), x1 = std::max(x1, at.x), y0 = std::min(y0, at.y), y1 = std::max(y1, at.y);
-        }
+        x0 = std::min(x0, at.x), x1 = std::max(x1, at.x), y0 = std::min(y0, at.y), y1 = std::max(y1, at.y);
     }
     const float to_end[4] = {std::clamp(std::floor(x0), 0.0f, float(t.w)), std::clamp(std::floor(y0), 0.0f, float(t.h)), std::clamp(std::ceil(x1), 0.0f, float(t.w)), std::clamp(std::ceil(y1), 0.0f, float(t.h))};
     for (int i = 0; i < 4; i++)
-        f.draws[from].box[i] = s16(to_end[i]);
+        d.box[i] = s16(to_end[i]);
+}
+void Recorder::box_of(Frame& f, size_t from, size_t to) {
+    s16(&box)[4] = f.draws[from].box;
+    for (size_t n = from + 1; n < to; n++)
+        for (int i = 0; i < 4; i++)
+            box[i] = i < 2 ? std::min(box[i], f.draws[n].box[i]) : std::max(box[i], f.draws[n].box[i]);
 }
 
 // Fog and light in many layers over each other cost the chip a whole picture for each (the foggy stage: up to nine of them). They are soft: such a run,
