@@ -3,6 +3,7 @@
 // Draws what the recorder wrote down, with OpenGL ES 2: vitaGL on the console, any driver on a PC (tools/view.cpp). All of it on one
 // thread, the one that calls open().
 
+#include <atomic>
 #include <deque>
 #include <functional>
 #include <string>
@@ -45,6 +46,15 @@ public:
     bool spoils = false; // for testing, on a PC: what was not kept is made wrong
     bool lean = true;  // no setting of a corner's layout, of blending or of the depth's test that is so already, and a place in one call. False as before, to compare
     int small_shift = 2; // of the picture for Draw::small: 1 half as wide and high, 2 a quarter (Angelo, 2026-12-30: no difference to be seen)
+    // For testing: each picture made small, to hold a console's against a PC's of the same fight (tools/watch.py). The room is made beforehand; a
+    // picture is 16 bits a pixel, the first two of them its number.
+    struct Watch {
+        static constexpr int kW = 120, kH = 68;
+        std::vector<u16> px;
+        std::atomic<u32> n{0};
+        void room(u32 pictures) { px.resize(size_t(kW) * kH * pictures); }
+    };
+    Watch* watch = nullptr;
     std::vector<u32>* counts = nullptr; // on a PC with a desktop's OpenGL (view --cover): the pixels each draw puts out, after the depth's test
     int smaller_by = 0; // on the console: so many levels smaller than the chip would take of a texture that has them. To measure what their size costs
     bool timed = false; // the next picture draw by draw, in the log
@@ -52,6 +62,14 @@ public:
     bool skip_tests = false; // to measure that cost: everything is drawn whole, with holes filled
 
 private:
+    void note(unsigned tex, u32 number);
+    static constexpr u32 kNotes = 4; // the chip is done with a picture when three more have begun
+    struct {
+        unsigned fbo = 0, tex = 0;
+        u32 number = 0;
+        bool full = false;
+    } notes_[kNotes];
+    u32 noted_ = 0;
     struct Target {
         u32 key = 0;
         int w = 0, h = 0;

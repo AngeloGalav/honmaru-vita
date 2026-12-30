@@ -906,6 +906,48 @@ void Screen::show(unsigned tex, float shape, bool cut, const float* fade) {
 #endif
 }
 
+void Screen::note(unsigned tex, u32 number) {
+    constexpr int kW = Watch::kW, kH = Watch::kH;
+    if (!notes_[0].tex)
+        for (auto& at : notes_) {
+            glGenTextures(1, &at.tex), glBindTexture(GL_TEXTURE_2D, at.tex);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kW, kH, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glGenFramebuffers(1, &at.fbo), glBindFramebuffer(GL_FRAMEBUFFER, at.fbo);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, at.tex, 0);
+        }
+    auto& to = notes_[noted_++ % kNotes];
+    const auto keep = [&](const u32* px, u32 of) {
+        const u32 n = watch->n;
+        if (size_t(n + 1) * kW * kH > watch->px.size())
+            return;
+        u16* const out = &watch->px[size_t(n) * kW * kH];
+        for (int k = 0; k < kW * kH; k++) {
+            const u32 p = px[k];
+            out[k] = u16((p >> 3 & 31) | (p >> 10 & 63) << 5 | (p >> 19 & 31) << 11);
+        }
+        out[0] = u16(of), out[1] = u16(of >> 16), watch->n = n + 1;
+    };
+#ifdef __vita__
+    if (to.full) {
+        glBindTexture(GL_TEXTURE_2D, to.tex);
+        if (const void* const px = vglGetTexDataPointer(GL_TEXTURE_2D))
+            keep(static_cast<const u32*>(px), to.number);
+    }
+    vgl_depth_reads = vgl_depth_keeps = !sheds;
+#endif
+    glBindFramebuffer(GL_FRAMEBUFFER, to.fbo);
+    glViewport(0, 0, kW, kH);
+    static constexpr float kNone[4] = {};
+    quad(tex, true, -1, -1, 2, 2, 1, 1, kNone);
+#ifdef __vita__
+    vgl_depth_reads = vgl_depth_keeps = 1;
+#else
+    std::vector<u32> px(size_t(kW) * kH);
+    glReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, px.data()), keep(px.data(), number);
+#endif
+    to.number = number, to.full = true;
+}
+
 void Screen::draw(const Frame& f) {
     if (f.number % 600 == 0)
         remember();
@@ -1303,6 +1345,8 @@ void Screen::draw(const Frame& f) {
         glClear(GL_COLOR_BUFFER_BIT);
         t.fresh = false;
     }
+    if (watch)
+        note(targets_[f.shown].tex, f.number);
     show(targets_[f.shown].tex, f.shape, false, f.fade);
     if (static int told_missed = 0; stats.missed && told_missed < 20)
         told_missed++, say("picture %u: %u passes ask for a depth that was not kept", f.number, stats.missed);

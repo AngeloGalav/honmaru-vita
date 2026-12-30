@@ -95,6 +95,7 @@ static bool costs_now(u32 number, u32 chip) {
     return now;
 }
 static std::atomic<bool> g_seen{false};
+static Screen::Watch g_watch; // trial 15: as 3, with each picture of the fight kept small
 #ifdef HONMARU_SIDE_TIMES
 // Trial 12: the game draws only when the GS's thread is done with the pictures before, to see what they cost each other (docs/CORE-REQUESTS.md, 15 c). The
 // throwaway core calls it.
@@ -232,6 +233,8 @@ bool Console::open(std::string& err) {
 #ifdef HONMARU_FIGHT_TEST
         std::sscanf(line.c_str(), "%*d %*d %*d %*d %d %d %d", &g_trial, &g_cost_at[0], &g_cost_at[1]);
         tries(recorder_.look), cost_ |= g_trial == 5, say("fight test: trial %d", g_trial);
+        if (g_trial == 15)
+            g_watch.room(2200);
 #ifdef HONMARU_SIDE_TIMES
         before_draw = g_trial == 12 ? hold : nullptr;
 #endif
@@ -461,6 +464,7 @@ void Console::draw_pictures() {
 #ifdef HONMARU_FIGHT_TEST
         screen_.lean = g_trial != 0 || g_way == 0;
         screen_.small_shift = g_trial == 13 ? 1 : 2; // 13: as 3, with the small picture half as wide and high as the picture, as before 2026-12-30
+        screen_.watch = g_trial == 15 && g_seen ? &g_watch : nullptr;
 #endif
         screen_.draw(frames_[turn]);
 #ifdef HONMARU_FIGHT_TEST
@@ -698,6 +702,8 @@ void Console::run() {
         if (const u32 t = now_us(); (fought && t - fought >= (kTestSeconds + (g_trial == 11 ? 30 : 0)) * 1000000) || t >= 180000000) {
             if (fought && !g_times.write(kData + "/frames.txt", first, given))
                 say("fight test: no room for frames.txt");
+            if (const u32 n = g_watch.n; n)
+                say("fight test: %u pictures to watch.bin: %s", unsigned(n), write_file(kData + "/watch.bin", {reinterpret_cast<const u8*>(g_watch.px.data()), size_t(n) * Screen::Watch::kW * Screen::Watch::kH * 2}) ? "written" : "not written");
             say("fight test: %s", fought ? "over" : "no fight came");
             return; // the threads end one after the other (~Console), then main() ends the program: cut off in the middle of its work, it crashed
         }

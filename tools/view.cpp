@@ -86,6 +86,7 @@ int main(int argc, char** argv) {
     int cover = 0; // of each so many frames, the pixels put out by each sort of draw, in pictures of the screen's size
     bool sheds = true, spoils = false; // Screen's
     bool lean = true; // Screen::lean
+    std::string watched; // where Screen::watch goes
     int small_shift = 2; // Screen::small_shift
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
@@ -120,6 +121,7 @@ int main(int argc, char** argv) {
         else if (a == "--joins") look.joins = std::atoi(next()) != 0;
         else if (a == "--lean") lean = std::atoi(next()) != 0;
         else if (a == "--mist-size") small_shift = std::atoi(next());
+        else if (a == "--watch") watched = next();
         else if (a == "--throws") look.throws = std::atoi(next()) != 0;
         else if (a == "--tight") look.tight = std::atoi(next()) != 0;
         else if (a == "--direct") look.direct = std::atoi(next()) != 0;
@@ -157,6 +159,9 @@ int main(int argc, char** argv) {
     Screen screen;
     screen.sheds = sheds, screen.spoils = spoils;
     screen.lean = lean, screen.small_shift = small_shift;
+    Screen::Watch watch;
+    if (!watched.empty())
+        watch.room(u32(frames)), screen.watch = &watch;
     Frame frame;
     if (!source || !disc.open(source, err) || !context(err, cover > 0) || !screen.open(programs, err) || !screen.room(&frame, 1, 100000, 200000))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
@@ -345,6 +350,9 @@ int main(int argc, char** argv) {
         std::printf("%d: prims %u (%u of meshes, %u by the strip; %u corners in part %u) corners %u draws %u (%u test) scenes %u programs so far %u; textures %zu KB, new texels %u, lost %u; program changes %u, scissors %u; depth: %u passes, %u read, %u kept, %u missed\n", f, frame.stats.prims, frame.stats.meshes, frame.stats.strips, eyes.recorder.meshes.used, eyes.recorder.meshes.begun, screen.stats.corners, screen.stats.draws, screen.stats.tests,
                     screen.stats.scenes, screen.stats.programs, eyes.recorder.texture_bytes() / 1024, frame.stats.texels, frame.stats.lost, screen.stats.turns, screen.stats.clips, screen.stats.passes, screen.stats.read, screen.stats.kept, screen.stats.missed);
     }
+    if (!watched.empty())
+        if (std::FILE* const to = std::fopen(watched.c_str(), "wb"))
+            std::fwrite(watch.px.data(), size_t(Screen::Watch::kW) * Screen::Watch::kH * 2, watch.n, to), std::fclose(to);
     if (draws > 1)
         std::printf("%d of %d frames not drawn\n", unseen, frames);
 }
