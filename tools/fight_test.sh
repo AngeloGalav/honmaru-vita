@@ -15,7 +15,7 @@ one() { # a stage, a folder, a trial
     $C log "$2" 2>/dev/null && mv "$2/honmaru.log" "$2/before.log" || true # the last start's: a build that does not start leaves it there
     $C rm $D/frames.txt 2>/dev/null || true # the last test's
     again $C run; sleep 45
-    for _ in $(seq 24); do # the test ends itself after three minutes at most
+    for _ in $(seq $([ "$3" = 31 ] && echo 50 || echo 24)); do # the test ends itself after three minutes at most, trial 31 (Tekken Force played through) after five and a half
         $C log "$2" 2>/dev/null || true
         if grep -aq "by fight.txt: stage $1$" "$2/honmaru.log" 2>/dev/null && grep -aq "fight test: over\|no fight came\|stopped:" "$2/honmaru.log"; then
             sleep 6; $C log "$2"; $C get $D/frames.txt "$2" || echo "no frames.txt" >&2; case "${3%%,*}" in 15 | 18) $C get $D/watch.bin "$2" || echo "no watch.bin" >&2 ;; 19) for n in $(echo "$3" | cut -d, -f2- | tr , " "); do for e in $n.txt $n.rgba ${n}without.rgba ${n}nearer.rgba; do $C get $D/blame$e "$2" || echo "no blame$e" >&2; done; done ;; esac; grep -a "fight test: over\|no fight came\|stopped:\| closed$" "$2/honmaru.log"

@@ -184,37 +184,16 @@ int main(int argc, char** argv) {
     Game game(eyes, disc);
     if (!game.start(err, u32(mode)))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
+    // THROUGH=n (from frame THROUGH_FROM on, no longer than THROUGH_MOST in a stage): with --walks, Tekken Force's stages one after the other (script.h).
+    for (const auto& [name, to] : {std::pair{"THROUGH", &setup.through}, {"THROUGH_FROM", &setup.through_from}, {"THROUGH_MOST", &setup.through_most}})
+        if (const char* const v = std::getenv(name))
+            *to = std::atoi(v);
     std::vector<s16> pcm(2 * 801);
     std::vector<u32> px(size_t(Screen::kWidth) * Screen::kHeight), rows(px.size());
     for (int f = 0; f < frames; f++) {
         game.time_picture = times && f % 50 == 0;
         eyes.recorder.begin(frame);
         setup.before(game.ram(), f);
-        // THROUGH=n (from frame THROUGH_FROM on): with --walks, Tekken Force's stages one after the other. What stops who walks by itself is left behind every n frames, and the last enemy falls.
-        if (const char* const every = std::getenv("THROUGH"); every && f % std::max(1, std::atoi(every)) == 0 && (!std::getenv("THROUGH_FROM") || f >= std::atoi(std::getenv("THROUGH_FROM"))) && rd32(game.ram(), 0x357D44) == 13) {
-            const std::span<u8> ram = game.ram();
-            const u32 blk = rd32(ram, 0x357468), who = blk ? rd32(ram, blk + 0x7A8) : 0, last = blk ? rd32(ram, blk + 0x1754) : 0;
-            bool out = false;
-            for (u32 e = blk ? rd32(ram, blk + 0x1B0) : 0; e != 0; e = rd32(ram, e + 12))
-                out |= s32(rd32(ram, rd32(ram, e + 4) + 0x6BC)) > 0;
-            static int came = 0;
-            static u32 stage = 0;
-            if (const u32 now = rd32(ram, 0x357D5C); stage != now)
-                stage = now, came = f;
-            if (const char* const over = std::getenv("THROUGH_MOST"); over && f - came > std::atoi(over) && stage < 15 && last > 0x100000 && last < 0x1FF0000) { // stage 13 has stones it cannot pass
-                if (came = f + 3000; rd32(ram, 0x357830) == 0x12) // the fight goes on: its end is this one's fall
-                    wr32(ram, last + 0x6BC, 0);
-            } else if (last > 0x100000 && last < 0x1FF0000 && ram[last + 0x19B] && rd32(ram, blk + 0x1758))
-                wr32(ram, last + 0x6BC, 0);
-            else if (who) { // stuck: a little further towards the goal, through what is in the way
-                static float were[2] = {};
-                const float at[2] = {rdf(ram, who + 0xE00), rdf(ram, who + 0xE08)}, dx = rdf(ram, blk + 0x7B0) - at[0], dz = rdf(ram, blk + 0x7B8) - at[1], far = std::hypot(dx, dz);
-                if (!out && std::hypot(at[0] - were[0], at[1] - were[1]) < 200 && far > 1)
-                    for (const u32 to : {who, who + 0xE00})
-                        wr32(ram, to, std::bit_cast<u32>(at[0] + dx * std::min(1.0f, 1500 / far))), wr32(ram, to + 8, std::bit_cast<u32>(at[1] + dz * std::min(1.0f, 1500 / far)));
-                were[0] = at[0], were[1] = at[1];
-            }
-        }
         const Game::Shown shown = game.frame(scripted(pad, f) | setup.presses(game.ram(), f), setup.second(f), f % draws == 0);
         if (shown.unseen)
             unseen++;

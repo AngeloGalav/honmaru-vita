@@ -90,6 +90,9 @@ struct Setup {
     int kind = -1, at = 230;  // the kind of game started from the main menu at that frame (0x1DD7F8), instead of by its buttons
     int files[2] = {-1, -1};  // the fighters' files (character and costume)
     bool walks = false;       // in Tekken Force (kind 9, stages 12 to 15) the player walks through the stage by itself, never short of life or time
+    // Then the four stages one after the other: every so many frames, from `through_from` on, what stops who walks by itself is left behind and a stage's last
+    // enemy falls; after `through_most` in a stage in any case, as there are stones in stage 13 that it cannot pass. 0: neither.
+    int through = 0, through_from = 0, through_most = 0;
     bool begun = false;
     std::string pad2;         // the second pad's buttons, when it is there
 
@@ -120,6 +123,8 @@ struct Setup {
             wr32(ram, 0x2A8C28, u32(stage - 12));
         if (force && walks)
             walk(ram, frame);
+        if (force && walks && through > 0 && frame % through == 0 && frame >= through_from && rd32(ram, 0x357D44) == 13)
+            pass(ram, frame);
         if (stage >= 0 && !force)
             for (u32 k = 0; k < 9; k++)
                 wr32(ram, 0x36C578 + 4 * k, u32(stage));
@@ -171,6 +176,38 @@ struct Setup {
     }
 
   private:
+    int came_ = 0;
+    u32 stage_ = 0;
+    float were_[2] = {};
+    void pass(std::span<u8> ram, int frame) {
+        using namespace t4r;
+        const u32 block = rd32(ram, 0x357468);
+        if (block == 0)
+            return;
+        const u32 who = rd32(ram, block + 0x7A8), last = rd32(ram, block + 0x1754);
+        const bool there = last > 0x100000 && last < 0x1FF0000;
+        if (const u32 now = rd32(ram, 0x357D5C); stage_ != now)
+            stage_ = now, came_ = frame;
+        if (through_most > 0 && frame - came_ > through_most && stage_ < 15 && there) {
+            if (came_ = frame + 3000; rd32(ram, 0x357830) == 0x12) // the fight goes on: its end is this one's fall
+                wr32(ram, last + 0x6BC, 0);
+            return;
+        }
+        if (there && ram[last + 0x19B] && rd32(ram, block + 0x1758) != 0) {
+            wr32(ram, last + 0x6BC, 0);
+            return;
+        }
+        if (who == 0)
+            return;
+        bool out = false;
+        for (u32 enemy = rd32(ram, block + 0x1B0); enemy != 0; enemy = rd32(ram, enemy + 12))
+            out |= s32(rd32(ram, rd32(ram, enemy + 4) + 0x6BC)) > 0;
+        const float at[2] = {rdf(ram, who + 0xE00), rdf(ram, who + 0xE08)}, dx = rdf(ram, block + 0x7B0) - at[0], dz = rdf(ram, block + 0x7B8) - at[1], far = std::hypot(dx, dz);
+        if (!out && std::hypot(at[0] - were_[0], at[1] - were_[1]) < 200 && far > 1)
+            for (const u32 to : {who, who + 0xE00})
+                wr32(ram, to, std::bit_cast<u32>(at[0] + dx * std::min(1.0f, 1500 / far))), wr32(ram, to + 8, std::bit_cast<u32>(at[1] + dz * std::min(1.0f, 1500 / far)));
+        were_[0] = at[0], were_[1] = at[1];
+    }
     // As the core's tools/fight_diff/script.h has it: a hit is enough for its enemies; with none of them out it slides towards the goal. A door in stage 15 stops it.
     static void walk(std::span<u8> ram, int frame) {
         using namespace t4r;

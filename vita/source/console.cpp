@@ -229,7 +229,13 @@ bool Console::open(std::string& err) {
         waits_ = g_trial != 17;
 #endif
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
-            s.at = 90, s.walks = s.kind == 9, setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
+            s.at = 90, s.walks = s.kind == 9;
+#ifdef HONMARU_FIGHT_TEST
+        if (g_trial == 31) // as 3, and from the stage of fight.txt on Tekken Force is played through, some twenty seconds of a stage: the enemies of 15 were slow only then
+            s.through = 200, s.through_most = 800;
+#endif
+        if (s.kind >= 0)
+            setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
     }
 #ifdef HONMARU_STRAIGHT
     if (setup_.kind < 0) { // the same way, but nobody plays it for the player: the character select comes first
@@ -740,7 +746,12 @@ void Console::run() {
             first = begins ? given - 1 : first;
             say(begins ? "fight test: begins, way %u" : "fight test: way %u", way);
         }
-        if (const u32 t = now_us(); (fought && t - fought >= (kTestSeconds + (g_trial == 11 ? 30 : g_trial == 19 ? 100 : 0)) * 1000000) || t >= 180000000) {
+        static u32 last_stage = 0, stage = 0; // when Tekken Force's last one began to be played
+        if (const u32 now = in_fight ? rd32(game_->ram(), 0x357D5C) : stage; g_trial == 31 && now != stage)
+            stage = now, say("fight test: stage %u, from picture %d on", now, int(given));
+        if (stage == 15 && !last_stage && rd32(game_->ram(), 0x357D44) == 13)
+            last_stage = now_us();
+        if (const u32 t = now_us(); (fought && t - fought >= (kTestSeconds + (g_trial == 11 ? 30 : g_trial == 19 ? 100 : 0)) * 1000000 && (g_trial != 31 || (last_stage && t - last_stage >= 40000000))) || t >= (g_trial == 31 ? 330000000u : 180000000u)) {
             if (fought && !g_times.write(kData + "/frames.txt", first, given))
                 say("fight test: no room for frames.txt");
             if (const u32 n = g_watch.n; n)
