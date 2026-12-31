@@ -94,8 +94,9 @@ struct Setup {
     // Then the four stages one after the other: every so many frames, from `through_from` on, what stops who walks by itself is left behind and a stage's last
     // enemy falls; after `through_most` in a stage in any case, as there are stones in stage 13 that it cannot pass. 0: neither.
     int through = 0, through_from = 0, through_most = 0;
-    // From this frame on, every `breaks_every` frames of a fight, what breaks in the stage and is nearest to the first fighter breaks (phone booths, windows); -1: never.
-    int breaks = -1, breaks_every = 150;
+    // From this frame of a fight on, what breaks in the stage (phone booths, windows) breaks once it is in the picture, the nearest first and one in `breaks_every`
+    // frames at most; -1: never. `broke`: the last frame one did.
+    int breaks = -1, breaks_every = 150, broke = -100000;
     bool begun = false;
     std::string pad2;         // the second pad's buttons, when it is there
 
@@ -132,7 +133,7 @@ struct Setup {
             walk(ram, frame);
         if (force && walks && through > 0 && frame % through == 0 && frame >= through_from && rd32(ram, 0x357D44) == 13)
             pass(ram, frame);
-        if (breaks >= 0 && frame >= breaks && (frame - breaks) % breaks_every == 0 && rd32(ram, 0x357D38) == 4)
+        if (breaks >= 0 && frame >= breaks && frame - broke >= breaks_every && rd32(ram, 0x357D38) == 4)
             break_one(ram, frame);
         if (stage >= 0 && !force)
             for (u32 k = 0; k < 9; k++)
@@ -186,12 +187,21 @@ struct Setup {
 
   private:
     // The stage's objects that break: a script (place +0x30, steps +0x68) and a state (steps done +0x18; what it is hit with +0x10, core/fight/draw_scene.cpp).
-    static void break_one(std::span<u8> ram, int frame) {
+    // In the picture: by the game's own view (docs/specs/view_probe.md of the core), well within its sides and no farther than some ten fighters are high.
+    static float seen(std::span<u8> ram, const float (&at)[3]) {
+        using namespace t4r;
+        float v[3];
+        for (u32 k = 0; k < 3; k++)
+            v[k] = rdf(ram, 0x1CC9800 + 4 * k) * at[0] + rdf(ram, 0x1CC9810 + 4 * k) * at[1] + rdf(ram, 0x1CC9820 + 4 * k) * at[2] + rdf(ram, 0x1CC9830 + 4 * k);
+        const auto in = [&](u32 plane) { return rdf(ram, plane) * -std::abs(v[0]) + rdf(ram, plane + 4) * -std::abs(v[1]) + rdf(ram, plane + 8) * v[2]; };
+        return v[2] > 1000 && v[2] < 15000 && in(0x2C66A0 + 0x150) > 200 && in(0x2C66A0 + 0x180) > 200 ? v[2] : 0;
+    }
+    void break_one(std::span<u8> ram, int frame) {
         using namespace t4r;
         const u32 which = 2;
         fight::dispatch_set_sp(0x01FFFF00);
-        const u32 fallen = u32(fight::dispatch(ram, 0x20CAB8, &which, 1).v0), who = rd32(ram, 0x2A9420) & 0x1FFFFFF, states = rd32(ram, 0x1B33B20);
-        if (fallen == 0 || who == 0 || states == 0)
+        const u32 fallen = u32(fight::dispatch(ram, 0x20CAB8, &which, 1).v0), states = rd32(ram, 0x1B33B20);
+        if (fallen == 0 || states == 0)
             return;
         float least = 0;
         u32 best = ~0u;
@@ -200,13 +210,15 @@ struct Setup {
             const u32 script = scripts + 0x70 * k, state = states + 0x20 * k;
             if (rd32(ram, state + 0x18) >= rd32(ram, rd32(ram, script + 0x68) + 4))
                 continue;
-            const float far = std::hypot(rdf(ram, script + 0x30) - rdf(ram, who), rdf(ram, script + 0x38) - rdf(ram, who + 8));
+            const float at[3] = {rdf(ram, script + 0x30), rdf(ram, script + 0x34), rdf(ram, script + 0x38)}, far = seen(ram, at);
+            if (far == 0)
+                continue;
             if (best == ~0u || far < least)
                 best = k, least = far;
         }
         if (best == ~0u)
             return;
-        wr32(ram, states + 0x20 * best + 0x10, 0xFFFF);
+        wr32(ram, states + 0x20 * best + 0x10, 0xFFFF), broke = frame;
         std::printf("%d: object %u of %u breaks, %.0f away\n", frame, best, n, double(least));
     }
     int came_ = 0;

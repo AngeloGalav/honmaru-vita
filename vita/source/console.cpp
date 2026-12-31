@@ -636,6 +636,11 @@ void Console::run() {
         u32 chosen = 0;
         if (!pace.skipped()) // (ram() would wait for the cloth of a field that was not drawn; what this sets is there by then)
             setup_.before(game_->ram(), int(fields)), chosen = setup_.presses(game_->ram(), int(fields));
+#ifdef HONMARU_FIGHT_TEST
+        static int broke = setup_.broke;
+        if (setup_.broke != broke)
+            broke = setup_.broke, say("fight test: something of the stage breaks, picture %d", int(given));
+#endif
         helper_.field_begins(pace.skipped());
 #ifdef HONMARU_FIGHT_TEST
         helper_.began(), second_.began();
