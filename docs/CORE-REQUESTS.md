@@ -304,7 +304,9 @@ Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly 
 - **To see it**: `LIST=816 view --stage 4 --place 0 --breaks 600/100 --kind 1 --files 28,28 --at 90 --frames 817 --draw 2 --solid 1` lists the draws of picture 816 (`tools/view.cpp`, `tools/script.h`). `--place` is the stage's A, B or C (`0x3577E0`), `--breaks` breaks the nearest thing.
 - **The broken booth**: picture 816 has 506 draws of meshes, picture 798 before it 431. 70 of the 506 differ from the one before in their place alone: runs of 15, 14 and 13 pieces of the same glass (3 or 6 corners each, a mirror), and of 8 and 4 of the frame (18 to 36). Joined once they lie still, they would be about ten.
 - **The Mall's B**, picture 604: 872 draws, 530 of them meshes of 36 corners or fewer, 7,257 corners in all. In 121 cases only the texture is another than in the draw before.
-- **Asked for**: join a broken object's pieces that are drawn alike, and see whether the Mall's small parts can share draws.
+- **Timed on the console** (`run-4460d25c`, core `d5c41ae`, two Xiaoyus, six booths and windows breaking in the picture; means of the 30 pictures before and of 48 after): **the game's thread is what is over**, 13.3 to 16.7 ms before, 17.0 to 18.1 after. In five of the six its `draw` grows by 1.5 to 2.0 ms (3.4 to 3.9 before, 5.3 to 5.6 after); in the sixth `step` does, by 1.0. The GS's thread 11.7 to 14.3 before, 11.9 to 14.9 after; the picture's 7 to 9 after. 13 pictures of those 288 stayed longer than one refresh, none of 180 before but one, which is the hitch of item 27. What in `draw` it is: **unknown**.
+- **To count it**: the line above with `--breaks 600/100 --frames 2200`: they break only where the camera sees them now (629, 729 and 829 in A).
+- **Asked for**: the game's drawing after a break first; join a broken object's pieces that are drawn alike, and see whether the Mall's small parts can share draws.
 
 ## 34. The Mall's fountain has black holes - open, 2026-12-31
 
