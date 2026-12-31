@@ -277,7 +277,7 @@ Angelo, on the console. **Verified on a PC**, core `c5593a7`, with the core's ow
 - **Where to look**: `draw_frame.cpp` calls `0x247F80` (`draw_sword_trail`) for both fighters, and that asks only for the sword's own record (`0x1CE3220 + 0xF20 * side`, +0, +4, +8), not whether the fighter is shown. `flow_track_rec_state` leaves the record as it was while the fighter's +0x19B is 0. **Unknown** whether the original does the same.
 - **Asked for**: no trail and no shine for a fighter that isn't drawn; if the original has the fault too, as an option of the port's.
 
-## 31. Tekken Force: an enemy takes some 60 to 85 draws - merged (`b8fa049`), to be timed, 2026-12-31
+## 31. Tekken Force: an enemy takes some 60 to 85 draws - done (`b8fa049`): late 176, 30, 52 and 97 to none in the four stages, 2026-12-31
 
 Angelo: the Mishima fortress (stage 15) is very slow when enemies come. **Timed** (`run-3177f2e1`, core `6454e36`, kind 9): it is the draws and the picture's thread, in all four stages; late pictures 176 in stage 12, 30 in 13, 52 in 14, 97 in 15.
 
