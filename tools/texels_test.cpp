@@ -81,6 +81,22 @@ int main() {
         quick += std::chrono::duration<double, std::milli>(t1 - t0).count(), plain += std::chrono::duration<double, std::milli>(t2 - t1).count();
         bad += s.four != four || s.levels != levels || s.w != w << (levels - 1) || s.h != h << (levels - 1) || got != want, tried++;
     }
+    for (int w = 4; w <= 1024; w *= 2) // packed ones: each block's place, y in the lower bit, squares of the shorter side one after the other
+        for (int h = 4; h <= 1024; h *= 2) {
+            const u32 bw = u32(w) / 4, bh = u32(h) / 4, side = std::min(bw, bh);
+            std::vector<u64> from(size_t(bw) * bh * 2), want(from.size()), got(from.size() + 2, 0xA5);
+            for (u64& v : from)
+                v = u64(any()) << 32 | any();
+            for (u32 y = 0; y < bh; y++)
+                for (u32 x = 0; x < bw; x++) {
+                    size_t at = size_t(bw > bh ? x / side : y / side) * side * side;
+                    for (u32 b = 0; b < 10; b++)
+                        at |= size_t((y & (side - 1)) >> b & 1) << (2 * b) | size_t((x & (side - 1)) >> b & 1) << (2 * b + 1);
+                    want[at * 2] = from[(size_t(y) * bw + x) * 2], want[at * 2 + 1] = from[(size_t(y) * bw + x) * 2 + 1];
+                }
+            in_chips_order(from.data(), w, h, got.data());
+            bad += !std::equal(want.begin(), want.end(), got.begin()) || got[want.size()] != 0xA5 || got[want.size() + 1] != 0xA5, tried++; // nothing past its end
+        }
     std::printf("%u textures, %u differ; %.1f ms, the plain way %.1f\n", tried, bad, quick, plain);
     return bad != 0;
 }

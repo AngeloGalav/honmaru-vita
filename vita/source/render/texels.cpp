@@ -64,6 +64,16 @@ u8 Shaper::nearest(u32 a, u32 b, u32 c, u32 d) const {
 #endif
 }
 
+void in_chips_order(const u64* blocks, int w, int h, u64* to) {
+    const auto odd = [](u32 v) { v &= 0x55555555, v = (v | v >> 1) & 0x33333333, v = (v | v >> 2) & 0x0F0F0F0F, v = (v | v >> 4) & 0x00FF00FF; return (v | v >> 8) & 0xFFFF; };
+    const u32 across = u32(w) / 4, down = u32(h) / 4, side = std::min(across, down), squares = std::max(across, down) / side;
+    for (u32 s = 0; s < squares; s++) {
+        const u64* const from = blocks + (across > down ? s * side : size_t(s) * side * across) * 2;
+        for (u32 n = 0; n < side * side; n++, to += 2)
+            std::memcpy(to, from + (size_t(odd(n)) * across + odd(n >> 1)) * 2, 16);
+    }
+}
+
 void Shaper::shrink() {
     const int hw = lw_ / 2, hh = lh_ / 2;
     u8* to = level_.data();

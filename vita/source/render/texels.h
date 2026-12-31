@@ -10,6 +10,9 @@
 
 namespace t4r {
 
+// A level of a packed texture, `w` by `h` texels, powers of two and 4 at the least: its blocks of 16 bytes, row by row, in the chip's order.
+void in_chips_order(const u64* blocks, int w, int h, u64* to);
+
 class Shaper {
 public:
     // False: not a size there is for that. `half`: from its half size on; `smaller`: with the smaller ones.

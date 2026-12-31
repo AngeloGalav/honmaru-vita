@@ -705,6 +705,34 @@ bool Screen::indexed(Texture& t, const NewTexture& n) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     return true;
 }
+// A packed one with its smaller levels. Not by vitaGL's calls for them: with each level it moves the texture and frees the old place while the chip is still
+// copying the level before into it, which then writes over the heap's own words (the crash of 2026-12-31). So the room is taken once, as for one of 256
+// colours, a byte to a texel in both, and the processor fills it.
+bool Screen::packed(Texture& t, const gs::Texture& from) {
+    if (!from.packed)
+        return false;
+    const int levels = from.packed->levels;
+    glGenTextures(1, &t.id);
+    glBindTexture(GL_TEXTURE_2D, t.id);
+    glCompressedTexImage2D(GL_TEXTURE_2D, 1 - levels, GL_PALETTE8_RGBA8_OES, from.w, from.h, 0, 0, nullptr);
+    u8* const to = static_cast<u8*>(vglGetTexDataPointer(GL_TEXTURE_2D));
+    if (!to) { // no room: without its smaller levels, by vitaGL
+        glDeleteTextures(1, &t.id), t.id = 0;
+        return false;
+    }
+    size_t at = 0; // in bytes, there and here
+    for (int k = 0; k < levels; k++) {
+        const int w = from.w >> k, h = from.h >> k;
+        in_chips_order(from.packed->blocks.data() + at / 8, w, h, reinterpret_cast<u64*>(to + at)), at += size_t(w) * size_t(h);
+    }
+    sceGxmTextureInitSwizzled(vglGetGxmTexture(GL_TEXTURE_2D), to, SCE_GXM_TEXTURE_FORMAT_UBC3_ABGR, u32(from.w), u32(from.h), u32(levels));
+    t.mips = levels > 1;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, t.mips ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    if (t.mips)
+        sceGxmTextureSetLodBias(vglGetGxmTexture(GL_TEXTURE_2D), u32(31 + 8 * smaller_now_));
+    return true;
+}
 // The smaller levels of one that is in use. What the chip is still drawing with it doesn't look at them: it was told of one level.
 void Screen::smaller(Texture& t, const NewTexture& n) {
     if (!shaper_.begin(n.tex->idx.data(), n.tex->w, n.tex->h, n.pal->data(), n.half, true))
@@ -742,7 +770,7 @@ void Screen::textures(const Frame& f) {
         t = {0, true, 3, false};
         const gs::Texture& from = *n.tex;
 #ifdef __vita__
-        if (indexed(t, n))
+        if (indexed(t, n) || packed(t, from))
             continue;
 #endif
         u32 pal[256];
@@ -778,25 +806,7 @@ void Screen::textures(const Frame& f) {
         glGenTextures(1, &t.id);
         glBindTexture(GL_TEXTURE_2D, t.id);
         if (from.packed) {
-            const u64* at = from.packed->blocks.data();
-#ifdef __vita__
-            const int levels = from.packed->levels;
-#else
-            const int levels = 1; // as all the others have on a PC
-#endif
-            for (int k = 0; k < levels; k++) {
-                const int lw = w >> k, lh = h >> k;
-                glCompressedTexImage2D(GL_TEXTURE_2D, k, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT, lw, lh, 0, lw * lh, at), at += lw * lh / 8;
-            }
-#ifdef __vita__
-            if (levels > 1) {
-                t.mips = true;
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-                sceGxmTextureSetLodBias(vglGetGxmTexture(GL_TEXTURE_2D), u32(31 + 8 * smaller_now_));
-                continue;
-            }
-#endif
+            glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT, w, h, 0, w * h, from.packed->blocks.data()); // the first level alone, as all the others have on a PC
         } else if (from.blocks)
             glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, w, h, 0, w * h / 2, from.blocks);
         else

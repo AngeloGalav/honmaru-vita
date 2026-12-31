@@ -101,6 +101,7 @@ private:
         bool mips = false;
     };
     bool indexed(Texture& t, const NewTexture& n);
+    bool packed(Texture& t, const gs::Texture& from);
     void smaller(Texture& t, const NewTexture& n);
     std::deque<NewTexture> without_; // textures that have no smaller ones yet
     Shaper shaper_;
