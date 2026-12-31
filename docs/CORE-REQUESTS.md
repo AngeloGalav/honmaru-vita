@@ -213,7 +213,7 @@ Angelo, on the console. **Seen on a PC** (`view --mode 9`, with and without `--s
 - **Inferred**: `TextPrinter::draw` adds fonts 2 to 5 onto the picture with the alpha · 64 / 128. These lines ask for 0xFF (`ending.md`), which adds the letters nearly twice; 0x80 is once. The time's 0xC0 is one and a half times.
 - **Asked for**: what the original's printer does with an alpha above 0x80 (held at 0x80 or not), from the program, and the same here.
 
-## 24. Fewer draws at the Mall's fountain and the street's shops - merged (`16f839e`), to be timed, 2026-12-30
+## 24. Fewer draws at the Mall's fountain and the street's shops - merged (`16f839e`, its last part `c5593a7`), to be timed, 2026-12-30
 
 Angelo: 50 as soon as the camera has the fountain (stage 2) or the shops (stage 4), 60 elsewhere. These are the times your note on joining by where the camera can be was waiting for ("worth it only if the draws at the start of stages 2 and 4 still make pictures late"): **they do**.
 
