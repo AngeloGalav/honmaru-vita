@@ -286,7 +286,7 @@ Angelo: the Mishima fortress (stage 15) is very slow when enemies come. **Timed*
 - **What they are, counted on a PC**: the enemies' parts (`MeshJoints`, `add_jointed`). Stage 12, picture 2,400: 1,199 of 1,395 draws, which cover 0.05 of the picture. A fighter, drawn as one skin (`add_rig`), has 19.
 - **Asked for**: an enemy as one skin too, or its parts joined by texture and way of drawing with a bone's number in each corner, so that it takes some 5 to 10 draws. The renderer takes what a fighter's skin has as it is; if `MeshJoints` is to hold more bones, say so and I make the programs for it.
 
-## 32. Tekken Force played through: stage 15's enemies go through the PS2's programs - fixed in `d5c41ae`, timed, to be merged, 2026-12-31
+## 32. Tekken Force played through: stage 15's enemies go through the PS2's programs - done, `d5c41ae`, merged, 2026-12-31
 
 Angelo, playing `772c46fe` from stage 12 to 15: 22 fps in the fortress for as long as enemies are there, the more of them the slower; 60 in the other three. **Verified in the log** (`play-772c46fe`): 23 to 35 fields a second, the GS's thread 29 to 44 ms, some 2,000 to 3,300 triangles a picture by the strip, 305 programs run in one picture; none by the strip in the stages before.
 
