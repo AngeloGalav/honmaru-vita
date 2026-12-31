@@ -988,7 +988,27 @@ float Recorder::step_of(const gs::DrawState& d, bool leaves_depth, const gs::Mes
     }
     const u32 before = layers_;
     layers_ += over && !once && leaves_depth;
-    return !over ? -1.0f : once ? 1.0f : 1.0f + 0.25f * float(std::min(before, 3u) + std::min(again, 3u));
+    if (!over || once)
+        return over ? 1.0f : -1.0f;
+    float step = 1.0f + 0.25f * float(std::min(before, 3u) + std::min(again, 3u));
+    // Other models on the very same place are no layers of this one: a panel in Tekken Force has its number, a shine and the lit digits in three. A small one
+    // whose first corner comes out where that of one of the last small ones did goes over it.
+    if (look.stacks && !m.pairs && !place.skin && part.count && part.count <= 24) {
+        const gs::MeshCorner& c = m.corners[m.order[part.first]];
+        float at[4];
+        for (int k = 0; k < 4; k++)
+            at[k] = place.clip[0][k] * c.x + place.clip[1][k] * c.y + place.clip[2][k] * c.z + place.clip[3][k];
+        if (at[3] > 0) {
+            const float q = 1 / at[3];
+            const Stacked now = {at[0] * q, at[1] * q, at[2] * q, step, number_};
+            for (const Stacked& was : stacked_)
+                if (was.number == number_ && std::abs(was.x - now.x) < 0.05f && std::abs(was.y - now.y) < 0.05f && std::abs(was.z - now.z) < 0.5f)
+                    step = std::max(step, std::min(was.step + 0.25f, 2.5f));
+            if (leaves_depth)
+                stacked_[stacked_next_++ % 8] = {now.x, now.y, now.z, step, number_};
+        }
+    }
+    return step;
 }
 
 // The least and the greatest alpha of its corners.

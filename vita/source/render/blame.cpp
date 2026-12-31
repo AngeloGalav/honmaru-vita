@@ -52,7 +52,7 @@ void Screen::blame(const Frame& f, int row, const std::function<void(const std::
         for (int x = 0; x < kWidth; x++)
             if (const int d = light(now[size_t(x)]) - light(usual[size_t(x)]); std::abs(d) > 12)
                 n++, lighter += d, x0 = std::min(x0, x), x1 = std::max(x1, x);
-        if (n < 60)
+        if (n < (row == 484 ? 60 : 8))
             continue;
         const Draw& d = f.draws[k];
         if (lighter > most)

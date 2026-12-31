@@ -266,6 +266,7 @@ public:
         bool flats = true;      // droplets, dust and sparks straight from the scene (gs::Painter::flats)
         bool leads = true;      // see-through layers the processor places go four steps of depth nearer, over what the chip places
         bool beds = true;       // and the depth they leave goes farther by itself, for what lies on them next
+        bool stacks = true;     // a small layer goes over that of another model on the same place
         bool throws = true;     // the thrown shadows at all; false: to see whether the black shapes on the console are theirs
         bool tight = true;      // a thrown shadow asks only the pixels it can fall on, not all of the ground
         bool solid = true;      // the core takes what is solid out of the stage's blended models (gs::Painter::solids); asked when a model is first seen
@@ -349,6 +350,11 @@ private:
     void write(const gs::DrawState& d, const Ready& r, u32 first, u32 count);
     // A paint's corners until they are whole: the chip's memory is not cached, and to read them there again is slow.
     std::vector<Corner> made_;
+    struct Stacked {
+        float x, y, z, step; // in the GS's pixels and steps of depth
+        u32 number;          // of the picture
+    } stacked_[8] = {};
+    u32 stacked_next_ = 0;
     std::vector<Corner> bed_; // write(): the corners that leave the depth of what goes nearer
     std::vector<u32> flat_kept_; // flats(): the first corners of the shapes that are to be drawn
     template <class Shapes> void shapes(const gs::DrawState& d, const Shapes& prims);
