@@ -87,18 +87,23 @@ struct Fighters {
 // A game set up from outside, for tests: call `before` ahead of every frame.
 struct Setup {
     int stage = -1;           // of every fight of the ladder: 0 to 16
+    int place = -1;           // where in it: 0 to 2, a stage's A, B and C, of those that have them (the game draws one, but for the versus game); -1: as the game has it
     int kind = -1, at = 230;  // the kind of game started from the main menu at that frame (0x1DD7F8), instead of by its buttons
     int files[2] = {-1, -1};  // the fighters' files (character and costume)
     bool walks = false;       // in Tekken Force (kind 9, stages 12 to 15) the player walks through the stage by itself, never short of life or time
     // Then the four stages one after the other: every so many frames, from `through_from` on, what stops who walks by itself is left behind and a stage's last
     // enemy falls; after `through_most` in a stage in any case, as there are stones in stage 13 that it cannot pass. 0: neither.
     int through = 0, through_from = 0, through_most = 0;
+    // From this frame on, every `breaks_every` frames of a fight, what breaks in the stage and is nearest to the first fighter breaks (phone booths, windows); -1: never.
+    int breaks = -1, breaks_every = 150;
     bool begun = false;
     std::string pad2;         // the second pad's buttons, when it is there
 
     bool option(const std::string& a, const std::string& value) {
         if (a == "--stage") stage = std::atoi(value.c_str());
         else if (a == "--kind") kind = std::atoi(value.c_str());
+        else if (a == "--breaks") return std::sscanf(value.c_str(), "%d/%d", &breaks, &breaks_every) >= 1 && breaks_every > 0;
+        else if (a == "--place") place = std::atoi(value.c_str());
         else if (a == "--at") at = std::atoi(value.c_str());
         else if (a == "--walks") walks = std::atoi(value.c_str()) != 0;
         else if (a == "--pad2") pad2 = value;
@@ -106,7 +111,7 @@ struct Setup {
         else return false;
         return true;
     }
-    static bool takes(const std::string& a) { return a == "--stage" || a == "--kind" || a == "--walks" || a == "--at" || a == "--files" || a == "--pad2"; }
+    static bool takes(const std::string& a) { return a == "--stage" || a == "--kind" || a == "--place" || a == "--breaks" || a == "--walks" || a == "--at" || a == "--files" || a == "--pad2"; }
     std::optional<t4r::u32> second(int frame) const { return pad2.empty() ? std::nullopt : std::optional<t4r::u32>(scripted(pad2, frame)); }
 
     // Who walks by itself also chooses by itself: a press a second on the character select, whoever is under the cursor.
@@ -119,12 +124,16 @@ struct Setup {
         using namespace t4r;
         const bool force = kind == 9;
         begun |= rd32(ram, 0x357468) != 0;
+        if (place >= 0 && !force)
+            wr32(ram, 0x3577E0, u32(place)), wr32(ram, 0x3577E4, u32(place));
         if (force && stage >= 12 && !begun) // its place in the ladder, which has the stage; the game goes on from there
             wr32(ram, 0x2A8C28, u32(stage - 12));
         if (force && walks)
             walk(ram, frame);
         if (force && walks && through > 0 && frame % through == 0 && frame >= through_from && rd32(ram, 0x357D44) == 13)
             pass(ram, frame);
+        if (breaks >= 0 && frame >= breaks && (frame - breaks) % breaks_every == 0 && rd32(ram, 0x357D38) == 4)
+            break_one(ram, frame);
         if (stage >= 0 && !force)
             for (u32 k = 0; k < 9; k++)
                 wr32(ram, 0x36C578 + 4 * k, u32(stage));
@@ -176,6 +185,30 @@ struct Setup {
     }
 
   private:
+    // The stage's objects that break: a script (place +0x30, steps +0x68) and a state (steps done +0x18; what it is hit with +0x10, core/fight/draw_scene.cpp).
+    static void break_one(std::span<u8> ram, int frame) {
+        using namespace t4r;
+        const u32 which = 2;
+        fight::dispatch_set_sp(0x01FFFF00);
+        const u32 fallen = u32(fight::dispatch(ram, 0x20CAB8, &which, 1).v0), who = rd32(ram, 0x2A9420) & 0x1FFFFFF, states = rd32(ram, 0x1B33B20);
+        if (fallen == 0 || who == 0 || states == 0)
+            return;
+        float least = 0;
+        u32 best = ~0u;
+        const u32 n = rd32(ram, fallen + 0x50), scripts = rd32(ram, fallen + 0x54);
+        for (u32 k = 0; k < n && k < 256; k++) {
+            const u32 script = scripts + 0x70 * k, state = states + 0x20 * k;
+            if (rd32(ram, state + 0x18) >= rd32(ram, rd32(ram, script + 0x68) + 4))
+                continue;
+            const float far = std::hypot(rdf(ram, script + 0x30) - rdf(ram, who), rdf(ram, script + 0x38) - rdf(ram, who + 8));
+            if (best == ~0u || far < least)
+                best = k, least = far;
+        }
+        if (best == ~0u)
+            return;
+        wr32(ram, states + 0x20 * best + 0x10, 0xFFFF);
+        std::printf("%d: object %u of %u breaks, %.0f away\n", frame, best, n, double(least));
+    }
     int came_ = 0;
     u32 stage_ = 0;
     float were_[2] = {};

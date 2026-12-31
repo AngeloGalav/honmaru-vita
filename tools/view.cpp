@@ -130,6 +130,7 @@ int main(int argc, char** argv) {
         else if (a == "--watch") watched = next();
         else if (a == "--flats") look.flats = std::atoi(next()) != 0;
         else if (a == "--leads") look.leads = std::atoi(next()) != 0;
+        else if (a == "--beds") look.beds = std::atoi(next()) != 0;
         else if (a == "--throws") look.throws = std::atoi(next()) != 0;
         else if (a == "--tight") look.tight = std::atoi(next()) != 0;
         else if (a == "--direct") look.direct = std::atoi(next()) != 0;
@@ -218,6 +219,14 @@ int main(int argc, char** argv) {
             std::printf("%d: mode %u stage %u.%u.%X heap %zu KB, textures %zu KB, meshes %u corners, by the strip at most %u in %u pictures\n", f, rd32(game.ram(), 0x357D38), rd32(game.ram(), 0x357D5C), rd32(game.ram(), 0x357D44), rd32(game.ram(), 0x357830), (m.uordblks + m.hblkhd) / 1024, eyes.recorder.texture_bytes() / 1024, eyes.recorder.meshes.begun * Meshes::kPart + eyes.recorder.meshes.used, slow, slow_pictures);
             slow = slow_pictures = 0;
         }
+        if (const char* const list = std::getenv("LIST"); list && f == std::atoi(list)) // that frame's draws one by one
+            for (size_t k = 0; k < frame.draws.size(); k++) {
+                const Draw& d = frame.draws[k];
+                std::printf("LIST %zu mesh %d place %u part %u skin %d joint %d shaded %d kind %d tfx %u test %u ref %.3g blend %d src %d dst %d mask %u depth %u write %d wrap %u target %u source %u texture %u count %u small %d times %.4g %.4g fix %.3g fog %d area %.0f\n", k, d.mesh, d.place, d.part, d.skin,
+                            d.joint, d.shaded(), int(d.kind), d.tfx, d.test, double(d.ref), d.blend, int(d.src), int(d.dst), d.mask, d.depth, d.depth_write, d.wrap, d.target, d.source, d.texture, d.count, d.small, double(d.times[0]), double(d.times[1]), double(d.fix), d.fog, double(d.area));
+                for (u32 c = 0; !d.mesh && c < d.count && c < 6; c++)
+                    std::printf("CORNER %08x%s", frame.corners[d.first + c].rgba, c == 5 ? "\n" : " ");
+            }
         if (f == cost)
             screen.cost(frame);
         if (f == blame)

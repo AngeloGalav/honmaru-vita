@@ -296,3 +296,17 @@ Angelo, playing `772c46fe` from stage 12 to 15: 22 fps in the fortress for as lo
 - **Tried in a copy of the core**: the sum over all the words: none by the strip in the same run, and 17 pictures of stage 15 with at most 334 pixels off by more than 16 of 255. Too slow as it is for the console, at 188 KB an enemy and picture.
 - **Asked for**: that such a mesh is known by its headers too, or that the people's meshes are looked at anew when their images come (`draw_queued`, and the preparation's `rest`). Please see whether `has` and `add_rig`, which go by sums of some words too, can miss the same.
 - **Fixed in `d5c41ae`, timed on the console** (`run-d68ab73b`, 12 to 15 played through): 59.8 fields a second in 15 (51.3), nothing by the strip, the GS's thread at most 10.0 ms (43.9). 25 late pictures are left in 15; at picture 8664 the game's thread had 34.0 ms.
+
+## 33. The street and the Mall: small pieces drawn one by one - open, 2026-12-31
+
+Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly when a phone booth's glass breaks. **Counted on a PC**, not timed on the console yet (trial 32 will).
+
+- **To see it**: `LIST=816 view --stage 4 --place 0 --breaks 600/100 --kind 1 --files 28,28 --at 90 --frames 817 --draw 2 --solid 1` lists the draws of picture 816 (`tools/view.cpp`, `tools/script.h`). `--place` is the stage's A, B or C (`0x3577E0`), `--breaks` breaks the nearest thing.
+- **The broken booth**: picture 816 has 506 draws of meshes, picture 798 before it 431. 70 of the 506 differ from the one before in their place alone: runs of 15, 14 and 13 pieces of the same glass (3 or 6 corners each, a mirror), and of 8 and 4 of the frame (18 to 36). Joined once they lie still, they would be about ten.
+- **The Mall's B**, picture 604: 872 draws, 530 of them meshes of 36 corners or fewer, 7,257 corners in all. In 121 cases only the texture is another than in the draw before.
+- **Asked for**: join a broken object's pieces that are drawn alike, and see whether the Mall's small parts can share draws.
+
+## 34. The Mall's fountain has black holes - open, 2026-12-31
+
+- **Verified on a PC**, in the exact drawing (`--no-meshes`) and in ours: `view --stage 2 --place 0 --kind 1 --files 28,28 --at 90 --frames 1301 --draw 4 --shots 1000,1300`. Beside the round floor a piece of the water's surface is missing, a black shape with straight edges; in picture 1440 the green of something behind shows through.
+- **Unknown**: whether it was there before `18059fd` (the fountain in one list), and whether the original has it.

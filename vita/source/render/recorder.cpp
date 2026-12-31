@@ -1144,10 +1144,18 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
     const bool passes = r.passes, fails = r.fails;
     // What the processor cuts and places over ground that the chip places: the sheen on a stage's floor, two triangles larger than the picture. The two
     // depths come out a step apart at times, and one of the triangles was gone for a picture: a dark wedge on the floor. It goes a little nearer.
+    bed_.clear();
     if (look.leads && !o.mesh && o.blend && o.depth == 2 && o.kind != Draw::kSheet && o.src == Draw::kDstAlpha) {
-        const float by = 4 / (d.zmax == 0xFFFF ? 65536.0f : d.zmax == 0xFFFFFF ? 16777216.0f : 4294967296.0f);
+        const float one = 1 / (d.zmax == 0xFFFF ? 65536.0f : d.zmax == 0xFFFFFF ? 16777216.0f : 4294967296.0f);
+        // Its depth isn't to come nearer with it: what lies on it next, a quarter of a step over it, would be gone (the light on the Mall's stairs).
+        // So it leaves none, and one farther than its own comes after it.
+        if (look.beds && o.depth_write && passes && f.used + count <= f.room) {
+            bed_.resize(count);
+            for (u32 k = 0; k < count; k++)
+                bed_[k] = corners[k], bed_[k].z = std::max(bed_[k].z - 1.5f * one, 0.0f);
+        }
         for (u32 k = 0; k < count; k++)
-            corners[k].z = std::min(corners[k].z + by, 1.0f);
+            corners[k].z = std::min(corners[k].z + 4 * one, 1.0f);
     }
 
     // One paint is up to two draws over the same corners; a run of paints alike keeps them together.
@@ -1161,12 +1169,18 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         if (!w.mask && !w.depth_write)
             n--;
     };
+    const bool beds = !bed_.empty();
     static constexpr u8 kNot[8] = {1, 0, 5, 6, 7, 2, 3, 4}; // what fails a test passes this one
     const bool both = passes && fails;
     if (passes)
         add(15, true, both ? u8(d.atst) : 1);
     if (fails && d.afail != 0)
         add(d.afail == 1 ? 15 : d.afail == 2 ? 0 : 7, d.afail == 2, both ? kNot[d.atst] : 1);
+    for (size_t k = 0; beds && k < n; k++)
+        if (now[k].depth_write)
+            now[k].depth_write = false;
+        else if (k == 0)
+            bed_.clear(); // it leaves none
     // What multiplies what is under it lies on something that has left the same depth already: its own is not needed, and the two draws are one.
     if (look.lifts && n == 2 && o.lift && o.mesh && now[0].mask == now[1].mask)
         now[0].depth_write = now[1].depth_write = false;
@@ -1190,14 +1204,17 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
     // A spark's strength is the blend's own number, another for each: of a hit's burst every one was a draw by itself, over a hundred of them for next to no
     // pixels. In its corners' colours they are one. Only where the colour, times the texture's, stays within one: it is cut there before the strength counts.
     if (look.bakes && n == 1 && !o.mesh && now[0].blend && !now[0].subtract && !now[0].lift && !now[0].fixed_alpha && !now[0].fog && now[0].test == 1 && now[0].src == Draw::kOne && now[0].dst == Draw::kOne &&
-        now[0].times[1] == 0 && now[0].times[0] <= 1 && (now[0].mask & 8) == 0 && (now[0].kind == Draw::kPlain || now[0].tfx == 0) && count <= 600) {
-        const u32 most = now[0].kind == Draw::kPlain ? 255 : 128;
+        now[0].times[1] == 0 && now[0].times[0] <= 2 && (now[0].mask & 8) == 0 && (now[0].kind == Draw::kPlain || now[0].tfx == 0) && count <= 600) {
+        // Over one (a phone booth's glass, seven of them round 1.7) all are two, with darker corners. The cut makes no difference there: what is over one
+        // before a strength over one is over one in the picture too.
+        const float strength = now[0].times[0] > 1 ? 2 : 1;
+        const u32 most = strength > 1 || now[0].kind == Draw::kPlain ? 255 : 128;
         bool fits = true;
         Corner* const c = corners; // a sprite's has its colour in the same place
         for (u32 k = 0; fits && k < count; k++)
             fits = (k && c[k].rgba == c[k - 1].rgba) || ((c[k].rgba & 255) <= most && (c[k].rgba >> 8 & 255) <= most && (c[k].rgba >> 16 & 255) <= most);
         if (fits) {
-            const u32 by = u32(std::lround(now[0].times[0] * 65536));
+            const u32 by = u32(std::lround(now[0].times[0] / strength * 65536));
             u32 last = 0, made = 0; // a sprite's six are alike
             for (u32 k = 0; by != 65536 && k < count; k++) {
                 const u32 was = c[k].rgba;
@@ -1208,7 +1225,7 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
                 const auto one = [&](u32 at) { return ((was >> at & 255) * by + 32768) >> 16 << at; };
                 last = was, made = c[k].rgba = one(0) | one(8) | one(16) | (was & 0xFF000000);
             }
-            now[0].times[0] = 1, now[0].fix = 0;
+            now[0].times[0] = strength, now[0].fix = 0;
         }
     }
     if (n && !o.mesh && may_be_small(now[0])) {
@@ -1302,6 +1319,13 @@ void Recorder::write(const gs::DrawState& d, const Ready& r, u32 first, u32 coun
         }
     if (!o.mesh)
         std::memcpy(static_cast<void*>(f.corners + first), corners, count * sizeof(Corner)); // whole and in order: this memory is written through
+    if (!bed_.empty() && n) {
+        Draw w;
+        w.first = f.used, w.count = count, w.mask = 0, w.depth = 2, w.depth_write = true, w.target = o.target;
+        std::copy(o.clip, o.clip + 4, w.clip), std::copy(o.box, o.box + 4, w.box);
+        std::memcpy(static_cast<void*>(f.corners + w.first), bed_.data(), count * sizeof(Corner));
+        f.used += count, f.draws.push_back(w), last_n_ = 1;
+    }
 }
 
 // A shadow's silhouette is drawn between two of the picture's draws. The chip works by tiles: to leave a target and come back is to write all of

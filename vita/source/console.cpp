@@ -233,6 +233,8 @@ bool Console::open(std::string& err) {
 #ifdef HONMARU_FIGHT_TEST
         if (g_trial == 31) // as 3, and from the stage of fight.txt on Tekken Force is played through, some twenty seconds of a stage: the enemies of 15 were slow only then
             s.through = 200, s.through_most = 800;
+        if (g_trial == 32) // as 3, in the stage's A, B or C (0 to 2, the sixth number), and with the seventh one what breaks there breaks, every so many frames
+            s.place = g_cost_at[0], s.breaks = g_cost_at[1] > 0 ? 600 : -1, s.breaks_every = std::max(g_cost_at[1], 1);
 #endif
         if (s.kind >= 0)
             setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
