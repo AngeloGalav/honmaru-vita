@@ -125,6 +125,7 @@ int main(int argc, char** argv) {
         else if (a == "--beside") look.leaves_out = std::atoi(next()) == 0; // 1: with what lies beside the picture
         else if (a == "--joins") look.joins = std::atoi(next()) != 0;
         else if (a == "--lean") lean = std::atoi(next()) != 0;
+        else if (a == "--worth") look.worth = float(std::atof(next()));
         else if (a == "--mist-size") small_shift = std::atoi(next());
         else if (a == "--watch") watched = next();
         else if (a == "--flats") look.flats = std::atoi(next()) != 0;

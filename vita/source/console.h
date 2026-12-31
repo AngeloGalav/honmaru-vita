@@ -175,6 +175,7 @@ public:
     Reader* reader() override { return &reader_; }
     Reader* helper() override { return helper_.is_open() ? &helper_ : nullptr; }
     Reader* second_helper() override { return second_.is_open() ? &second_ : nullptr; }
+    bool cloth_first() override; // before the rigs and the stage
     u32 second_takes() override; // not the cloth: it has the core of the picture's thread, which stands still for as long
     SaveStore& saves() override { return saves_; }
     std::unique_ptr<FilmDecoder> film() override;

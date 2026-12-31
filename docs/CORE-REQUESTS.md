@@ -258,19 +258,19 @@ HELPER=2 view tekken4.pak --stage 9 --kind 1 --files 28,28 --solid 1 --mists 1 -
 # and each once more with --joins 0, to compare
 ```
 
-## 27. Two long steps in every fight - open, 2026-12-31
+## 27. Two long steps in every fight - merged (`6454e36`), to be timed, 2026-12-31
 
 `run-e212bca0` (core `c5593a7`): the step takes 24 to 36 ms at the 149th and again at the 298th picture of the fight, in each of the six stages timed: 28 and 31 ms in stage 2, 31 and 32 in 4, 34 and 36 in 8, 25 and 26 in 3 and 5, 24 and 24 in 1. In 2, 4 and 8 the second one stays on the screen for 3 or 4 fields; in 8 it is the only late picture of the fight. Stage 8 has no other step over 20 ms, so its crowd's poses are fine. **Unknown** what the two do. **Asked for**: to spread that work over several pictures.
 
-## 28. The VS screen takes 9 to 11 seconds - open, 2026-12-31
+## 28. The VS screen takes 9 to 11 seconds - merged (`6454e36`), to be timed, 2026-12-31
 
 `run-e212bca0`: 11.1 s in stage 2 and 9.2 in 4, where it was 4.0 and 3.7 with `bab35f6`; 10.6 in 3, 5.3 in 1, 3.6 in 5 and 8. The first helper's `prepare` is 8.6 s of stage 2's and 6.7 of stage 4's. Without packed textures it is as long (stage 3, 11.5); without the rows (`Painter::rows()` no) stage 4 has 5.9 and stage 1 4.5. The rows are worth keeping: late 26 with them in stage 4, 40 without. **Asked for**: the same with less work, or part of it by the second helper, which has next to nothing to do there. Some 5 s would do.
 
-## 29. The game waits for the cloth - open, 2026-12-31
+## 29. The game waits for the cloth - merged (`6454e36`), to be timed, 2026-12-31
 
 `run-e212bca0`: the first helper is not always done: the game waits for the cloth for more than 0.2 ms in 797 of 2,071 pictures of stage 4, 0.76 ms on average and 5.7 at the most; stage 5 1,094 of 1,925, 3 873 of 2,057, 2 205 of 1,949. It is still much better than with the second one taking it. In the heavy views the game's thread is 16.7 to 17.1 ms. **Asked for**, after 27: the cloth begun earlier or before the first helper's other work, if that can be.
 
-## 30. Yoshimitsu's sword stays in the other fighter's intro - open, 2026-12-31
+## 30. Yoshimitsu's sword stays in the other fighter's intro - done (`6454e36`), verified on a PC, 2026-12-31
 
 Angelo, on the console. **Verified on a PC**, core `c5593a7`, with the core's own exact drawing too (`--software`), so it is not the renderer's: `view <data> --kind 1 --stage 0 --files 16,28 --frames 641 --draw 640 --shots 640-640/1 --software`. Yoshimitsu is not drawn while Xiaoyu has her intro, but his blade hangs in the air at the picture's left edge (frames 600 to 680).
 

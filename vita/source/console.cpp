@@ -105,7 +105,7 @@ static void tries(Recorder::Look& look) {
     look.packs = g_trial != 26; // 26: as 3, without packed textures
     look.rows = g_trial != 27;  // 27: as 3, without the rows made on the VS screen
     look.gathers = g_trial == 10 && g_way == 0;
-    look.worth = g_trial == 6 && g_way == 1 ? 3.2f : 1.6f;
+    look.worth = g_trial == 6 && g_way == 1 ? 3.2f : g_trial == 28 ? 1e9f : g_trial == 29 ? 0.3f : 1.6f; // as 3, but soft pieces are never drawn small, 28, or already from 0.3 pictures of them on, 29
     look.small_shadows = g_trial >= 2; // not in turns: its targets would be made anew each time
 }
 #endif
@@ -428,6 +428,14 @@ void Console::introduce() {
         show(std::min(1.0f, float(t) / kFade));
     show(1);
     say("the port's card: %u ms", unsigned(now_us() - t0) / 1000);
+}
+
+bool Console::cloth_first() {
+#ifdef HONMARU_FIGHT_TEST
+    return g_trial != 30; // 30: as 3, and it goes after all else, as before 2026-12-31
+#else
+    return true;
+#endif
 }
 
 u32 Console::second_takes() {
