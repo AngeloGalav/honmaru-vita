@@ -286,7 +286,7 @@ Angelo: the Mishima fortress (stage 15) is very slow when enemies come. **Timed*
 - **What they are, counted on a PC**: the enemies' parts (`MeshJoints`, `add_jointed`). Stage 12, picture 2,400: 1,199 of 1,395 draws, which cover 0.05 of the picture. A fighter, drawn as one skin (`add_rig`), has 19.
 - **Asked for**: an enemy as one skin too, or its parts joined by texture and way of drawing with a bone's number in each corner, so that it takes some 5 to 10 draws. The renderer takes what a fighter's skin has as it is; if `MeshJoints` is to hold more bones, say so and I make the programs for it.
 
-## 32. Tekken Force played through: stage 15's enemies go through the PS2's programs - open, first, 2026-12-31
+## 32. Tekken Force played through: stage 15's enemies go through the PS2's programs - fixed in `d5c41ae`, timed, to be merged, 2026-12-31
 
 Angelo, playing `772c46fe` from stage 12 to 15: 22 fps in the fortress for as long as enemies are there, the more of them the slower; 60 in the other three. **Verified in the log** (`play-772c46fe`): 23 to 35 fields a second, the GS's thread 29 to 44 ms, some 2,000 to 3,300 triangles a picture by the strip, 305 programs run in one picture; none by the strip in the stages before.
 
@@ -295,4 +295,4 @@ Angelo, playing `772c46fe` from stage 12 to 15: 22 fps in the fortress for as lo
 - **The cause, verified**: `GamePicture::Models::posed` takes an enemy's mesh for the one it knows by its address and a sum of eight of its words. The mesh at `0xA88A70` (188,496 bytes) is loaded there for an earlier stage too: the same 3,964 corners, but the headers of all its 74 parts differ, as its textures lie elsewhere in the GS's memory. The eight words are the same, so the old mesh stays; its textures are not where its headers say, `Images::material` gives null, `has_posed` false, and `draw_jointed` leaves it to the packets.
 - **Tried in a copy of the core**: the sum over all the words: none by the strip in the same run, and 17 pictures of stage 15 with at most 334 pixels off by more than 16 of 255. Too slow as it is for the console, at 188 KB an enemy and picture.
 - **Asked for**: that such a mesh is known by its headers too, or that the people's meshes are looked at anew when their images come (`draw_queued`, and the preparation's `rest`). Please see whether `has` and `add_rig`, which go by sums of some words too, can miss the same.
-
+- **Fixed in `d5c41ae`, timed on the console** (`run-d68ab73b`, 12 to 15 played through): 59.8 fields a second in 15 (51.3), nothing by the strip, the GS's thread at most 10.0 ms (43.9). 25 late pictures are left in 15; at picture 8664 the game's thread had 34.0 ms.
