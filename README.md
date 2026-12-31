@@ -4,34 +4,21 @@ The PS Vita port of [honmaru](https://github.com/AngeloGalav/honmaru), the open-
 native code, not an emulator. **Nothing of the game is in here**: you pack your own disc (NTSC-U, SLUS-20328) on a PC, and the console
 reads the result: some 730 MB, where the disc is 2.7 GB.
 
-| | |
+| ![The title screen](docs/screenshots/title.jpg) | ![The main menu](docs/screenshots/menu.jpg) |
 | --- | --- |
-| ![Yoshimitsu throws Kazuya at the airport](docs/screenshots/airport.jpg) | ![Paul against Marduk on the beach](docs/screenshots/beach.jpg) |
-| ![The character select](docs/screenshots/select.jpg) | ![Paul against Marduk, before the fight](docs/screenshots/versus.jpg) |
+| ![Kazuya against Christie, before the fight](docs/screenshots/versus.jpg) | ![Kazuya against Christie in the Mall](docs/screenshots/mall.jpg) |
 
-*The same game on Linux, at 1280 × 720; the console draws it at 960 × 544. Pictures from a console are still to come.*
+*Screenshots from a PS Vita. The green number in the corner is the frame rate.*
 
 ## State
 
-It is work in progress, and there is no release yet. On a real console the menus, the fights and the films run. The aim is a steady
-60 fps everywhere, at the screen's full 960 by 544; it is close, not there.
-
-Fights the console plays against itself, two Xiaoyus in skirts (the dearest pair tried, for their cloth), 2026-12-29, the
-fighting alone:
-
-| Stage | Frames a second | Frames that came late |
-| --- | --- | --- |
-| Beach | 59.8 | 0.2 % |
-| Arena | 57.0 | 5 % |
-| Jungle | 55.4 | 8 % |
-
-These are of one test fight each, with the fourth core open (below). Other stages and fighters differ.
+The game runs on a real PS Vita at an almost locked **60 fps**, at the screen's native resolution of 960 × 544, with all of the game's
+effects preserved. The menus, the fights, Tekken Force and the films work. It is still work in progress, and there is no release yet.
 
 **Known to be wrong**
 
-- Slowdowns: the arena after strong hits, the Jungle's deep background, the foggy stage when much of its fog is in view.
-- The picture stands still for a moment at a round's end.
-- Now and then a polygon of a stage was black for one frame; whether that still happens is not known.
+- The Mall and Shinjuku still slow down at times, Shinjuku most when the phone booths' glass breaks.
+- In the Mall, a piece of the fountain's water is missing.
 
 [docs/HANDOFF.md](docs/HANDOFF.md) has every measurement and what was tried, the newest first.
 
