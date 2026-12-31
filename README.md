@@ -13,7 +13,10 @@ reads the result: some 730 MB, where the disc is 2.7 GB.
 ## State
 
 The game runs on a real PS Vita at an almost locked **60 fps**, at the screen's native resolution of 960 × 544, with all of the game's
-effects preserved. The menus, the fights, Tekken Force and the films work. It is still work in progress, and there is no release yet.
+effects preserved. The menus, the fights, Tekken Force and the films work. It is still work in progress.
+
+**For that speed, install the CapUnlocker plugin.** It opens the Vita's fourth processor core to the game, which gives it part of its
+work, such as the fighters' cloth. The game runs without it too, but slower.
 
 **Known to be wrong**
 
@@ -50,8 +53,8 @@ On a PC with Docker, in a clone with its submodule (`git clone --recursive`):
 2. `vita/build.sh` makes `build/vita/vita/honmaru.vpk`.
 3. Copy the folder `build/card/honmaru` to `ux0:data/`, so that `ux0:data/honmaru/tekken4.pak` is there, and install the `.vpk`.
 
-The console needs homebrew enabled and `ur0:data/libshacccg.suprx`, Sony's shader compiler. **Optional**: with the CapUnlocker plugin
-the game also uses the fourth core, for the fighters' cloth among others. It runs without it, slower.
+The console needs homebrew enabled and `ur0:data/libshacccg.suprx`, Sony's shader compiler. **Recommended**: the
+CapUnlocker plugin, for good performance (above).
 
 The game's own options menu has the port's settings too, among them the resolution (544, 448 or 368 lines) and a 30 fps lock that keeps
 the game's speed (off by default).
