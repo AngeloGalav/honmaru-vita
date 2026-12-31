@@ -231,6 +231,12 @@ bool Console::open(std::string& err) {
         if (std::sscanf(line.c_str(), "%d %d %d %d", &s.kind, &s.stage, &s.files[0], &s.files[1]) >= 1)
             s.at = 90, s.walks = s.kind == 9, setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
     }
+#ifdef HONMARU_STRAIGHT
+    if (setup_.kind < 0) { // the same way, but nobody plays it for the player: the character select comes first
+        static constexpr int kTo[] = {HONMARU_STRAIGHT};
+        setup_.kind = kTo[0], setup_.stage = kTo[1], setup_.at = 90, say("game: straight to stage %d of kind %d", kTo[1], kTo[0]);
+    }
+#endif
     if (!(setup_.kind >= 0 ? game_->start(err, 2) : game_->start(err)))
         return false;
     say("game: begun");
