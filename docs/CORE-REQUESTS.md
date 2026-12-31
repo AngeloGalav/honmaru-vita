@@ -198,13 +198,15 @@ Angelo: smooth, even if the loading takes a bit longer. `run-89733e18` and `run-
 
 Also seen there: the game's step takes 43 to 60 ms once at some 1.3 to 1.5 s, and 32 to 39 in the picture before the fight.
 
-## 22. Tekken Force: the beaten enemies leave after 10 seconds - merged (`511ee9b`), not seen on the console yet, 2026-12-30
+## 22. Tekken Force: the beaten enemies leave after 10 seconds - done (`511ee9b`), verified on a PC 2026-12-31
 
 Angelo, playing `052e3c4e`: they sometimes do not disappear; "10s is enough for the ps vita". **Verified on a PC** (`view --kind 9 --stage 12..15 --walks 1`, 9,000 frames each): most leave, but in stage 15 the enemy `0x1138F80`, beaten and out since frame 901, is still there at frame 8,700, its count at +0x1C full at 1,800 since long.
 
 - **Why**: `beaten_leave` (`core/fight/force_draw.cpp`) goes on to the next one while the body's word +0 is 0 and its +0xC is not, before it looks at the time and the distance. That one has 0 and 1 all the while, 3,200 units from the player, though none of its bones is in the picture (+0x10 is 0). The rule is the original's as far as the spec says; it was not run against the original here.
 - **Also**: the first of the waiting list is never looked at, so the first one beaten can stay when no other waits before it.
 - **Asked for**: an option of the port's, off in every test (as `fight::vs_held`): a beaten enemy leaves 600 frames after it is beaten (181 of them pass before it is on the list), in the picture or not, the list's first too. The points for a hit on one that lies there may stay as they are.
+
+**Verified on a PC** with `c5593a7` (`LIE=20 view --kind 9 --walks 1 --stage 12..15 --frames 6000 --beaten 600`, 39 enemies): the longest one waits 380 to 400 frames on the list, after the 181 before it; without the rule 1,940, 1,760, 520 and 5,060 in stages 12 to 15.
 
 ## 23. YOU ARE THE CHAMPION! is too bright - merged (`511ee9b`), not seen on the console yet, 2026-12-30
 
@@ -274,3 +276,7 @@ Angelo, on the console. **Verified on a PC**, core `c5593a7`, with the core's ow
 
 - **Where to look**: `draw_frame.cpp` calls `0x247F80` (`draw_sword_trail`) for both fighters, and that asks only for the sword's own record (`0x1CE3220 + 0xF20 * side`, +0, +4, +8), not whether the fighter is shown. `flow_track_rec_state` leaves the record as it was while the fighter's +0x19B is 0. **Unknown** whether the original does the same.
 - **Asked for**: no trail and no shine for a fighter that isn't drawn; if the original has the fault too, as an option of the port's.
+
+## 31. The Mishima fortress is slow when enemies come - open, to be timed first, 2026-12-31
+
+Angelo, on the console, core `c5593a7`: very low there whenever enemies spawn, and in none of the other three. **Counted on a PC** (`view --kind 9 --stage 15 --walks 1`): at frame 680, as the first break through the doors, 8.5 pictures' worth of pixels, 2.9 of it solid meshes with depth, 1.2 see-through ones, 0.9 the doors' flat pieces, 0.7 one adding sprite; the draws go from 80 to 500 and 740. The other stages have 3.5 to 4.7 at most. **Unknown**: which thread is late, or the chip. Nothing asked for until the console's times are here.

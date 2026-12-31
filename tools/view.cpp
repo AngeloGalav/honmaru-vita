@@ -16,6 +16,7 @@
 #include "common/files.h"
 #include "common/png.h"
 #include "common/threads.h"
+#include "fight/force_draw.h"
 #include "game/game.h"
 #include "pack/backdrop.h"
 #include "pack/pack.h"
@@ -141,6 +142,7 @@ int main(int argc, char** argv) {
                 return std::fprintf(stderr, "no backdrop\n"), 1;
         }
         else if (a == "--draw") draws = std::max(1, std::atoi(next())); // one frame of so many, as the 30 fps lock does
+        else if (a == "--beaten") fight::beaten_most = u32(std::atoi(next())); // 600, as on the console: Tekken Force's beaten enemies leave after so many frames
         else if (a == "--no-meshes") meshes = false;
         else if (a == "--software") software = true;
         else if (a == "--half") look.half_textures = true;
@@ -194,6 +196,14 @@ int main(int argc, char** argv) {
             eyes.recorder.end(shown.fade, shown.fade_amount, shown.again);
         if (const u32 one_by_one = frame.stats.prims - frame.stats.meshes - frame.stats.strips; loose && int(one_by_one) >= loose)
             std::printf("%d: %u triangles one by one, %u of meshes, part %u begun\n", f, one_by_one, frame.stats.meshes, eyes.recorder.meshes.begun);
+        if (const char* const every = std::getenv("LIE"); every && f % std::max(1, std::atoi(every)) == 0) { // Tekken Force's waiting list: who is still there and since when it lies
+            const std::span<u8> ram = game.ram();
+            const auto word = [&](u32 at) { return at >= 0x100000 && at < 0x2000000 && at % 4 == 0 ? rd32(ram, at) : 0u; };
+            const u32 blk = word(0x357468);
+            for (u32 at = blk ? word(blk + 0x1AC) : 0, n = 0; at && n < 64; at = word(at + 0xC), n++)
+                if (const u32 who = word(at + 4); who > 0x100000 && who < 0x1FF0000 && ram[who + 0x19B])
+                    std::printf("LIE %d who %X time %u\n", f, who, rd16(ram, at + 0x1C));
+        }
         if (heap && f % heap == 0) {
             const struct mallinfo2 m = mallinfo2();
             std::printf("%d: mode %u heap %zu KB, textures %zu KB, meshes %u corners\n", f, rd32(game.ram(), 0x357D38), (m.uordblks + m.hblkhd) / 1024, eyes.recorder.texture_bytes() / 1024, eyes.recorder.meshes.begun * Meshes::kPart + eyes.recorder.meshes.used);
