@@ -312,3 +312,18 @@ Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly 
 
 - **Verified on a PC**, in the exact drawing (`--no-meshes`) and in ours: `view --stage 2 --place 0 --kind 1 --files 28,28 --at 90 --frames 1301 --draw 4 --shots 1000,1300`. Beside the round floor a piece of the water's surface is missing, a black shape with straight edges; in picture 1440 the green of something behind shows through.
 - **Unknown**: whether it was there before `18059fd` (the fountain in one list), and whether the original has it.
+
+## 35. Christie: her swinging chains take four to six times another fighter's - open, 2026-12-31
+
+- **Seen** by Angelo in play, as her or against her. **On the console** (game `ecc9f7f7`, core `d5c41ae`, played, one log; medians of a second's): airport, Kazuya against Christie (files 56 and 32): the game 16.9 ms, its routines 13.7, 58.5 fields a second, 94 pictures too long in 47 seconds; Kazuya against Steve (56 and 64): 14.6, 10.3, 59.9, 1 in 14 seconds. Drawing 3.2 and 3.1: the same. Two Christies on the beach (33 and 32): 16.7, 13.5, 59.1, 102 in 73 seconds. Different fights, so only the size of it counts.
+- **Counted on a PC** (callgrind, two of the same file in stage 9, the four fields from 1,000 on, no helper; `build/count/chg.sh` here; thousands of instructions a field):
+
+| File | All | `chains` (`0x18E1E0`) | `chain_limits` in it | Calls of `chain_limits` a field |
+| --- | --- | --- | --- | --- |
+| 32, 33 Christie | 10,195, 10,468 | 2,510, 2,784 | 1,202, 1,269 | 172, 180 |
+| 34 Eddy | 8,526 | 379 | 268 | 32 |
+| 28, 29 Xiaoyu, in a skirt and not | 11,107, 8,013 | 426, 560 | 231, 329 | 32, 44 |
+| 56 Kazuya | 7,774 | 576 | 309 | 40 |
+
+- So she has some 90 joints that swing, others 16 to 22; most likely her braids (**inferred**, not looked at). Of file 33 `chains` is 27% of everything. On a PC the matrix products and `ee::div` are not the console's, so the shares there may differ. Her draws are nothing special: 605 to 611 for two, two Xiaoyus 653.
+- **Asked for**: make `chains` cheaper (roots, divisions and `vec_mat` lead in it), or give it to a helper as the cloth is, if nothing in the same field reads its joints before the drawing.
