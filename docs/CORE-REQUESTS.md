@@ -336,3 +336,19 @@ Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly 
 
 - So she has some 90 joints that swing, others 16 to 22; most likely her braids (**inferred**, not looked at). Of file 33 `chains` is 27% of everything. On a PC the matrix products and `ee::div` are not the console's, so the shares there may differ. Her draws are nothing special: 605 to 611 for two, two Xiaoyus 653.
 - **Asked for**: make `chains` cheaper (roots, divisions and `vec_mat` lead in it), or give it to a helper as the cloth is, if nothing in the same field reads its joints before the drawing.
+
+## 36. A hit's sparks go through the simulated GS memory, image by image - open, 2026-12-31
+
+- **Seen** by Angelo: in practice in Shinjuku C it is slow only while somebody is hit. That session's log is gone (the console keeps two starts), so **not timed on the console**.
+- **Counted on a PC** (callgrind, practice, stage 4, fields 1,192 to 1,221, one player hitting twice against the same with nobody hitting; `build/count/cgh.sh` here; millions of instructions in the 30 fields):
+
+| | Xiaoyu, still | Xiaoyu, hitting | Christie, still | Christie, hitting |
+| --- | --- | --- | --- | --- |
+| All | 307.7 | 354.0 | 309.8 | 344.8 |
+| The GS's thread (`gs_thread`) | 48.1 | 77.7 | 39.0 | 62.5 |
+| `gs::Gs::copy_image` in it | 0.0 | 18.3 | 0.0 | 12.8 |
+| `Game::frame` | 232.2 | 243.3 | 241.9 | 250.5 |
+
+- 356 and 222 calls of `copy_image` in the 30 fields, none without a hit; most of it comes from `load_clut`. The painter gets 4,096 to 12,288 new texels in most pictures with sparks, none in the others: the animation's 64 x 64 pictures one after the other (**inferred** from their size).
+- **Asked for**: the sparks' pictures as materials, as the fighters' and the stage's are, so that neither the simulated memory nor a new image is needed in each field.
+- **What speaks against it being all**: in the console's automatic fights a hit made the GS's thread 0.3 ms longer at most (means of 24 pictures after a hit and 18 before, eight fights). In the beach fight Angelo played (files 33 and 32, 130 seconds on end) the game's thread was at 16.8 ms all the time and at 18 to 20 in the slow seconds.

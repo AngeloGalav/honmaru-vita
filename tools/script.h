@@ -169,6 +169,8 @@ struct Setup {
                 wr32(ram, 0x36C4B8 + 4 * k, k == u32(stage) ? k : ~0u);
         }
         const u32 mode = rd32(ram, 0x357D38);
+        if (kind == 7 && stage >= 0 && mode != 4) // practice draws its stage by itself
+            wr32(ram, 0x357D5C, u32(stage));
         for (u32 p = 0; p < 2; p++) {
             if (files[p] < 0)
                 continue;
