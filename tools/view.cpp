@@ -190,14 +190,21 @@ int main(int argc, char** argv) {
         game.time_picture = times && f % 50 == 0;
         eyes.recorder.begin(frame);
         setup.before(game.ram(), f);
-        // THROUGH=n: with --walks, Tekken Force's stages one after the other. What stops who walks by itself is left behind every n frames, and the last enemy falls.
-        if (const char* const every = std::getenv("THROUGH"); every && f % std::max(1, std::atoi(every)) == 0 && rd32(game.ram(), 0x357D44) == 13) {
+        // THROUGH=n (from frame THROUGH_FROM on): with --walks, Tekken Force's stages one after the other. What stops who walks by itself is left behind every n frames, and the last enemy falls.
+        if (const char* const every = std::getenv("THROUGH"); every && f % std::max(1, std::atoi(every)) == 0 && (!std::getenv("THROUGH_FROM") || f >= std::atoi(std::getenv("THROUGH_FROM"))) && rd32(game.ram(), 0x357D44) == 13) {
             const std::span<u8> ram = game.ram();
             const u32 blk = rd32(ram, 0x357468), who = blk ? rd32(ram, blk + 0x7A8) : 0, last = blk ? rd32(ram, blk + 0x1754) : 0;
             bool out = false;
             for (u32 e = blk ? rd32(ram, blk + 0x1B0) : 0; e != 0; e = rd32(ram, e + 12))
                 out |= s32(rd32(ram, rd32(ram, e + 4) + 0x6BC)) > 0;
-            if (last > 0x100000 && last < 0x1FF0000 && ram[last + 0x19B] && rd32(ram, blk + 0x1758))
+            static int came = 0;
+            static u32 stage = 0;
+            if (const u32 now = rd32(ram, 0x357D5C); stage != now)
+                stage = now, came = f;
+            if (const char* const over = std::getenv("THROUGH_MOST"); over && f - came > std::atoi(over) && stage < 15 && last > 0x100000 && last < 0x1FF0000) { // stage 13 has stones it cannot pass
+                if (came = f + 3000; rd32(ram, 0x357830) == 0x12) // the fight goes on: its end is this one's fall
+                    wr32(ram, last + 0x6BC, 0);
+            } else if (last > 0x100000 && last < 0x1FF0000 && ram[last + 0x19B] && rd32(ram, blk + 0x1758))
                 wr32(ram, last + 0x6BC, 0);
             else if (who) { // stuck: a little further towards the goal, through what is in the way
                 static float were[2] = {};
@@ -223,9 +230,14 @@ int main(int argc, char** argv) {
                 if (const u32 who = word(at + 4); who > 0x100000 && who < 0x1FF0000 && ram[who + 0x19B])
                     std::printf("LIE %d who %X time %u\n", f, who, rd16(ram, at + 0x1C));
         }
+        // The slow way: models the core has no mesh for go through the PS2's own programs.
+        static u32 slow = 0, slow_pictures = 0;
+        if (f % draws == 0)
+            slow = std::max(slow, frame.stats.strips), slow_pictures += frame.stats.strips > 0;
         if (heap && f % heap == 0) {
             const struct mallinfo2 m = mallinfo2();
-            std::printf("%d: mode %u stage %u.%u heap %zu KB, textures %zu KB, meshes %u corners\n", f, rd32(game.ram(), 0x357D38), rd32(game.ram(), 0x357D5C), rd32(game.ram(), 0x357D44), (m.uordblks + m.hblkhd) / 1024, eyes.recorder.texture_bytes() / 1024, eyes.recorder.meshes.begun * Meshes::kPart + eyes.recorder.meshes.used);
+            std::printf("%d: mode %u stage %u.%u.%X heap %zu KB, textures %zu KB, meshes %u corners, by the strip at most %u in %u pictures\n", f, rd32(game.ram(), 0x357D38), rd32(game.ram(), 0x357D5C), rd32(game.ram(), 0x357D44), rd32(game.ram(), 0x357830), (m.uordblks + m.hblkhd) / 1024, eyes.recorder.texture_bytes() / 1024, eyes.recorder.meshes.begun * Meshes::kPart + eyes.recorder.meshes.used, slow, slow_pictures);
+            slow = slow_pictures = 0;
         }
         if (f == cost)
             screen.cost(frame);
