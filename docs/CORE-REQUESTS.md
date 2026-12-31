@@ -213,7 +213,7 @@ Angelo, on the console. **Seen on a PC** (`view --mode 9`, with and without `--s
 - **Inferred**: `TextPrinter::draw` adds fonts 2 to 5 onto the picture with the alpha · 64 / 128. These lines ask for 0xFF (`ending.md`), which adds the letters nearly twice; 0x80 is once. The time's 0xC0 is one and a half times.
 - **Asked for**: what the original's printer does with an alpha above 0x80 (held at 0x80 or not), from the program, and the same here.
 
-## 24. Fewer draws at the Mall's fountain and the street's shops - merged (`16f839e`, its last part `c5593a7`), to be timed, 2026-12-30
+## 24. Fewer draws at the Mall's fountain and the street's shops - done (`16f839e`, `c5593a7`), timed 2026-12-31: late 33 to 14 in stage 2, 108 to 26 in 4
 
 Angelo: 50 as soon as the camera has the fountain (stage 2) or the shops (stage 4), 60 elsewhere. These are the times your note on joining by where the camera can be was waiting for ("worth it only if the draws at the start of stages 2 and 4 still make pictures late"): **they do**.
 
@@ -222,7 +222,7 @@ Angelo: 50 as soon as the camera has the fountain (stage 2) or the shops (stage 
 - **Asked for**, in this order: the joining by where the camera can be, if its 94 to 98 draws at the most (your count) can be had with a safe check; whatever else joins the small tested see-through parts, which are many and cover next to nothing; then the game's step and drawing in these views, some 1 to 2 ms less.
 - **Mine meanwhile**: why the picture's thread is at work for only some 11 of its 18 ms, and what the renderer can join by itself.
 
-## 25. The second helper holds the picture's thread up: the cloth to the first one - merged (`511ee9b`), to be timed, 2026-12-30
+## 25. The second helper holds the picture's thread up: the cloth to the first one - done (`511ee9b`), timed 2026-12-31: late 57 to 26 in stage 4
 
 In the heavy views (item 24) the picture's thread stands still for as long as the second helper works: both have core 1, and the helper goes first. **Measured on the console** (`run-1eece4bf`, core `bab35f6`, two Xiaoyus, pictures with 700 draws or more, averages in ms, one run each):
 
@@ -255,3 +255,15 @@ HELPER=2 view tekken4.pak --stage 9 --kind 1 --files 28,28 --solid 1 --mists 1 -
 HELPER=2 view tekken4.pak --stage 9 --kind 1 --files 28,28 --solid 1 --mists 1 --shadows 1 --dense 0 --frames 904 --draw 3 --shots 903-903/1 --saves /tmp/empty2 --out out-903
 # and each once more with --joins 0, to compare
 ```
+
+## 27. Two long steps in every fight - open, 2026-12-31
+
+`run-e212bca0` (core `c5593a7`): the step takes 24 to 36 ms at the 149th and again at the 298th picture of the fight, in each of the six stages timed: 28 and 31 ms in stage 2, 31 and 32 in 4, 34 and 36 in 8, 25 and 26 in 3 and 5, 24 and 24 in 1. In 2, 4 and 8 the second one stays on the screen for 3 or 4 fields; in 8 it is the only late picture of the fight. Stage 8 has no other step over 20 ms, so its crowd's poses are fine. **Unknown** what the two do. **Asked for**: to spread that work over several pictures.
+
+## 28. The VS screen takes 9 to 11 seconds - open, 2026-12-31
+
+`run-e212bca0`: 11.1 s in stage 2 and 9.2 in 4, where it was 4.0 and 3.7 with `bab35f6`; 10.6 in 3, 5.3 in 1, 3.6 in 5 and 8. The first helper's `prepare` is 8.6 s of stage 2's and 6.7 of stage 4's. Without packed textures it is as long (stage 3, 11.5); without the rows (`Painter::rows()` no) stage 4 has 5.9 and stage 1 4.5. The rows are worth keeping: late 26 with them in stage 4, 40 without. **Asked for**: the same with less work, or part of it by the second helper, which has next to nothing to do there. Some 5 s would do.
+
+## 29. The game waits for the cloth - open, 2026-12-31
+
+`run-e212bca0`: the first helper is not always done: the game waits for the cloth for more than 0.2 ms in 797 of 2,071 pictures of stage 4, 0.76 ms on average and 5.7 at the most; stage 5 1,094 of 1,925, 3 873 of 2,057, 2 205 of 1,949. It is still much better than with the second one taking it. In the heavy views the game's thread is 16.7 to 17.1 ms. **Asked for**, after 27: the cloth begun earlier or before the first helper's other work, if that can be.
