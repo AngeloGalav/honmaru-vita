@@ -306,6 +306,15 @@ Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly 
 - **The Mall's B**, picture 604: 872 draws, 530 of them meshes of 36 corners or fewer, 7,257 corners in all. In 121 cases only the texture is another than in the draw before.
 - **Timed on the console** (`run-4460d25c`, core `d5c41ae`, two Xiaoyus, six booths and windows breaking in the picture; means of the 30 pictures before and of 48 after): **the game's thread is what is over**, 13.3 to 16.7 ms before, 17.0 to 18.1 after. In five of the six its `draw` grows by 1.5 to 2.0 ms (3.4 to 3.9 before, 5.3 to 5.6 after); in the sixth `step` does, by 1.0. The GS's thread 11.7 to 14.3 before, 11.9 to 14.9 after; the picture's 7 to 9 after. 13 pictures of those 288 stayed longer than one refresh, none of 180 before but one, which is the hitch of item 27. What in `draw` it is: **unknown**.
 - **To count it**: the line above with `--breaks 600/100 --frames 2200`: they break only where the camera sees them now (629, 729 and 829 in A).
+- **Street C, whole booths** (Angelo, 2026-12-31: slow where people are in the picture; counted on a PC, `LIST=2040 view --stage 4 --place 2 --kind 1 --files 28,28 --at 90 --frames 2041 --draw 6 --solid 1 --mists 1 --shadows 1`; `PEOPLE=1` counts the people's draws in each picture): the people stand where the picture is heaviest, but are not what makes it so.
+
+| Picture | Draws | Stage, solid | Stage, see-through | People | Two fighters | The rest |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2040, booths and people | 714 | 268 | 290 | 63 | 54 | 39 |
+| 1320, neither | 267 | 85 | 84 | 2 | 54 | 42 |
+
+  - Of the stage's 558 draws in 2040, 336 have 36 corners or fewer. They are in 339 places with 177 textures, but only 16 states beside the texture; 183 are in groups of three or more that are alike but for the place (the four booths' parts, eight at a time).
+  - The people are 8,026 triangles, nearly the two fighters' 8,500. On the console their own work (`people`) is 0.3 to 0.5 ms a picture in the fifth of a street fight that has the most of it.
 - **Asked for**: the game's drawing after a break first; join a broken object's pieces that are drawn alike, and see whether the Mall's small parts can share draws.
 
 ## 34. The Mall's fountain has black holes - open, 2026-12-31

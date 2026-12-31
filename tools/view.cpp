@@ -220,6 +220,13 @@ int main(int argc, char** argv) {
             std::printf("%d: mode %u stage %u.%u.%X heap %zu KB, textures %zu KB, meshes %u corners, by the strip at most %u in %u pictures\n", f, rd32(game.ram(), 0x357D38), rd32(game.ram(), 0x357D5C), rd32(game.ram(), 0x357D44), rd32(game.ram(), 0x357830), (m.uordblks + m.hblkhd) / 1024, eyes.recorder.texture_bytes() / 1024, eyes.recorder.meshes.begun * Meshes::kPart + eyes.recorder.meshes.used, slow, slow_pictures);
             slow = slow_pictures = 0;
         }
+        if (std::getenv("PEOPLE")) { // the draws of those who stand behind the fight, and how many they are
+            u32 theirs = 0, corners = 0, more = 0, last = ~0u;
+            for (const Draw& d : frame.draws)
+                if (d.mesh && d.joint)
+                    theirs++, corners += d.count, more += d.place != last, last = d.place;
+            std::printf("PEOPLE %d draws %zu theirs %u corners %u places %u\n", f, frame.draws.size(), theirs, corners, more);
+        }
         if (const char* const list = std::getenv("LIST"); list && f == std::atoi(list)) // that frame's draws one by one
             for (size_t k = 0; k < frame.draws.size(); k++) {
                 const Draw& d = frame.draws[k];
