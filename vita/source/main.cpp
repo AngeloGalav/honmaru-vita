@@ -1,6 +1,7 @@
 // Starts the game: the processor at its full speed, a thread for the game with a stack as deep as it needs, and a log.
 
 #include <psp2/appmgr.h>
+#include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/message_dialog.h>
@@ -56,6 +57,7 @@ int main() {
     scePowerSetGpuClockFrequency(222);
     scePowerSetGpuXbarClockFrequency(166);
     sceIoMkdir("ux0:data/honmaru", 0777);
+    sceIoRemove("ux0:data/honmaru/honmaru.old.log"), sceIoRename("ux0:data/honmaru/honmaru.log", "ux0:data/honmaru/honmaru.old.log"); // the start before this one's
     log_open("ux0:data/honmaru/honmaru.log");
     say("honmaru for the PS Vita, " HONMARU_VERSION);
     say("clocks: the processor %d, its bus %d, the chip %d, its bus %d", scePowerGetArmClockFrequency(), scePowerGetBusClockFrequency(), scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency());

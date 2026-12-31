@@ -1437,7 +1437,19 @@ u16 Recorder::straight(Frame& f, u16 screen) {
     }
     if (!made)
         return kNoSlot;
-    f.draws.erase(f.draws.begin() + ptrdiff_t(at));
+    // The copy has a depth of its own, with nothing in it; the buffer has the scene's. For what tests it (the enemies' life in Tekken Force, which the scene
+    // hid else) the copy's draw stays, as one that wipes the depth alone.
+    if (std::any_of(f.draws.begin() + ptrdiff_t(at) + 1, f.draws.end(), [](const Draw& o) { return o.depth >= 2; })) {
+        const u32 first = f.draws[at].first;
+        Draw wipe;
+        wipe.first = first, wipe.count = 6, wipe.mask = 0, wipe.depth = 1, wipe.depth_write = true, wipe.target = screen;
+        std::copy(std::begin(f.draws[at].clip), std::end(f.draws[at].clip), wipe.clip);
+        for (u32 k = 0; k < 6; k++)
+            f.corners[first + k].z = 0;
+        f.draws[at] = wipe;
+    } else {
+        f.draws.erase(f.draws.begin() + ptrdiff_t(at));
+    }
     for (size_t k = at; k < f.draws.size(); k++) {
         Draw& o = f.draws[k];
         o.target = from;

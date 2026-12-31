@@ -267,3 +267,10 @@ HELPER=2 view tekken4.pak --stage 9 --kind 1 --files 28,28 --solid 1 --mists 1 -
 ## 29. The game waits for the cloth - open, 2026-12-31
 
 `run-e212bca0`: the first helper is not always done: the game waits for the cloth for more than 0.2 ms in 797 of 2,071 pictures of stage 4, 0.76 ms on average and 5.7 at the most; stage 5 1,094 of 1,925, 3 873 of 2,057, 2 205 of 1,949. It is still much better than with the second one taking it. In the heavy views the game's thread is 16.7 to 17.1 ms. **Asked for**, after 27: the cloth begun earlier or before the first helper's other work, if that can be.
+
+## 30. Yoshimitsu's sword stays in the other fighter's intro - open, 2026-12-31
+
+Angelo, on the console. **Verified on a PC**, core `c5593a7`, with the core's own exact drawing too (`--software`), so it is not the renderer's: `view <data> --kind 1 --stage 0 --files 16,28 --frames 641 --draw 640 --shots 640-640/1 --software`. Yoshimitsu is not drawn while Xiaoyu has her intro, but his blade hangs in the air at the picture's left edge (frames 600 to 680).
+
+- **Where to look**: `draw_frame.cpp` calls `0x247F80` (`draw_sword_trail`) for both fighters, and that asks only for the sword's own record (`0x1CE3220 + 0xF20 * side`, +0, +4, +8), not whether the fighter is shown. `flow_track_rec_state` leaves the record as it was while the fighter's +0x19B is 0. **Unknown** whether the original does the same.
+- **Asked for**: no trail and no shine for a fighter that isn't drawn; if the original has the fault too, as an option of the port's.

@@ -4,6 +4,7 @@
 #   tools/console.sh upload [folder]     the program just built (or that of a folder: build/waiting) in place of the installed one, read back; nothing is closed or started
 #   tools/console.sh install             the same, but it closes whatever runs on the console and starts the game
 #   tools/console.sh log [folder]        the log
+#   tools/console.sh oldlog [folder]     that of the start before
 #   tools/console.sh shots [n]           the newest n screenshots (2)
 #   tools/console.sh put <file> <path>   | get <path> [folder] | rm <path> | ls <path>
 #   tools/console.sh run | stop
@@ -11,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 TITLE=HNMR00004 DATA=ux0:/data/honmaru KEPT=build/console
 mkdir -p $KEPT/elf
-[ $# -ge 1 ] || { sed -n '2,9p' "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n '2,10p' "$0"; exit 2; }
 [ "$1" != ip ] || { echo "$2" >$KEPT/ip; exit; }
 IP=$(cat $KEPT/ip) URL=ftp://$(cat $KEPT/ip):1337
 ftp() { curl -sS --connect-timeout 5 --max-time 100 --ftp-method nocwd "$@"; }
@@ -26,6 +27,7 @@ upload | install)
     cp "$FROM/honmaru" "$KEPT/elf/$(sha256sum "$FROM/eboot.bin" | cut -c1-8).elf"
     [ "$1" = upload ] || say "launch $TITLE" ;;
 log) mkdir -p "${2:-$KEPT}"; ftp "$URL/$DATA/honmaru.log" -o "${2:-$KEPT}/honmaru.log" ;;
+oldlog) mkdir -p "${2:-$KEPT}"; ftp "$URL/$DATA/honmaru.old.log" -o "${2:-$KEPT}/honmaru.before.log" ;;
 shots)
     mkdir -p $KEPT/shots
     for d in $(names ux0:/picture/SCREENSHOT | awk '{print $NF}'); do names "ux0:/picture/SCREENSHOT/$d" | awk -v d="$d" '{print $NF, d}'; done |
