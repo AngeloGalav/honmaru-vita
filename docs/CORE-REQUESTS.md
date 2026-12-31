@@ -258,15 +258,15 @@ HELPER=2 view tekken4.pak --stage 9 --kind 1 --files 28,28 --solid 1 --mists 1 -
 # and each once more with --joins 0, to compare
 ```
 
-## 27. Two long steps in every fight - merged (`6454e36`), to be timed, 2026-12-31
+## 27. Two long steps in every fight - shorter (`6454e36`): 31 and 32 to 22 and 23 ms in stage 4; open, small, 2026-12-31
 
 `run-e212bca0` (core `c5593a7`): the step takes 24 to 36 ms at the 149th and again at the 298th picture of the fight, in each of the six stages timed: 28 and 31 ms in stage 2, 31 and 32 in 4, 34 and 36 in 8, 25 and 26 in 3 and 5, 24 and 24 in 1. In 2, 4 and 8 the second one stays on the screen for 3 or 4 fields; in 8 it is the only late picture of the fight. Stage 8 has no other step over 20 ms, so its crowd's poses are fine. **Unknown** what the two do. **Asked for**: to spread that work over several pictures.
 
-## 28. The VS screen takes 9 to 11 seconds - merged (`6454e36`), to be timed, 2026-12-31
+## 28. The VS screen takes 9 to 11 seconds - done (`6454e36`): 5.9 s in stage 2, 6.0 in 4, 4.8 in 3, 2026-12-31
 
 `run-e212bca0`: 11.1 s in stage 2 and 9.2 in 4, where it was 4.0 and 3.7 with `bab35f6`; 10.6 in 3, 5.3 in 1, 3.6 in 5 and 8. The first helper's `prepare` is 8.6 s of stage 2's and 6.7 of stage 4's. Without packed textures it is as long (stage 3, 11.5); without the rows (`Painter::rows()` no) stage 4 has 5.9 and stage 1 4.5. The rows are worth keeping: late 26 with them in stage 4, 40 without. **Asked for**: the same with less work, or part of it by the second helper, which has next to nothing to do there. Some 5 s would do.
 
-## 29. The game waits for the cloth - merged (`6454e36`), to be timed, 2026-12-31
+## 29. The game waits for the cloth - done (`6454e36`): 1.02 to 0.14 ms in stage 4, 0.66 to 0.10 in 2, 2026-12-31
 
 `run-e212bca0`: the first helper is not always done: the game waits for the cloth for more than 0.2 ms in 797 of 2,071 pictures of stage 4, 0.76 ms on average and 5.7 at the most; stage 5 1,094 of 1,925, 3 873 of 2,057, 2 205 of 1,949. It is still much better than with the second one taking it. In the heavy views the game's thread is 16.7 to 17.1 ms. **Asked for**, after 27: the cloth begun earlier or before the first helper's other work, if that can be.
 
@@ -277,6 +277,11 @@ Angelo, on the console. **Verified on a PC**, core `c5593a7`, with the core's ow
 - **Where to look**: `draw_frame.cpp` calls `0x247F80` (`draw_sword_trail`) for both fighters, and that asks only for the sword's own record (`0x1CE3220 + 0xF20 * side`, +0, +4, +8), not whether the fighter is shown. `flow_track_rec_state` leaves the record as it was while the fighter's +0x19B is 0. **Unknown** whether the original does the same.
 - **Asked for**: no trail and no shine for a fighter that isn't drawn; if the original has the fault too, as an option of the port's.
 
-## 31. The Mishima fortress is slow when enemies come - open, to be timed first, 2026-12-31
+## 31. Tekken Force: an enemy takes some 60 to 85 draws - open, 2026-12-31
 
-Angelo, on the console, core `c5593a7`: very low there whenever enemies spawn, and in none of the other three. **Counted on a PC** (`view --kind 9 --stage 15 --walks 1`): at frame 680, as the first break through the doors, 8.5 pictures' worth of pixels, 2.9 of it solid meshes with depth, 1.2 see-through ones, 0.9 the doors' flat pieces, 0.7 one adding sprite; the draws go from 80 to 500 and 740. The other stages have 3.5 to 4.7 at most. **Unknown**: which thread is late, or the chip. Nothing asked for until the console's times are here.
+Angelo: the Mishima fortress (stage 15) is very slow when enemies come. **Timed** (`run-3177f2e1`, core `6454e36`, kind 9): it is the draws and the picture's thread, in all four stages; late pictures 176 in stage 12, 30 in 13, 52 in 14, 97 in 15.
+
+- **Pictures 600 to 800 of stage 15** (the console's number is 111 less), ms: at the pixels' peak (680, 8.5 pictures, 192 draws) the game's thread 7.5, the GS's 5.1, the picture's 3.0, the chip 16.7 (its wait): not late. At the draws' (732, 772 draws) 14.2, 13.0 and 14.7: not late either. No picture of 580 to 800 is late, with the sparks small or not.
+- **Later in the same run**: 1,000 to 1,250 draws, 41 of 182 pictures late, the picture's thread at 20.3 ms; 1,500 to 1,744, 26 of 37, at 28.0, while the game's has 13 to 18 and the GS's 14 to 16.
+- **What they are, counted on a PC**: the enemies' parts (`MeshJoints`, `add_jointed`). Stage 12, picture 2,400: 1,199 of 1,395 draws, which cover 0.05 of the picture. A fighter, drawn as one skin (`add_rig`), has 19.
+- **Asked for**: an enemy as one skin too, or its parts joined by texture and way of drawing with a bone's number in each corner, so that it takes some 5 to 10 draws. The renderer takes what a fighter's skin has as it is; if `MeshJoints` is to hold more bones, say so and I make the programs for it.
