@@ -22,6 +22,7 @@
 #include "pack/pack.h"
 #include "render/screen.h"
 #include "tools/script.h"
+#include "vita/source/settings.h"
 
 namespace t4r {
 void say(const char* format, ...) {
@@ -54,12 +55,15 @@ public:
     std::unique_ptr<FilmDecoder> film() override { return {}; }
     void film_sound(const s16*, size_t, int) override {}
     void film_sound_stop() override {}
+    std::vector<Setting> display() override { return settings_.lines(); } // the console's own page
+    void set_display(size_t line, int value) override { line == 9 ? void(settings_.back = value) : void(); }
     float shape() const override { return software ? 4.0f / 3 : recorder.look.shape; }
     Recorder recorder;
     bool software = false; // the core's own picture, 640 by 448, which is exact: to compare with
 
 private:
     FolderSaves saves_;
+    Settings settings_;
     NoWorkers alone_;
 };
 

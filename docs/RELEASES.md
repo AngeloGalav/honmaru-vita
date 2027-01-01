@@ -15,7 +15,7 @@ data from it. The [README](../README.md#to-play) has the steps.
 - A 16:9 picture that shows more of the stage at the sides, or the original 4:3.
 - Saves, and in the options menu settings of the port's own: picture shape, resolution, textures and filter, and a 30 fps lock
   (off at first).
-- L2 and R2 on the upper half of the rear touch pad.
+- L2 and R2 on the upper half of the rear touch pad, which can be switched off in the options.
 
 **What you need on the console**
 

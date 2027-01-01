@@ -78,7 +78,7 @@ The first start takes longer than the others: the console compiles the shaders o
 ### Controls
 
 The buttons are the PS2's. The left stick works as the directions. The Vita has no L2 and R2: they are the **upper half of the rear touch
-pad**, left and right.
+pad**, left and right. If you touch it by accident, switch it off in the options: DISPLAY, REAR TOUCH PAD.
 
 The game's own options menu has the port's settings too, among them the resolution (544, 448 or 368 lines) and a 30 fps lock that keeps
 the game's speed (off by default).

@@ -17,27 +17,12 @@
 #include "game/game.h"
 #include "gs/later.h"
 #include "render/screen.h"
+#include "settings.h"
 #include "sound_out.h"
 #include "thread.h"
 #include "tools/script.h"
 
 namespace t4r {
-
-struct Settings {
-    int shape = 0;    // 16:9, 4:3
-    int bars = 0;     // the console's place, to the sides
-    int films = 1;    // 4:3, 16:9, 16:9 cut
-    int stories = 0;  // 4:3, 16:9
-    int height = 0;   // 544 lines, 448, 368
-    int textures = 0; // full, half
-    int filter = 0;   // smooth, the console's, sharp
-    int models = 0;   // Recorder::Look::models
-    int lock = 0;     // 60 fps, 30
-    int endless = 0;
-    int fast_math = 0; // the fight's accuracy: the PS2's, or fast
-    void load(const std::string& path);
-    bool save(const std::string& path) const;
-};
 
 // The game's reads of the card, beside it.
 class CardReader final : public Reader {

@@ -1,5 +1,7 @@
 #include "pad.h"
 
+#include <atomic>
+
 #include <psp2/ctrl.h>
 #include <psp2/touch.h>
 
@@ -13,12 +15,15 @@ constexpr struct {
 } kButtons[] = {{SCE_CTRL_LTRIGGER, kL1}, {SCE_CTRL_RTRIGGER, kR1}, {SCE_CTRL_TRIANGLE, 1 << 4}, {SCE_CTRL_CIRCLE, 1 << 5}, {SCE_CTRL_CROSS, 1 << 6}, {SCE_CTRL_SQUARE, 1 << 7},
                 {SCE_CTRL_SELECT, 1 << 8}, {SCE_CTRL_START, 1 << 11}, {SCE_CTRL_UP, kUp}, {SCE_CTRL_RIGHT, kRight}, {SCE_CTRL_DOWN, kDown}, {SCE_CTRL_LEFT, kLeft}};
 constexpr int kDead = 48; // of 128
+std::atomic<bool> g_back{true};
 } // namespace
 
 void pad_open() {
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG);
     sceTouchSetSamplingState(SCE_TOUCH_PORT_BACK, SCE_TOUCH_SAMPLING_STATE_START);
 }
+
+void pad_back(bool on) { g_back = on; }
 
 u32 pad_word() {
     u32 bits = 0;
@@ -32,7 +37,7 @@ u32 pad_word() {
     bits |= (x < -kDead ? kLeft : 0u) | (x > kDead ? kRight : 0u) | (y < -kDead ? kUp : 0u) | (y > kDead ? kDown : 0u);
     // The buttons the console hasn't: the back's upper half, left and right. (Its lower half is where the hands are.)
     SceTouchData t;
-    if (sceTouchPeek(SCE_TOUCH_PORT_BACK, &t, 1) > 0)
+    if (g_back && sceTouchPeek(SCE_TOUCH_PORT_BACK, &t, 1) > 0)
         for (u32 k = 0; k < t.reportNum && k < 8; k++)
             if (t.report[k].y < 545)
                 bits |= t.report[k].x < 960 ? kL2 : kR2;
