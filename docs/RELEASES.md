@@ -26,6 +26,7 @@ data from it. The [README](../README.md#to-play) has the steps.
 **Known problems**
 
 - The Mall and Shinjuku drop a few frames where the camera sees most of the stage at once.
+- The foggy stage can slow down for a moment when thick fog fills the picture.
 - The first start is longer, as the console compiles the shaders.
 - Not every mode has been played to its end on the console.
 - It has been played on one PS Vita. Other models and the PS TV have not been tried.

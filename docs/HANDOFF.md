@@ -271,6 +271,23 @@
   - **The second helper is the suspect (inferred)**: it has core 1 with the picture's thread and goes before it (95 against 96). In `run-2e18306f` it begins in the middle of that thread's work in 296 of 300 heavy pictures of the Mall and 1,054 of 1,071 of the street. The "at work" figure of `Counters` is no proof: a light second has 98 of 3,599 us. The thread's own time has no wait for the chip in it: `vglSwapBuffers` and the fence come after.
   - **To be measured** (fight test `1eece4bf`, not installed): new columns in `frames.txt`: `over` (the second helper at work in the picture's time), `before_draws`, `stall` and `stalls` (more than 0.2 ms between two draws without the helper), and each work's `_second` (needs the timing copy's `side.h`). Trials 23, the picture's thread before the second helper, and 24, no second helper. `build/fighttest/waits.py` reads them.
   - **Verified on the console** (`run-1eece4bf`, `2:3 4:3 2:23 4:23 2:24 4:24`, no crash): the second helper is what holds it up, 7.2 of 18.3 ms in the Mall's heavy pictures and 7.6 of 18.0 on the street; other stops 0.6 and 0.5. Trials 23 and 24 are both worse than what is played (late 100 and 346, 39 and 151; as played 33 and 108). Numbers and what is asked of the core: `CORE-REQUESTS.md` 25. On the console now: this fight test.
+- **Core `0ae4522` on the console, and the fog** (`run-4a22bf06`, twelve fights in one start, 2027-01-01; no crash, closed by itself; the game `0c735364` is back, not started). The first eight start from the same random numbers as in `run-b19459a2`. Means in ms:
+
+| Fight | fps | Too long on the screen | The same before | Game | Step | Draw | GS | Picture | Draws |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Street C, two Christies | 59.9 | 1 of 2,476 | 1 | 9.9 | 7.8 | 2.0 | 5.1 | 6.9 | 271 |
+| Street C | 59.6 | 11 of 2,468 | 22 | 11.4 | 8.1 | 3.2 | 9.7 | 9.3 | 389 |
+| Street A, glass | 59.9 | 0 of 2,478 | 1 | 10.3 | 7.4 | 2.9 | 8.5 | 5.4 | 312 |
+| Mall B | 59.8 | 7 of 2,471 | 16 | 11.9 | 7.5 | 4.2 | 10.7 | 10.2 | 466 |
+| Arena | 59.9 | 0 of 2,476 | 3 | 8.6 | 4.6 | 3.9 | 8.5 | 6.7 | 366 |
+| Jungle | 59.8 | 2 of 2,476 | 1 | 9.3 | 4.7 | 4.5 | 7.7 | 5.1 | 403 |
+| Beach | 59.9 | 1 of 2,479 | 2 | 10.3 | 7.3 | 2.9 | 7.1 | 6.8 | 254 |
+| Airport | 59.7 | 6 of 2,471 | 0 | 10.8 | 7.7 | 2.9 | 8.6 | 7.6 | 377 |
+
+  - **All eight**: 28 late, before 46. The heavy pictures (600 draws or more): the Mall's B 7 of 558 (16 of 557), the picture's thread 15.9 (16.4); the street's C 10 of 368 (20 of 366), 16.8 (17.4). The helpers' stage 2.8 and 3.7 (3.5 and 4.6), rigs 2.2 and 2.5 (2.6 and 2.6). One run each.
+  - **Christie's chains**: waited for over 2 ms in 0 of 2,476 pictures (146), 0.8 at most (4.8). Her heavy view did not come up, 566 draws at most.
+  - **The fog on one way: not proven.** With it and without, Kazuya 2 and 0 late, two Xiaoyus 1 and 3; the chip over 18.5 ms in 36 and 0, 90 and 78 pictures. But they are not the same fights: Kazuya's sides are swapped, and of the Xiaoyus' 2,700 pictures 53 have as many corners. None had anything like the two slow seconds of Angelo's round (the chip 10 to 11 ms behind); the most was one second with 5.4 without and 2.8 with it. It stays on: fewer passes, and the same picture.
+  - **Not the same twice, still**: a fight that comes second in a list may have the sides swapped or go another way after its start.
 - **Version 1.0.0 is being prepared** (Angelo, 2027-01-01): `VITA_VERSION` 01.00, `docs/RELEASES.md` has the notes, the README how to install. Nothing is published.
   - **The rear touch pad can be switched off** (Angelo's wish): DISPLAY, REAR TOUCH PAD; `Settings::back`, `pad_back`. The page's lines are in `vita/source/settings.h` now, and `tools/view.cpp` shows the same page. **Verified (PC)**: eleven lines fit, the line switches. **Not tried on the console.** The game `build/game-100` = `7946fb9e`, not installed.
   - **The data made anew from the disc in a clean clone** (`build/fresh/honmaru-vita`, commit `40513b5`): `tekken4.pak`, `backdrop.bin`, `title.bin`, `title2.bin`, `waves.bin` and 20 of 27 films the same to the byte as what is on the console; the other 7 differ a little in size (the encoder works with four threads), with the same pictures, sound and length by `ffprobe`. The PC's tools were copied there, so the making of the Docker image (`docker/host.Dockerfile`) was not tried.
