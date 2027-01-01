@@ -13,15 +13,17 @@ reads the result: some 730 MB, where the disc is 2.7 GB.
 ## State
 
 The game runs on a real PS Vita at an almost locked **60 fps**, at the screen's native resolution of 960 × 544, with all of the game's
-effects preserved. The menus, the fights, Tekken Force and the films work. It is still work in progress.
+effects preserved. The menus, the fights, Tekken Force and the films work. What is new in a version is in
+[docs/RELEASES.md](docs/RELEASES.md).
 
 **For that speed, install the CapUnlocker plugin.** It opens the Vita's fourth processor core to the game, which gives it part of its
 work, such as the fighters' cloth. The game runs without it too, but slower.
 
 **Known to be wrong**
 
-- The Mall and Shinjuku still slow down at times, Shinjuku most when the phone booths' glass breaks.
-- In the Mall, a piece of the fountain's water is missing.
+- The Mall and Shinjuku still drop a few frames where the camera sees most of the stage at once.
+
+It has been played on one PS Vita. Other models and the PS TV have not been tried; the PS TV has no rear touch pad for L2 and R2.
 
 [docs/HANDOFF.md](docs/HANDOFF.md) has every measurement and what was tried, the newest first.
 
@@ -47,14 +49,36 @@ compiler alone is 2.2 GB).
 
 ## To play
 
-On a PC with Docker, in a clone with its submodule (`git clone --recursive`):
+**You need**
 
-1. `./pack.sh "<your disc image>"` makes the console's data from your disc.
-2. `vita/build.sh` makes `build/vita/vita/honmaru.vpk`.
-3. Copy the folder `build/card/honmaru` to `ux0:data/`, so that `ux0:data/honmaru/tekken4.pak` is there, and install the `.vpk`.
+- A PS Vita with homebrew enabled, VitaShell, and 1 GB free on `ux0:`.
+- `ur0:data/libshacccg.suprx`, Sony's shader compiler, which many homebrew games ask for. The game says so if it is missing.
+- **Recommended**: the CapUnlocker plugin, for good performance (above).
+- Your own image of the disc: PS2, NTSC-U, `SLUS-20328`. No other release works.
+- A Linux PC with Docker and git, to make the game's data from your disc. Nothing else is installed on it.
 
-The console needs homebrew enabled and `ur0:data/libshacccg.suprx`, Sony's shader compiler. **Recommended**: the
-CapUnlocker plugin, for good performance (above).
+**1. Make the data, on the PC**
+
+```sh
+git clone --recursive https://github.com/AngeloGalav/honmaru-vita.git
+cd honmaru-vita
+./pack.sh "/path/to/your/disc.iso"
+```
+
+The result is the folder `build/card/honmaru`. The first time, it also builds a Docker image with the tools.
+
+**2. Copy it to the console.** With VitaShell, over USB or FTP, copy the folder to `ux0:data/`, so that
+`ux0:data/honmaru/tekken4.pak` is there.
+
+**3. Install the application.** Take `honmaru.vpk` from the [releases](https://github.com/AngeloGalav/honmaru-vita/releases), or build it
+yourself with `vita/build.sh` (it makes `build/vita/vita/honmaru.vpk`). Open it in VitaShell.
+
+The first start takes longer than the others: the console compiles the shaders once and keeps them.
+
+### Controls
+
+The buttons are the PS2's. The left stick works as the directions. The Vita has no L2 and R2: they are the **upper half of the rear touch
+pad**, left and right.
 
 The game's own options menu has the port's settings too, among them the resolution (544, 448 or 368 lines) and a 30 fps lock that keeps
 the game's speed (off by default).

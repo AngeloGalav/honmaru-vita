@@ -3,7 +3,7 @@ include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
 set(VITA_APP_NAME "Tekken 4")
 set(VITA_TITLEID "HNMR00004")
-set(VITA_VERSION "00.10")
+set(VITA_VERSION "01.00")
 set(VITAGL ${CMAKE_SOURCE_DIR}/build/deps/vitagl) # made by vita/build.sh
 
 add_executable(honmaru
