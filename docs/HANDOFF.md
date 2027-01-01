@@ -271,6 +271,24 @@
   - **The second helper is the suspect (inferred)**: it has core 1 with the picture's thread and goes before it (95 against 96). In `run-2e18306f` it begins in the middle of that thread's work in 296 of 300 heavy pictures of the Mall and 1,054 of 1,071 of the street. The "at work" figure of `Counters` is no proof: a light second has 98 of 3,599 us. The thread's own time has no wait for the chip in it: `vglSwapBuffers` and the fence come after.
   - **To be measured** (fight test `1eece4bf`, not installed): new columns in `frames.txt`: `over` (the second helper at work in the picture's time), `before_draws`, `stall` and `stalls` (more than 0.2 ms between two draws without the helper), and each work's `_second` (needs the timing copy's `side.h`). Trials 23, the picture's thread before the second helper, and 24, no second helper. `build/fighttest/waits.py` reads them.
   - **Verified on the console** (`run-1eece4bf`, `2:3 4:3 2:23 4:23 2:24 4:24`, no crash): the second helper is what holds it up, 7.2 of 18.3 ms in the Mall's heavy pictures and 7.6 of 18.0 on the street; other stops 0.6 and 0.5. Trials 23 and 24 are both worse than what is played (late 100 and 346, 39 and 151; as played 33 and 108). Numbers and what is asked of the core: `CORE-REQUESTS.md` 25. On the console now: this fight test.
+- **Core `e223634` on the console** (`run-b19459a2`, eight fights in one start, 2027-01-01; no crash, closed by itself; the game `0c735364` is there now, not started). Means in ms:
+
+| Fight | fps | Too long on the screen | Game | Step | Draw | GS | Picture | Draws |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Street C, two Christies | 59.9 | 1 of 2,476 | 9.7 | 7.1 | 2.5 | 5.4 | 6.0 | 271 |
+| Street C | 59.4 | 22 of 2,457 | 11.9 | 8.2 | 3.6 | 10.0 | 9.9 | 390 |
+| Street A, glass | 59.9 | 1 of 2,478 | 10.7 | 7.5 | 3.1 | 8.6 | 5.6 | 312 |
+| Mall B | 59.5 | 16 of 2,463 | 12.3 | 7.4 | 4.8 | 10.0 | 9.8 | 466 |
+| Arena | 59.9 | 3 of 2,472 | 9.1 | 4.8 | 4.2 | 8.3 | 6.8 | 366 |
+| Jungle | 59.9 | 1 of 2,479 | 10.9 | 6.4 | 4.4 | 10.3 | 9.7 | 434 |
+| Beach | 59.9 | 2 of 2,478 | 10.3 | 6.8 | 3.4 | 7.1 | 4.1 | 251 |
+| Airport | 59.9 | 0 of 2,479 | 11.8 | 7.5 | 4.2 | 9.2 | 8.5 | 379 |
+
+  - **Not the same fights as in `run-ea790162`**: the random numbers were not fixed there. Whole fights of the two are not to be compared; those from here on are.
+  - **The falls are mended**: in the ten of the Jungle's fight the step is 8 to 10.4 at the splash, before 12 to 17; the game 17.6 at most, before 25. The drawing waits up to 1.1 for `nodes` and does up to 2.8 of it itself.
+  - **Two Christies**: the wait for `pose` is gone (2.35 before, under 0.1 now), 0.27 for `chains` in the mean, 2.1 or more in one picture of twenty, 4.8 at most. This fight had no picture with 600 draws (566 at most), so the heavy view with her is **not timed**.
+  - **What is late still is the heavy views, by the picture's thread**: with 600 draws or more 17.4 in the street's C (20 of 366 late) and 16.4 in the Mall's B (16 of 557), 7.4 and 6.7 of it the second helper. Elsewhere 10 of some 17,000 are late.
+  - **A change of the program is dear (a fit, so inferred)**: over all 18,072 pictures 3.6 us a draw and 9.4 more where the program changes; stage by stage a draw with another program comes to 12 to 23 us, one with the same to less in every stage. The heavy pictures have 444 changes in 678 draws. **Next**: fewer programs, or cheaper changes.
 - **Core `e223634` is in** (Angelo, 2027-01-01): both fighters' chains after the poses (item 35), a splash's droplets made by the helpers (37). The list of works is the same. **Verified (PC)**: ten stages, seven pictures each, two Xiaoyus, both helpers on: 70 of 70 the same to the byte, as many draws. **Not timed.** Ready, not installed: the fight test `b19459a2` (`build/timed/ready-e22`), the game `build/game-e22` = `0c735364`.
   - **To be looked at in its times** (`tools/fights.txt`): two Christies in the street's C, `pose_wait` (2.9 in the heavy pictures), `chains` and who waits for it at the drawing's start; the Jungle's falls, `step`, `nodes_wait`, `sprites_wait`.
   - **What a change of the program costs the picture's thread**: unknown; `turns` in the times counts them now, for a fit of `picture` less `over` against `draws` and `turns`. In one picture of the Mall 714 draws had some 372 changes; the solid draws stand in short runs (353 in all, 47 the longest), so to sort those gains little.
