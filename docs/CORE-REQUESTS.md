@@ -355,3 +355,18 @@ Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly 
 - 356 and 222 calls of `copy_image` in the 30 fields, none without a hit; most of it comes from `load_clut`. The painter gets 4,096 to 12,288 new texels in most pictures with sparks, none in the others: the animation's 64 x 64 pictures one after the other (**inferred** from their size).
 - **Asked for**: the sparks' pictures as materials, as the fighters' and the stage's are, so that neither the simulated memory nor a new image is needed in each field.
 - **What speaks against it being all**: in the console's automatic fights a hit made the GS's thread 0.3 ms longer at most (means of 24 pictures after a hit and 18 before, eight fights). In the beach fight Angelo played (files 33 and 32, 130 seconds on end) the game's thread was at 16.8 ms all the time and at 18 to 20 in the slow seconds.
+
+## 37. A hard fall into the water: the droplets' making takes 6 to 9 ms for three pictures - open, 2027-01-01
+
+- **Seen** by Angelo in the Jungle: it drops only when a fighter falls hard on the water; the small splashes are fine.
+- **Timed on the console** (`tools/splashes.py` on stage 3 of `run-e212bca0`, `run-3177f2e1` and `run-2e18306f`, two Xiaoyus; 7 to 8 big splashes in each fight): the loose corners go from some 1,500 to 4,000 to 5,100 within four pictures. **In the first three of them the step is 12 to 17 ms in place of 8**, the whole game 16 to 20.5. Picture by picture, step and corners, of the first splash in each:
+
+| | Before | 1st | 2nd | 3rd | 4th | 5th |
+| --- | --- | --- | --- | --- | --- | --- |
+| `e212bca0` | 7.7, 1,614 | 16.7, 2,964 | 14.1, 3,942 | 11.9, 4,638 | 8.8, 4,818 | 10.0, 4,902 |
+| `3177f2e1` | 7.6, 1,464 | 13.8, 2,814 | 14.8, 3,792 | 11.9, 4,488 | 9.7, 4,668 | 9.1, 4,752 |
+| `2e18306f` | 7.8, 1,578 | 14.6, 2,928 | 13.5, 3,906 | 11.7, 4,602 | 8.4, 4,782 | 8.1, 4,866 |
+
+- So it is the droplets' **making**, 110 to 230 new ones in such a picture (at six corners each), some 30 us apiece; that they are there costs 1 ms or so a picture afterwards. The drawing does not jump. In these fights nearly all were still in time, as some pictures are in hand; with heavier fighters, or a second splash behind, they are not.
+- **Unknown**: the routine, and whether the fall itself has a part in it. Nothing of it was isolated on a PC: `play` and `view` are not at the same moment of the fight at the same frame. To see one: `view --stage 3 --place 0 --kind 1 --files 28,28 --at 90 --frames 900 --draw 4 --shots 880,888,896`.
+- **Asked for**: make a droplet for a fraction of it, or let a helper fill them in, as it does their moving.
