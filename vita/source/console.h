@@ -195,6 +195,7 @@ private:
     Settings settings_;
     honmaru::Setup setup_; // for the tests: nothing
     honmaru::Fights fights_; // and these one after the other
+    std::atomic<bool> heavy_{false}; // the last picture had many draws
     CardSaves saves_;
     NoWorkers alone_;
     Recorder recorder_;

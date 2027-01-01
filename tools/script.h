@@ -281,11 +281,11 @@ struct Setup {
 };
 
 // Fights one after the other in one start, each from a line: a name, the kind of game, the stage, the two files and, if wanted, the place (A, B, C: 0 to 2, -1 any) and how
-// many frames apart what breaks in the picture breaks (0: nothing). `#` begins a remark.
+// many frames apart what breaks in the picture breaks (0: nothing), and the trial. `#` begins a remark.
 struct Fights {
     struct One {
         std::string name;
-        int kind = 1, stage = 0, files[2] = {28, 28}, place = -1, breaks = 0;
+        int kind = 1, stage = 0, files[2] = {28, 28}, place = -1, breaks = 0, trial = 3; // trial: of the console's test, what is done otherwise than in the game (console.cpp)
     };
     std::vector<One> list;
     size_t now = 0;
@@ -297,7 +297,7 @@ struct Fights {
             at = end + 1;
             char name[40] = {};
             One one;
-            if (line[0] != '#' && std::sscanf(line.c_str(), "%39s %d %d %d %d %d %d", name, &one.kind, &one.stage, &one.files[0], &one.files[1], &one.place, &one.breaks) >= 5)
+            if (line[0] != '#' && std::sscanf(line.c_str(), "%39s %d %d %d %d %d %d %d", name, &one.kind, &one.stage, &one.files[0], &one.files[1], &one.place, &one.breaks, &one.trial) >= 5)
                 one.name = name, list.push_back(one);
         }
     }

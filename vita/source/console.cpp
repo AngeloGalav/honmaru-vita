@@ -395,6 +395,7 @@ void Console::write_pictures() {
 #ifdef HONMARU_FIGHT_TEST
         static u32 written = 0;
         FrameTime& it = g_times.of(written++);
+        heavy_ = f.draws.size() >= 550;
         it.way = u32(g_way), it.gs = spent, it.gs_at = t0, it.sound = sound_.spent - sound_before, it.draws = u32(f.draws.size()), it.corners = f.used, it.made = u32(f.made.size()), it.flat = 0;
         for (const Draw& d : f.draws)
             it.flat += !d.mesh;
@@ -464,6 +465,11 @@ u32 Console::second_takes() {
 #ifdef HONMARU_FIGHT_TEST
     if (g_trial == 25) // 25: as 3, and it takes all, as before 2026-12-31
         return ~0u;
+    // 33: as 3, but after a picture with many draws the second helper leaves the stage to the first one, which has time left there: it stands in the picture's
+    // thread's way. 34: and the chains.
+    constexpr u32 kStage = 1u << Side::kStage | 1u << Side::kLate;
+    if ((g_trial == 33 || g_trial == 34) && heavy_)
+        return ~(1u << Side::kCloth | kStage | (g_trial == 34 ? 1u << Side::kChains : 0));
 #endif
     return ~(1u << Side::kCloth);
 }
@@ -754,7 +760,7 @@ void Console::run() {
         static u32 fought = 0, turned = 0, way = 0, launched = 0;
         const bool several = !fights_.list.empty();
         if (several && !launched && fields >= 90) // the next of them
-            setup_ = fights_.begin(game_->ram(), int(fields)), launched = now_us(), say("fight test: launches %s, %u of %u", fights_.list[fights_.now].name.c_str(), unsigned(fights_.now + 1), unsigned(fights_.list.size()));
+            g_trial = fights_.list[fights_.now].trial, setup_ = fights_.begin(game_->ram(), int(fields)), launched = now_us(), say("fight test: launches %s, %u of %u, trial %d", fights_.list[fights_.now].name.c_str(), unsigned(fights_.now + 1), unsigned(fights_.list.size()), g_trial);
         const bool in_fight = game_->mode() == 4 && fight && (!several || fought || (launched && int(fields) > setup_.at + 5 && rd32(game_->ram(), 0x357D44) == 13));
         if (const u32 t = now_us(); (in_fight && !fought) || (in_fight && t - turned >= 2000000)) {
             const bool begins = !fought;

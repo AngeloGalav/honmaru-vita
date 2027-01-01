@@ -1,0 +1,7 @@
+# Trials 33 and 34 against the game's own way (3), in the two heaviest fights (docs/HANDOFF.md, 2027-01-01). As tools/fights.txt, and the trial at the end.
+mall-b 1 2 28 28 1 0 3
+mall-b-33 1 2 28 28 1 0 33
+mall-b-34 1 2 28 28 1 0 34
+christies 1 4 32 32 2 0 3
+christies-33 1 4 32 32 2 0 33
+christies-34 1 4 32 32 2 0 34
