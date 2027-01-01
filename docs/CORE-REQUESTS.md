@@ -297,7 +297,7 @@ Angelo, playing `772c46fe` from stage 12 to 15: 22 fps in the fortress for as lo
 - **Asked for**: that such a mesh is known by its headers too, or that the people's meshes are looked at anew when their images come (`draw_queued`, and the preparation's `rest`). Please see whether `has` and `add_rig`, which go by sums of some words too, can miss the same.
 - **Fixed in `d5c41ae`, timed on the console** (`run-d68ab73b`, 12 to 15 played through): 59.8 fields a second in 15 (51.3), nothing by the strip, the GS's thread at most 10.0 ms (43.9). 25 late pictures are left in 15; at picture 8664 the game's thread had 34.0 ms.
 
-## 33. The street and the Mall: small pieces drawn one by one - open, 2026-12-31
+## 33. The street and the Mall: small pieces drawn one by one - in `1f2001f`, merged, not timed yet, 2027-01-01
 
 Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly when a phone booth's glass breaks. **Counted on a PC**, not timed on the console yet (trial 32 will).
 
@@ -317,12 +317,12 @@ Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly 
   - The people are 8,026 triangles, nearly the two fighters' 8,500. On the console their own work (`people`) is 0.3 to 0.5 ms a picture in the fifth of a street fight that has the most of it.
 - **Asked for**: the game's drawing after a break first; join a broken object's pieces that are drawn alike, and see whether the Mall's small parts can share draws.
 
-## 34. The Mall's fountain has black holes - open, 2026-12-31
+## 34. The Mall's fountain has black holes - done (`1f2001f` and `cut_out` here), verified on a PC, 2027-01-01
 
 - **Verified on a PC**, in the exact drawing (`--no-meshes`) and in ours: `view --stage 2 --place 0 --kind 1 --files 28,28 --at 90 --frames 1301 --draw 4 --shots 1000,1300`. Beside the round floor a piece of the water's surface is missing, a black shape with straight edges; in picture 1440 the green of something behind shows through.
 - **Unknown**: whether it was there before `18059fd` (the fountain in one list), and whether the original has it.
 
-## 35. Christie: her swinging chains take four to six times another fighter's - open, 2026-12-31
+## 35. Christie: her swinging chains take four to six times another fighter's - in `1f2001f`, merged, not timed yet, 2027-01-01
 
 - **Seen** by Angelo in play, as her or against her. **On the console** (game `ecc9f7f7`, core `d5c41ae`, played, one log; medians of a second's): airport, Kazuya against Christie (files 56 and 32): the game 16.9 ms, its routines 13.7, 58.5 fields a second, 94 pictures too long in 47 seconds; Kazuya against Steve (56 and 64): 14.6, 10.3, 59.9, 1 in 14 seconds. Drawing 3.2 and 3.1: the same. Two Christies on the beach (33 and 32): 16.7, 13.5, 59.1, 102 in 73 seconds. Different fights, so only the size of it counts.
 - **Counted on a PC** (callgrind, two of the same file in stage 9, the four fields from 1,000 on, no helper; `build/count/chg.sh` here; thousands of instructions a field):
@@ -337,7 +337,7 @@ Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly 
 - So she has some 90 joints that swing, others 16 to 22; most likely her braids (**inferred**, not looked at). Of file 33 `chains` is 27% of everything. On a PC the matrix products and `ee::div` are not the console's, so the shares there may differ. Her draws are nothing special: 605 to 611 for two, two Xiaoyus 653.
 - **Asked for**: make `chains` cheaper (roots, divisions and `vec_mat` lead in it), or give it to a helper as the cloth is, if nothing in the same field reads its joints before the drawing.
 
-## 36. A hit's sparks go through the simulated GS memory, image by image - open, 2026-12-31
+## 36. A hit's sparks go through the simulated GS memory, image by image - in `1f2001f`, merged, not timed yet, 2027-01-01
 
 - **Seen** by Angelo: in practice in Shinjuku C it is slow only while somebody is hit. That session's log is gone (the console keeps two starts), so **not timed on the console**.
 - **Counted on a PC** (callgrind, practice, stage 4, fields 1,192 to 1,221, one player hitting twice against the same with nobody hitting; `build/count/cgh.sh` here; millions of instructions in the 30 fields):

@@ -196,23 +196,23 @@ u16 Recorder::texture(const std::shared_ptr<const gs::Texture>& tex, const std::
     if (t.cut >= 0) { // one made of several says it itself
         k.cut = t.cut != 0;
     } else if (k.low <= 2 && k.high >= 128 && !t.opaque && !t.blocks) {
-        size_t clear = 0, solid = 0, all = t.packed ? size_t(t.w) * size_t(t.h) : t.idx.empty() ? t.rgba.size() : t.idx.size();
-        const auto count = [&](u32 c) { clear += c >> 24 <= 2, solid += c >> 24 >= 128; };
-        if (t.packed) {
-            for (size_t b = 0; b < all / 8; b += 2) { // the first level's
+        static thread_local std::vector<u8> kinds; // gs::Texture::cut_out's, a texel each
+        const auto kind = [](u32 c) { return u8(c >> 24 <= 2 ? 0 : c >> 24 >= 128 ? 2 : 1); };
+        kinds.assign(size_t(t.w) * size_t(t.h), 0);
+        if (t.packed) { // the first level's blocks, row by row
+            const size_t across = size_t(t.w + 3) / 4, down = size_t(t.h + 3) / 4;
+            for (size_t b = 0; b < across * down; b++) {
                 u32 texels[16];
-                gs::unpack_block({t.packed->blocks[b], t.packed->blocks[b + 1]}, texels);
-                for (const u32 c : texels)
-                    count(c);
+                gs::unpack_block({t.packed->blocks[2 * b], t.packed->blocks[2 * b + 1]}, texels);
+                for (size_t i = 0; i < 16; i++)
+                    if (const size_t x = b % across * 4 + i % 4, y = b / across * 4 + i / 4; x < size_t(t.w) && y < size_t(t.h))
+                        kinds[y * size_t(t.w) + x] = kind(texels[i]);
             }
-        } else if (t.idx.empty()) {
-            for (const u32 c : t.rgba)
-                count(c);
         } else {
-            for (const u8 i : t.idx)
-                count((*pal)[i]);
+            for (size_t i = 0; i < kinds.size(); i++)
+                kinds[i] = kind(t.idx.empty() ? t.rgba[i] : (*pal)[t.idx[i]]);
         }
-        k.cut = clear * 4 >= all || (clear > 0 && solid * 10 >= all * 7);
+        k.cut = gs::Texture::cut_out(kinds, t.w, t.h);
     }
     const bool half = now_half_ && t.w >= 64 && t.h >= 64 && !smooth && !t.blocks && !t.packed;
     k.bytes = t.packed ? t.packed->blocks.size() * 8 : t.blocks ? size_t(t.w) * size_t(t.h) / 2 : size_t(t.w) * size_t(t.h) * 4 >> (half ? 2 : 0);

@@ -704,7 +704,7 @@ void Console::run() {
         } else if (const honmaru::Fighters now(game_->ram()); (game_->mode() == 4) != fight || !(now == fighters)) {
             fight = game_->mode() == 4, fighters = now;
             if (fight)
-                say("fight: the files of the fighters %d and %d, stage %u", now.files[0], now.files[1], unsigned(rd32(game_->ram(), 0x36C578)));
+                say("fight: the files of the fighters %d and %d, stage %u", now.files[0], now.files[1], unsigned(rd32(game_->ram(), 0x357D5C)));
         }
         if (const u32 all = now_us() - since; all >= (game_->mode() == 4 ? 1000000u : 5000000u)) { // a fight changes fast
             const u32 n = std::max<u32>(1, shown_.exchange(0));
