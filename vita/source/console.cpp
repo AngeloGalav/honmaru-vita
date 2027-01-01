@@ -76,7 +76,7 @@ bool Settings::save(const std::string& path) const {
 static constexpr u32 kTestSeconds = 45; // of the fight: its whole test
 // What is tried, by the fifth number of fight.txt and the way of these two seconds: docs/HANDOFF.md, 2026-12-26.
 static FrameTimes g_times;
-static int g_trial = 0; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light; 5: as 3, and what each sort of layer costs the chip, once, 15 s into the fight; 6: as 3, small effects from 1.6 and from 3.2 pictures of them in turns; 7: as 3, Look::lifts on and off in turns; 8: as 3, the second helper on and off in turns; 9: as 3, Look::moving on and off in turns; 10: as 3, Look::gathers on and off in turns; 11: as 3, and the layers' costs in two pictures (costs_now)
+static int g_trial = 3; // 0: nothing of what is tried, and Screen::lean in turns; 1: the core's solid parts, and fast math in turns; 2: these, and small effects in turns; 3: all of it as it is played, nothing in turns; 4: the same without small fog and light; 5: as 3, and what each sort of layer costs the chip, once, 15 s into the fight; 6: as 3, small effects from 1.6 and from 3.2 pictures of them in turns; 7: as 3, Look::lifts on and off in turns; 8: as 3, the second helper on and off in turns; 9: as 3, Look::moving on and off in turns; 10: as 3, Look::gathers on and off in turns; 11: as 3, and the layers' costs in two pictures (costs_now)
 static std::atomic<int> g_way{0};
 // Trial 11: what each sort of layer costs the chip in two pictures of the fight, by their number after the first hit (the sixth and seventh numbers of
 // fight.txt: the fight is the same each time), or, where these are 0, in the first ones that the chip is slow with, some seconds apart.
@@ -241,10 +241,10 @@ bool Console::open(std::string& err) {
     }
 #ifdef HONMARU_FIGHT_TEST
     // fights.txt: several, one after the other, all of it as it is played (trial 3); the times of each in fights/<its name>.txt, and fights/over at the end.
-    if (Bytes text; setup_.kind < 0 && read_file(kData + "/fights.txt", text)) {
+    if (Bytes text, one; !read_file(kData + "/fight.txt", one) && read_file(kData + "/fights.txt", text)) { // (setup_ has the fight of a start without either)
         fights_.read(std::string(text.begin(), text.end()));
         if (!fights_.list.empty())
-            g_trial = 3, tries(recorder_.look), setup_.kind = 1, setup_.stage = 0, setup_.at = 1 << 30, sceIoMkdir((kData + "/fights").c_str(), 0777), say("fight test: %u fights by fights.txt", unsigned(fights_.list.size()));
+            g_trial = 3, tries(recorder_.look), setup_ = {}, setup_.kind = 1, setup_.at = 1 << 30, sceIoMkdir((kData + "/fights").c_str(), 0777), say("fight test: %u fights by fights.txt", unsigned(fights_.list.size()));
     }
 #endif
 #ifdef HONMARU_STRAIGHT

@@ -17,7 +17,10 @@ trap '$C rm $D/fights.txt 2>/dev/null || true' EXIT # or the next start would pl
 again $C upload "$FROM"
 for n in "${NAMES[@]}"; do $C rm "$D/fights/$n.txt" 2>/dev/null || true; done; $C rm $D/fights/over 2>/dev/null || true # the last test's
 again $C put "$TO/fights.txt" $D/fights.txt
-again $C run; sleep $((N * 55))
+again $C run; sleep 25
+again $C log "$TO"
+grep -a "fights by fights.txt" "$TO/honmaru.log" || { echo "the test did not take the list: stopped" >&2; $C stop; exit 1; }
+sleep $((N * 55 - 25))
 OVER=1
 for _ in $(seq $((N * 7 + 6))); do # only a folder's list is asked for, which costs the fight next to nothing; 2 minutes a fight at most
     if $C ls $D/fights 2>/dev/null | grep -aq " over$"; then OVER=0; break; fi
