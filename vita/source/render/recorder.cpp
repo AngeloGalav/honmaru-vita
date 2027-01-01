@@ -1681,10 +1681,42 @@ void Recorder::small_ones(Frame& f) {
     }
 }
 
+// Fog behind a fighter, the fighter's hair, fog before it: each run was a way of its own to the small picture and back, which costs the chip more than what is
+// drawn there (the foggy stage: 9 passes in place of 7). The second run is drawn on the first one's way, into a picture of its own, and laid over the hair
+// where it belongs. The one thing it doesn't know is the depth the hair leaves: it lies over that too. Only for parts that blend, and few.
+void Recorder::one_trip(Frame& f) {
+    const auto& all = f.draws;
+    const size_t n = all.size();
+    for (size_t k = 0; k < n; k++) {
+        if (!all[k].small)
+            continue;
+        size_t a = k;
+        while (a < n && all[a].small && all[a].target == all[k].target)
+            a++;
+        size_t b = a;
+        bool may = true;
+        while (b < n && !all[b].small && may)
+            may = all[b].target == all[k].target && all[b].blend && !all[b].copy && all[b].depth >= 2 && (all[b].skin || !all[b].depth_write) && b - a < 24, b++;
+        size_t c = b;
+        while (c < n && all[c].small && all[c].target == all[k].target)
+            c++;
+        if (may && b > a && c > b) {
+            for (size_t i = b; i < c; i++)
+                f.draws[i].second = true;
+            f.draws[b - 1].lays = true;
+            std::rotate(f.draws.begin() + ptrdiff_t(a), f.draws.begin() + ptrdiff_t(b), f.draws.begin() + ptrdiff_t(c));
+            return; // there is one such picture
+        }
+        k = a - 1;
+    }
+}
+
 void Recorder::end(const float fade[3], float amount, bool last_again) {
     Frame& f = *to_;
     shadows_first(f);
     small_ones(f);
+    if (look.one_trip)
+        one_trip(f);
     for (TargetSize& t : targets_)
         t.half = look.small_shadows && (t.key == 0x1DB || t.key == 0x1001DB || t.key == 0x15B); // the last: what the arena's screens show
     f.targets = targets_;

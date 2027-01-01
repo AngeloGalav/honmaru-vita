@@ -611,27 +611,29 @@ void Screen::targets(const Frame& f) {
         t.fresh |= want.wipe;
         if (want.key == 0 && want.depth && (less_.w != t.w || less_.h != t.h || less_.shift != small_shift)) { // now, as there is room for it
             make(less_, {~1u, t.w, t.h, true, false, true}, small_shift);
+            make(more_, {~2u, t.w, t.h, true, false, true}, small_shift);
         }
     }
 }
 
 // Draws go on in the small picture: clear, and of each four pixels as deep as the farthest is so far. By the nearest a dark edge stands round the
 // fighters in the fog.
-void Screen::begin_small(Target& t, const s16 (&box)[4]) {
+void Screen::begin_small(Target& t, const s16 (&box)[4], bool second) {
     // Laid over the picture with a pixel of the small one more on each side, for the filter; begun with two more than that, which it may ask.
     const float one = float(1 << less_.shift);
     for (int k = 0; k < 2; k++)
         for (int i = 0; i < 4; i++) {
             const float size = float(i % 2 ? t.h : t.w), at = float(box[i]) + (i < 2 ? -one : one) * (k ? 3 : 1), whole = one * (i < 2 ? std::floor(at / one) : std::ceil(at / one));
-            (k ? begun_box_ : laid_box_)[i] = std::clamp(whole / size, 0.0f, 1.0f);
+            (k ? begun_box_ : second ? more_box_ : laid_box_)[i] = std::clamp(whole / size, 0.0f, 1.0f);
         }
     if (!seen_)
         glGenTextures(1, &seen_);
     unsigned depth = seen_;
     float u = 1;
 #ifdef __vita__
-    glBindTexture(GL_TEXTURE_2D, seen_); // t is bound
-    vglTexImageDepthBuffer(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, seen_); // t is bound; for a second run it is known already
+    if (!second)
+        vglTexImageDepthBuffer(GL_TEXTURE_2D);
     // vitaGL takes its rows for as long as the picture is wide; they are whole tiles.
     SceGxmTexture* const is = vglGetGxmTexture(GL_TEXTURE_2D);
     const int row = (t.w + SCE_GXM_TILE_SIZEX - 1) & ~(SCE_GXM_TILE_SIZEX - 1);
@@ -640,7 +642,7 @@ void Screen::begin_small(Target& t, const s16 (&box)[4]) {
 #else
     depth = t.depth;
 #endif
-    bind(less_, false, false);
+    bind(second ? more_ : less_, false, false);
     glUseProgram(shrink_.id);
     glUniform4f(shrink_.fog, u, 1, float(1 << less_.shift) * 0.25f * u / float(t.w), float(1 << less_.shift) * 0.25f / float(t.h));
     glBindTexture(GL_TEXTURE_2D, depth);
@@ -653,13 +655,17 @@ void Screen::begin_small(Target& t, const s16 (&box)[4]) {
 // Its colours come on top of what its alpha leaves of the target's.
 void Screen::lay_small(Target& t, bool old, bool kept) {
     bind(t, old, kept);
+    lay(less_, laid_box_);
+}
+
+void Screen::lay(const Target& small, const float (&box)[4]) {
     glUseProgram(lay_.id);
-    glBindTexture(GL_TEXTURE_2D, less_.tex);
+    glBindTexture(GL_TEXTURE_2D, small.tex);
     glDisable(GL_SCISSOR_TEST), glDisable(GL_DEPTH_TEST), glEnable(GL_BLEND);
     glDepthMask(GL_FALSE);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
     glBlendFuncSeparate(GL_ONE, GL_SRC_ALPHA, GL_ZERO, GL_ONE), glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
-    corners_of_all(lay_, laid_box_);
+    corners_of_all(lay_, box);
 }
 
 void Screen::corners_of_all(const Program&, const float (&in)[4]) {
@@ -1058,6 +1064,8 @@ void Screen::draw(const Frame& f) {
         away = side;
     };
     plan(f);
+    bool second = false;     // and that into the second one
+    bool goes_on = false;    // the pass goes on behind something that is no draw of the list
     Target* small = nullptr; // what is drawn goes into the small picture, and then over this
 #ifdef __vita__
     u32 lap = 0, lap_beside = 0;
@@ -1071,7 +1079,8 @@ void Screen::draw(const Frame& f) {
         Target& t = targets_[d.target];
         unsigned tex = 0;
         const size_t nth = size_t(&d - f.draws.data());
-        bool laid = false; // this target's pass has begun
+        bool laid = goes_on && !d.small && !d.copy && nth && d.target == f.draws[nth - 1].target; // this target's pass has begun
+        goes_on = false;
         const u8 now = plan_[nth], before = nth ? plan_[nth - 1] : 0;
         if (small && !(d.small && small == &t)) {
             leave_out(0);
@@ -1081,7 +1090,7 @@ void Screen::draw(const Frame& f) {
             else
                 lay_small(*small, before & kNext, before & kNext);
             laid = small == &t && !(d.copy && !d.again);
-            small = nullptr, told = nullptr;
+            small = nullptr, told = nullptr, second = false;
         }
         const bool copies = d.copy && !d.again;
         if (copies || !told || told->target != d.target)
@@ -1120,6 +1129,9 @@ void Screen::draw(const Frame& f) {
         if (d.small && !small && less_.fbo) {
             leave_out(0);
             begin_small(t, d.box), small = &t, told = nullptr, clipped = ~0u;
+        } else if (small && d.second && !second && more_.fbo) {
+            leave_out(0);
+            begin_small(t, d.box, true), second = true, told = nullptr, clipped = ~0u;
         }
         const u32 key = program_key(d);
         if (!told || program_key(*told) != key) {
@@ -1376,6 +1388,11 @@ void Screen::draw(const Frame& f) {
 #endif
         stats.draws++, stats.tests += d.test != 1;
         was = told = &d, on->last = &d, on->run = run_;
+        if (d.lays && more_.fbo) {
+            leave_out(0);
+            lay(more_, more_box_);
+            told = nullptr, clipped = ~0u, goes_on = true;
+        }
     }
     if (small)
         leave_out(0), lay_small(*small, plan_.back() & kNext, plan_.back() & kNext);

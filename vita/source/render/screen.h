@@ -136,6 +136,7 @@ private:
     std::vector<Target> targets_;
     Target copy_;
     Target less_;             // what fog and light are drawn into first (Draw::small)
+    Target more_;             // and a second run of them on the same way (Draw::second)
     unsigned seen_ = 0;       // a texture that is the depth of the target they go over
     Program shrink_, lay_;    // the depth of four pixels to one; the small picture over the other
     enum Plan : u8 { kOld = 1, kNext = 2, kKept = 4, kEnds = 8 }; // of each draw: the depth before it still counts; after it; the pass that begins with it keeps its own; it is the last of its pass
@@ -143,10 +144,11 @@ private:
     std::vector<u8> live_;
     void plan(const Frame& f);
     void bind(Target& t, bool old, bool kept); // old: the depth it has still counts; kept: will still when the chip leaves it
-    void begin_small(Target& t, const s16 (&box)[4]);
+    void begin_small(Target& t, const s16 (&box)[4], bool second = false);
     void lay_small(Target& t, bool old, bool kept);
+    void lay(const Target& small, const float (&box)[4]);
     void corners_of_all(const Program&, const float (&in)[4]); // all of the target, or a part: from and to, of one // a quad over all of the target
-    float laid_box_[4] = {0, 0, 1, 1}, begun_box_[4] = {0, 0, 1, 1}; // of the small run that is drawn
+    float laid_box_[4] = {0, 0, 1, 1}, more_box_[4] = {0, 0, 1, 1}, begun_box_[4] = {0, 0, 1, 1}; // of the small run that is drawn
     std::vector<Texture> textures_;
     std::vector<u32> texels_;
     const Meshes* meshes_ = nullptr;

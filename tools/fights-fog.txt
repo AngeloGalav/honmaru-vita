@@ -1,0 +1,5 @@
+# The foggy stage as it is played, and by trial 35: each run of fog on a way of its own (docs/HANDOFF.md, 2027-01-01). Kazuya and file 17 as in Angelo's round, and two Xiaoyus.
+fog-kazuya 1 6 56 17 -1 0 3
+fog-kazuya-35 1 6 56 17 -1 0 35
+fog-xiaoyu 1 6 28 28 -1 0 3
+fog-xiaoyu-35 1 6 28 28 -1 0 35

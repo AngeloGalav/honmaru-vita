@@ -124,6 +124,7 @@ int main(int argc, char** argv) {
         else if (a == "--sheds") sheds = std::atoi(next()) != 0;
         else if (a == "--spoils") spoils = std::atoi(next()) != 0;
         else if (a == "--dense") look.dense = std::atoi(next()) != 0;
+        else if (a == "--trip") look.one_trip = std::atoi(next()) != 0;
         else if (a == "--boxes") look.boxes = std::atoi(next()) != 0;
         else if (a == "--bakes") look.bakes = std::atoi(next()) != 0;
         else if (a == "--moving") look.moving = std::atoi(next()) != 0;

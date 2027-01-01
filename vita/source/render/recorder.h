@@ -106,6 +106,8 @@ struct Draw {
     float area = 0;         // pixels of the target it covers, about, of what `small` could be: what is behind others too
     s16 box[4] = {0, 0, 32767, 32767}; // of soft sprites, and then of all of a small run in its first: where they lie, x and y, least and most, in the target's pixels
     bool small = false;     // of a run that is drawn into a smaller picture first, which then goes over this one (Recorder::small_ones)
+    bool second = false;    // small, and of a run that goes over what comes after it in the list: into a small picture of its own, on the same way there
+    bool lays = false;      // after this one that picture is laid over the target (Recorder::one_trip)
     bool dense = false;     // of a run too small for that, but many layers over a small part of the picture (Look::dense); its first has the box
     bool little = false; // leaves a depth between soft pieces, and covers next to nothing (Recorder::small_ones)
     bool copy = false;      // the source is the target itself: a copy of it as it is before the draw
@@ -273,6 +275,7 @@ public:
         bool gathers = false; // soft pieces with something little between them are one run for small_mists: slower on the console (docs/HANDOFF.md, 2026-12-28)
         bool dense = false; // runs under `worth` are drawn small too where they are deep: not measured on the console yet
         float worth = 1.6f; // from how many pictures of soft pieces small_mists draws them small
+        bool one_trip = true; // two small runs with only a fighter's see-through parts between them are drawn on one way to the small picture
         bool boxes = true;  // the way to the small picture and back is as large as what is drawn there; false: the whole picture
         bool bakes = true;  // what is only added has its strength in its corners' colours: a hit's sparks are one draw
         bool moving = true; // takes the skirts' meshes too (gs::Painter::moving)
@@ -379,6 +382,7 @@ private:
     void box_of(Draw& d, float x0, float y0, float x1, float y1) const;
     void box_of(Frame& f, size_t from, size_t to); // of a small run
     void small_ones(Frame& f);
+    void one_trip(Frame& f);
     bool may_be_small(const Draw& d) const;
     bool soft(const Draw& d) const; // the same, but for the depth it may leave
     struct Area { // a soft piece's: Draw::area
