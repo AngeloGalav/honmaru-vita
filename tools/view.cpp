@@ -207,7 +207,7 @@ int main(int argc, char** argv) {
             if (f == 90)
                 setup = fights.begin(game.ram(), f);
             if (since < 0 && f > setup.at + 5 && on)
-                since = f, std::printf("FIGHT %s begins at %d, files %d %d stage %u place %u\n", fights.list[fights.now].name.c_str(), f, Fighters(game.ram()).files[0], Fighters(game.ram()).files[1], rd32(game.ram(), 0x357D5C), rd32(game.ram(), 0x3577E0));
+                since = f, fights.same(game.ram()), std::printf("FIGHT %s begins at %d, files %d %d stage %u place %u\n", fights.list[fights.now].name.c_str(), f, Fighters(game.ram()).files[0], Fighters(game.ram()).files[1], rd32(game.ram(), 0x357D5C), rd32(game.ram(), 0x3577E0));
             if (since >= 0 && f - since >= fights_each) {
                 if (++fights.now >= fights.list.size())
                     break;
@@ -239,6 +239,8 @@ int main(int argc, char** argv) {
             std::printf("%d: mode %u stage %u.%u.%X heap %zu KB, textures %zu KB, meshes %u corners, by the strip at most %u in %u pictures\n", f, rd32(game.ram(), 0x357D38), rd32(game.ram(), 0x357D5C), rd32(game.ram(), 0x357D44), rd32(game.ram(), 0x357830), (m.uordblks + m.hblkhd) / 1024, eyes.recorder.texture_bytes() / 1024, eyes.recorder.meshes.begun * Meshes::kPart + eyes.recorder.meshes.used, slow, slow_pictures);
             slow = slow_pictures = 0;
         }
+        if (std::getenv("SAME")) // whether a fight comes out as another did: its draws, its loose corners and the random numbers' state
+            std::printf("SAME %d draws %zu corners %u state %08x\n", f, frame.draws.size(), frame.used, rd32(game.ram(), rd32(game.ram(), 0x304B94) + 0x58));
         if (std::getenv("PEOPLE")) { // the draws of those who stand behind the fight, and how many they are
             u32 theirs = 0, corners = 0, more = 0, last = ~0u;
             for (const Draw& d : frame.draws)

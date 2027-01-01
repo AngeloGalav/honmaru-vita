@@ -15,6 +15,7 @@
 #include "base/bytes.h"
 #include "fight/dispatch.h"
 #include "platform/platform.h"
+#include "sdk/rand.h"
 
 namespace honmaru {
 using t4r::u8, t4r::u16, t4r::u32;
@@ -311,6 +312,7 @@ struct Fights {
             else
                 std::copy(kept_[k].begin(), kept_[k].end(), ram.begin() + from);
         }
+        same(ram);
         const One& one = list[now];
         Setup s;
         s.kind = one.kind, s.stage = one.stage, s.at = frame, s.place = one.place, s.walks = one.kind == 9;
@@ -319,6 +321,9 @@ struct Fights {
             s.breaks = frame + 510, s.breaks_every = one.breaks;
         return s;
     }
+
+    // The game's random numbers from one and the same place, at a launch and at the fight's first picture: a fight in a list comes out the same each time.
+    static void same(std::span<u8> ram) { t4r::sdk::rand_lcg_seed(ram, 20328), t4r::wr32(ram, 0x3569D8, 1); }
 
 private:
     static constexpr std::pair<u32, u32> kTables[] = {{0x2BA620, 12 * 21}, {0x30E100, 0x1C * 112}, {0x36C520, 4 * 21}, {0x36C4B8, 4 * 26}}; // costumes, files, who and where comes next

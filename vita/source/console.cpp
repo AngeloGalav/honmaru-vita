@@ -516,7 +516,7 @@ void Console::draw_pictures() {
 #ifdef HONMARU_FIGHT_TEST
         {
             FrameTime& it = g_times.of(on_screen.given);
-            it.over = second_.busy_us(now_us()) - beside, it.before_draws = screen_.stats.before_us, it.stall = screen_.stats.stall_us, it.stalls = screen_.stats.stalls;
+            it.over = second_.busy_us(now_us()) - beside, it.before_draws = screen_.stats.before_us, it.stall = screen_.stats.stall_us, it.stalls = screen_.stats.stalls, it.turns = screen_.stats.turns;
         }
         if (!g_seen && screen_.stats.draws > 200)
             g_seen = true, say("fight test: the fight is on the screen");
@@ -764,6 +764,8 @@ void Console::run() {
         const bool in_fight = game_->mode() == 4 && fight && (!several || fought || (launched && int(fields) > setup_.at + 5 && rd32(game_->ram(), 0x357D44) == 13));
         if (const u32 t = now_us(); (in_fight && !fought) || (in_fight && t - turned >= 2000000)) {
             const bool begins = !fought;
+            if (begins && several)
+                honmaru::Fights::same(game_->ram());
             way = begins ? 0 : way ^ 1, turned = t; // tried now, another in each test: what it is, tries() has
             fought = begins ? t : fought;
             g_way = int(way);
