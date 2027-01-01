@@ -370,3 +370,10 @@ Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly 
 - So it is the droplets' **making**, 110 to 230 new ones in such a picture (at six corners each), some 30 us apiece; that they are there costs 1 ms or so a picture afterwards. The drawing does not jump. In these fights nearly all were still in time, as some pictures are in hand; with heavier fighters, or a second splash behind, they are not.
 - **Unknown**: the routine, and whether the fall itself has a part in it. Nothing of it was isolated on a PC: `play` and `view` are not at the same moment of the fight at the same frame. To see one: `view --stage 3 --place 0 --kind 1 --files 28,28 --at 90 --frames 900 --draw 4 --shots 880,888,896`.
 - **Asked for**: make a droplet for a fraction of it, or let a helper fill them in, as it does their moving.
+- **With core `1f2001f`** (`run-ea790162`, 2027-01-01): the same in all seven falls of the Jungle's fight, the step 12 to 17 in place of 8 to 9 for three pictures, the game up to 25; one of the seven had a late picture.
+
+## 38. Time in the two heaviest fights, core `1f2001f` - open, 2027-01-01
+
+- **Two Christies in the street's C**, pictures with 600 draws or more: the game 16.6 ms, of which it **waits 2.9 for the helpers' `pose`** (0.55 with two Xiaoyus), 0.5 for `rigs`; 16 of 216 late. Her `chains` are on the second helper, which holds the picture's thread up for 7.7 of its 17.5 ms.
+- **The Mall's B**, 1,485 such pictures: the picture's thread 16.6, the second helper 6.8 of it; the game 14.9; 55 late. Moving the stage off that helper made the game draw 1.5 ms of it itself, and it was no better: both helpers and the game are full there, so only less work helps.
+- **Asked for**: `pose` ready sooner with her, or a part of it done by the game while it waits; less helper work in `stage` and `rigs`.
