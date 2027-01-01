@@ -239,6 +239,14 @@ bool Console::open(std::string& err) {
         if (s.kind >= 0)
             setup_ = s, say("game: straight to a fight, by fight.txt: stage %d", s.stage);
     }
+#ifdef HONMARU_FIGHT_TEST
+    // fights.txt: several, one after the other, all of it as it is played (trial 3); the times of each in fights/<its name>.txt, and fights/over at the end.
+    if (Bytes text; setup_.kind < 0 && read_file(kData + "/fights.txt", text)) {
+        fights_.read(std::string(text.begin(), text.end()));
+        if (!fights_.list.empty())
+            g_trial = 3, tries(recorder_.look), setup_.kind = 1, setup_.stage = 0, setup_.at = 1 << 30, sceIoMkdir((kData + "/fights").c_str(), 0777), say("fight test: %u fights by fights.txt", unsigned(fights_.list.size()));
+    }
+#endif
 #ifdef HONMARU_STRAIGHT
     if (setup_.kind < 0) { // the same way, but nobody plays it for the player: the character select comes first
         static constexpr int kTo[] = {HONMARU_STRAIGHT};
@@ -639,7 +647,8 @@ void Console::run() {
 #ifdef HONMARU_FIGHT_TEST
         static int broke = setup_.broke;
         if (setup_.broke != broke)
-            broke = setup_.broke, say("fight test: something of the stage breaks, picture %d", int(given));
+            if (broke = setup_.broke; broke > 0)
+                say("fight test: something of the stage breaks, picture %d", int(given));
 #endif
         helper_.field_begins(pace.skipped());
 #ifdef HONMARU_FIGHT_TEST
@@ -742,8 +751,11 @@ void Console::run() {
         }
 #ifdef HONMARU_FIGHT_TEST
         // The fight's clock begins with its first picture. Every two seconds what is tried is the other way; what a line says is of the way in the line before.
-        static u32 fought = 0, turned = 0, way = 0;
-        const bool in_fight = game_->mode() == 4 && fight;
+        static u32 fought = 0, turned = 0, way = 0, launched = 0;
+        const bool several = !fights_.list.empty();
+        if (several && !launched && fields >= 90) // the next of them
+            setup_ = fights_.begin(game_->ram(), int(fields)), launched = now_us(), say("fight test: launches %s, %u of %u", fights_.list[fights_.now].name.c_str(), unsigned(fights_.now + 1), unsigned(fights_.list.size()));
+        const bool in_fight = game_->mode() == 4 && fight && (!several || fought || (launched && int(fields) > setup_.at + 5 && rd32(game_->ram(), 0x357D44) == 13));
         if (const u32 t = now_us(); (in_fight && !fought) || (in_fight && t - turned >= 2000000)) {
             const bool begins = !fought;
             way = begins ? 0 : way ^ 1, turned = t; // tried now, another in each test: what it is, tries() has
@@ -758,7 +770,18 @@ void Console::run() {
             stage = now, say("fight test: stage %u, from picture %d on", now, int(given));
         if (stage == 15 && !last_stage && rd32(game_->ram(), 0x357D44) == 13)
             last_stage = now_us();
-        if (const u32 t = now_us(); (fought && t - fought >= (kTestSeconds + (g_trial == 11 ? 30 : g_trial == 19 ? 100 : 0)) * 1000000 && (g_trial != 31 || (last_stage && t - last_stage >= 40000000))) || t >= (g_trial == 31 ? 330000000u : 180000000u)) {
+        if (const u32 t = now_us(); (fought && t - fought >= (kTestSeconds + (g_trial == 11 ? 30 : g_trial == 19 ? 100 : 0)) * 1000000 && (g_trial != 31 || (last_stage && t - last_stage >= 40000000))) || (several ? launched && t - launched >= 120000000 : t >= (g_trial == 31 ? 330000000u : 180000000u))) {
+            if (several) {
+                const std::string& name = fights_.list[fights_.now].name;
+                say("fight test: %s: %s", name.c_str(), !fought ? "no fight came" : g_times.write(kData + "/fights/" + name + ".txt", first, given) ? "over" : "no room for its times");
+                if (++fights_.now < fights_.list.size()) {
+                    fought = launched = 0, g_first_hit = 0;
+                    continue;
+                }
+                write_file(kData + "/fights/over", {reinterpret_cast<const u8*>("over\n"), 5});
+                say("fight test: over");
+                return;
+            }
             if (fought && !g_times.write(kData + "/frames.txt", first, given))
                 say("fight test: no room for frames.txt");
             if (const u32 n = g_watch.n; n)

@@ -299,6 +299,7 @@ Angelo, playing `772c46fe` from stage 12 to 15: 22 fps in the fortress for as lo
 
 ## 33. The street and the Mall: small pieces drawn one by one - in `1f2001f`, merged, not timed yet, 2027-01-01
 
+- **Timed on the console** (`1f2001f`, 2027-01-01): Mall B step 8.0, draw 3.2, game 11.4, 15 of 2,083 too long on the screen (8 before): the picture's thread, 16 to 19 ms where 700 to 900 draws are. Glass not timed with it yet.
 Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly when a phone booth's glass breaks. **Counted on a PC**, not timed on the console yet (trial 32 will).
 
 - **To see it**: `LIST=816 view --stage 4 --place 0 --breaks 600/100 --kind 1 --files 28,28 --at 90 --frames 817 --draw 2 --solid 1` lists the draws of picture 816 (`tools/view.cpp`, `tools/script.h`). `--place` is the stage's A, B or C (`0x3577E0`), `--breaks` breaks the nearest thing.
@@ -324,6 +325,7 @@ Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly 
 
 ## 35. Christie: her swinging chains take four to six times another fighter's - in `1f2001f`, merged, not timed yet, 2027-01-01
 
+- **Timed on the console** (`1f2001f`, street C, 2027-01-01): two Christies step 12.6, draw 2.2, game 14.9; two Xiaoyus step 9.1, draw 3.0, game 12.2. With her the game waits 2.32 ms a picture for the helper's `pose` (0.35 without) and does 0.88 of it itself; `chains` is 2.69 on the helper, nothing waited for. 12% of the pictures over 16.7 ms, 17 of 2,073 too long on the screen. **Left**: that wait.
 - **Seen** by Angelo in play, as her or against her. **On the console** (game `ecc9f7f7`, core `d5c41ae`, played, one log; medians of a second's): airport, Kazuya against Christie (files 56 and 32): the game 16.9 ms, its routines 13.7, 58.5 fields a second, 94 pictures too long in 47 seconds; Kazuya against Steve (56 and 64): 14.6, 10.3, 59.9, 1 in 14 seconds. Drawing 3.2 and 3.1: the same. Two Christies on the beach (33 and 32): 16.7, 13.5, 59.1, 102 in 73 seconds. Different fights, so only the size of it counts.
 - **Counted on a PC** (callgrind, two of the same file in stage 9, the four fields from 1,000 on, no helper; `build/count/chg.sh` here; thousands of instructions a field):
 
@@ -339,6 +341,7 @@ Angelo: the Mall and Shinjuku in A, B and C still slow down, and Shinjuku badly 
 
 ## 36. A hit's sparks go through the simulated GS memory, image by image - in `1f2001f`, merged, not timed yet, 2027-01-01
 
+- **Timed on the console** (`1f2001f`, street C, 2027-01-01): after a hit step 12.7 to 12.7, draw 2.1 to 2.4, GS 9.3 to 9.9 (16 hits, two Christies); step 10.4 to 10.3, draw 3.1 to 3.5, GS 10.8 to 11.5 (11 hits, two Xiaoyus).
 - **Seen** by Angelo: in practice in Shinjuku C it is slow only while somebody is hit. That session's log is gone (the console keeps two starts), so **not timed on the console**.
 - **Counted on a PC** (callgrind, practice, stage 4, fields 1,192 to 1,221, one player hitting twice against the same with nobody hitting; `build/count/cgh.sh` here; millions of instructions in the 30 fields):
 

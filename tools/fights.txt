@@ -1,0 +1,10 @@
+# The fight test's fights, one after the other in one start (tools/fights.sh): name, kind of game (1: the computer against itself), stage, the two files,
+# the place (0 to 2: A, B, C; -1: any) and how many frames apart what breaks in the picture breaks (0: nothing).
+street-c-christies 1 4 32 32 2 0
+street-c 1 4 28 28 2 0
+street-a-glass 1 4 28 28 0 100
+mall-b 1 2 28 28 1 0
+arena 1 9 28 28 -1 0
+jungle 1 3 28 28 -1 0
+beach 1 5 28 28 -1 0
+airport 1 0 28 28 -1 0

@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/bytes.h"
 #include "fight/dispatch.h"
@@ -138,7 +139,9 @@ struct Setup {
         if (stage >= 0 && !force)
             for (u32 k = 0; k < 9; k++)
                 wr32(ram, 0x36C578 + 4 * k, u32(stage));
-        if (kind >= 0 && frame == at) {
+        const bool launch = kind >= 0 && !launched_ && frame >= at; // (a frame that is not drawn may have no call)
+        if (launch) {
+            launched_ = true;
             const u32 args[2] = {u32(kind), kind == 1 ? 0u : 1u};
             fight::dispatch_set_sp(0x01FFFF00);
             fight::dispatch(ram, 0x1DD7F8, args, 2);
@@ -156,10 +159,10 @@ struct Setup {
                 const u32 slot = again ? (own + 1) % 19 : own;
                 wr32(ram, 0x36C520 + 4 * slot, slot);
                 wr32(ram, 0x35789C, rd32(ram, 0x35789C) | 1u << slot);
-                if (frame == at && again) {
+                if (launch && again) {
                     wr32(ram, 0x2BA620 + 12 * slot, rd32(ram, costumes)); // the first one's costume too
                     wr16(ram, 0x2BA626 + 12 * slot, 1);
-                } else if (frame == at) { // this costume only, unlocked
+                } else if (launch) { // this costume only, unlocked
                     wr32(ram, costumes, rd32(ram, costumes) + 4 * rd16(ram, of + 2));
                     wr16(ram, costumes + 6, 1);
                     wr32(ram, of + 0x18, 0x1E2C88);
@@ -223,6 +226,7 @@ struct Setup {
         wr32(ram, states + 0x20 * best + 0x10, 0xFFFF), broke = frame;
         std::printf("%d: object %u of %u breaks, %.0f away\n", frame, best, n, double(least));
     }
+    bool launched_ = false;
     int came_ = 0;
     u32 stage_ = 0;
     float were_[2] = {};
@@ -274,6 +278,51 @@ struct Setup {
         for (const u32 place : {who, who + 0xE00}) // where its root and its body are
             wr32(ram, place, std::bit_cast<u32>(rdf(ram, place) + dx / far * 160)), wr32(ram, place + 8, std::bit_cast<u32>(rdf(ram, place + 8) + dz / far * 160));
     }
+};
+
+// Fights one after the other in one start, each from a line: a name, the kind of game, the stage, the two files and, if wanted, the place (A, B, C: 0 to 2, -1 any) and how
+// many frames apart what breaks in the picture breaks (0: nothing). `#` begins a remark.
+struct Fights {
+    struct One {
+        std::string name;
+        int kind = 1, stage = 0, files[2] = {28, 28}, place = -1, breaks = 0;
+    };
+    std::vector<One> list;
+    size_t now = 0;
+
+    void read(const std::string& text) {
+        for (size_t at = 0; at < text.size();) {
+            const size_t end = std::min(text.find('\n', at), text.size());
+            const std::string line = text.substr(at, end - at);
+            at = end + 1;
+            char name[40] = {};
+            One one;
+            if (line[0] != '#' && std::sscanf(line.c_str(), "%39s %d %d %d %d %d %d", name, &one.kind, &one.stage, &one.files[0], &one.files[1], &one.place, &one.breaks) >= 5)
+                one.name = name, list.push_back(one);
+        }
+    }
+    // The set-up of the fight `now`, which is launched at `frame`. What the one before changed of the game's tables is put back first.
+    Setup begin(std::span<u8> ram, int frame) {
+        using namespace t4r;
+        for (size_t k = 0; k < std::size(kTables); k++) {
+            const auto [from, size] = kTables[k];
+            if (kept_[k].empty())
+                kept_[k].assign(ram.begin() + from, ram.begin() + from + size);
+            else
+                std::copy(kept_[k].begin(), kept_[k].end(), ram.begin() + from);
+        }
+        const One& one = list[now];
+        Setup s;
+        s.kind = one.kind, s.stage = one.stage, s.at = frame, s.place = one.place, s.walks = one.kind == 9;
+        s.files[0] = one.files[0], s.files[1] = one.files[1];
+        if (one.breaks > 0)
+            s.breaks = frame + 510, s.breaks_every = one.breaks;
+        return s;
+    }
+
+private:
+    static constexpr std::pair<u32, u32> kTables[] = {{0x2BA620, 12 * 21}, {0x30E100, 0x1C * 112}, {0x36C520, 4 * 21}, {0x36C4B8, 4 * 26}}; // costumes, files, who and where comes next
+    std::vector<u8> kept_[std::size(kTables)];
 };
 
 } // namespace honmaru

@@ -84,6 +84,12 @@ int main(int argc, char** argv) {
     std::string from, pad, saves = "/tmp/view-saves", out = "build/view", shots;
     int frames = 600, mode = 2, check = -1, cost = -1, blame = -1, loose = 0, heap = 0, draws = 1, unseen = 0;
     Setup setup;
+    Fights fights;
+    int fights_each = 600;
+    if (const char* const list = std::getenv("FIGHTS"))
+        fights.read(list);
+    if (const char* const each = std::getenv("FIGHTS_EACH"))
+        fights_each = std::atoi(each);
     Recorder::Look look;
     bool software = false;
     int cover = 0; // of each so many frames, the pixels put out by each sort of draw, in pictures of the screen's size
@@ -195,6 +201,19 @@ int main(int argc, char** argv) {
     for (int f = 0; f < frames; f++) {
         game.time_picture = times && f % 50 == 0;
         eyes.recorder.begin(frame);
+        if (fights.list.size()) { // FIGHTS: a list as the console's test has it, FIGHTS_EACH frames from a fight's first picture on
+            static int since = -1;
+            const bool on = rd32(game.ram(), 0x357D38) == 4 && rd32(game.ram(), 0x357D44) == 13; // it is played
+            if (f == 90)
+                setup = fights.begin(game.ram(), f);
+            if (since < 0 && f > setup.at + 5 && on)
+                since = f, std::printf("FIGHT %s begins at %d, files %d %d stage %u place %u\n", fights.list[fights.now].name.c_str(), f, Fighters(game.ram()).files[0], Fighters(game.ram()).files[1], rd32(game.ram(), 0x357D5C), rd32(game.ram(), 0x3577E0));
+            if (since >= 0 && f - since >= fights_each) {
+                if (++fights.now >= fights.list.size())
+                    break;
+                setup = fights.begin(game.ram(), f), since = -1;
+            }
+        }
         setup.before(game.ram(), f);
         const Game::Shown shown = game.frame(scripted(pad, f) | setup.presses(game.ram(), f), setup.second(f), f % draws == 0);
         if (shown.unseen)

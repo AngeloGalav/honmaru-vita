@@ -194,6 +194,7 @@ private:
 
     Settings settings_;
     honmaru::Setup setup_; // for the tests: nothing
+    honmaru::Fights fights_; // and these one after the other
     CardSaves saves_;
     NoWorkers alone_;
     Recorder recorder_;
