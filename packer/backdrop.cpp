@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <thread>
 
@@ -11,6 +12,7 @@
 #include "disc/disc.h"
 #include "pack/backdrop.h"
 #include "pack/blocks.h"
+#include "packer/steps.h"
 
 using namespace t4r;
 
@@ -37,25 +39,22 @@ std::vector<u64> in_blocks(const BackdropPictures& all) {
     return to;
 }
 
-bool write(const std::string& path, const BackdropPictures& all, bool blocks) {
+std::string write(const std::string& path, const BackdropPictures& all, bool blocks) {
     honmaru::BackdropHead h;
     h.magic = blocks ? h.kBlocks : h.kMagic, h.frames = all.frames, h.w = all.w, h.h = all.h, h.sum = all.sum;
     const std::vector<u64> packed = blocks ? in_blocks(all) : std::vector<u64>{};
     const void* const from = blocks ? static_cast<const void*>(packed.data()) : all.px.data();
     std::FILE* f = std::fopen((path + ".part").c_str(), "wb");
-    if (!f || std::fwrite(&h, sizeof h, 1, f) != 1 || std::fwrite(from, 1, h.bytes(), f) != h.bytes() || std::fclose(f) != 0 || std::rename((path + ".part").c_str(), path.c_str()) != 0)
-        return std::perror(path.c_str()), false;
-    return true;
+    const bool whole = f && std::fwrite(&h, sizeof h, 1, f) == 1 && std::fwrite(from, 1, h.bytes(), f) == h.bytes();
+    std::error_code bad;
+    if (!f || std::fclose(f) != 0 || !whole || (std::filesystem::rename(path + ".part", path, bad), bad))
+        return "Cannot write " + path + ": is the disk full?";
+    return {};
 }
 
 } // namespace
 
-int main(int argc, char** argv) {
-    if (argc != 3)
-        return std::fprintf(stderr, "usage: honmaru-backdrop <disc image> <folder>\n"), 2;
-    Disc disc;
-    if (std::string err; !open_disc(disc, argv[1], err))
-        return std::fprintf(stderr, "%s\n", err.c_str()), 1;
+std::string honmaru::make_backdrops(const Disc& disc, const std::string& folder) {
     // Found by their headers: the one stream of 240 by 176 (docs/behaviour/menus.md section 9.15 of honmaru), and the two of 640 by 448.
     int selects = 0, titles = 0;
     for (int i = 0; i < DataBinIndex::kCount; i++) {
@@ -77,10 +76,22 @@ int main(int argc, char** argv) {
             continue;
         const BackdropPictures all = film.decoded();
         const std::string name = select ? "backdrop.bin" : titles ? "title2.bin" : "title.bin";
-        if (!write(std::string(argv[2]) + "/" + name, all, title))
-            return 1;
+        if (std::string wrong = write(folder + "/" + name, all, title); !wrong.empty())
+            return wrong;
         (select ? selects : titles)++;
         std::printf("%s: record %d, %u pictures of %u by %u\n", name.c_str(), i, all.frames, all.w, all.h);
     }
-    return selects == 1 && titles == 2 ? 0 : (std::fprintf(stderr, "%d of the select's film, %d of the title's two\n", selects, titles), 1);
+    return selects == 1 && titles == 2 ? "" : "The films behind the menus were not all found: " + std::to_string(selects) + " of 1, " + std::to_string(titles) + " of 2.";
 }
+
+#ifndef HONMARU_ONE_PROGRAM
+int main(int argc, char** argv) {
+    if (argc != 3)
+        return std::fprintf(stderr, "usage: honmaru-backdrop <disc image> <folder>\n"), 2;
+    Disc disc;
+    if (std::string err; !open_disc(disc, argv[1], err))
+        return std::fprintf(stderr, "%s\n", err.c_str()), 1;
+    const std::string wrong = honmaru::make_backdrops(disc, argv[2]);
+    return wrong.empty() ? 0 : (std::fprintf(stderr, "%s\n", wrong.c_str()), 1);
+}
+#endif

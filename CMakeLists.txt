@@ -20,6 +20,12 @@ endif()
 # The game: honmaru's core, at the commit the submodule names; HONMARU: another checkout, to work on both.
 set(HONMARU ${CMAKE_CURRENT_SOURCE_DIR}/honmaru CACHE PATH "honmaru's sources")
 add_compile_definitions(T4R_ONE_GAME)
+if(WIN32)
+  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
+  set(ZLIB_USE_STATIC_LIBS ON)
+  link_directories(/opt/packer/lib)
+  include_directories(/opt/packer/include)
+endif()
 add_subdirectory(${HONMARU}/core core)
 
 add_library(pack STATIC pack/pack.cpp)
@@ -28,6 +34,9 @@ target_link_libraries(pack PUBLIC t4r_base zstd)
 
 if(VITA)
   add_subdirectory(vita)
+elseif(WIN32)
+  add_subdirectory(${HONMARU}/ports/common common)
+  add_subdirectory(packer/windows)
 else()
   # The PC's side: the packer and a player without a picture, for the tests.
   add_subdirectory(${HONMARU}/ports/common common)

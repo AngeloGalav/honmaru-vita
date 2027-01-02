@@ -21,6 +21,19 @@ keeps reading "the disc", and `PackSource` answers from the pack.
 | Kept, unpacked | 553.8 MB |
 | The pack | **457.4 MB**; with `--small` 276.9 MB, without any loss |
 
+## On Windows: `honmaru-data.exe`
+
+All of the above in one program with a window (`packer/windows`), made on Linux: `docker/windows.sh sh packer/windows/build.sh` gives
+`build/windows/honmaru-data.exe`. It needs nothing but Windows: FFmpeg's libraries, x264 and zstd are linked in. The steps are the
+functions of `packer/steps.h`, the same code `pack.sh` runs; only the films have a way of their own (`packer/windows/films.cpp`, with the settings
+of `films.sh`), straight from the disc without files in between. What is finished is kept, and a file has its name only once it is whole.
+`--auto <image> <folder>` begins at once and closes itself, for tests.
+
+Verified in Wine (2027-01-02): `tekken4.pak`, `waves.bin`, `backdrop.bin`, `title.bin` and `title2.bin` the same to the byte as `pack.sh`'s. The 27 films: as many pictures,
+as long, evenly paced and with the same properties (`ffprobe`); 20 show the same pictures exactly, the 7 others are those that differ from run to run on Linux as well
+(x264 with four threads under a bit rate's limit), 50 to 62 dB apart. The sound is the same in 23; in 4 the AAC encoder's choices differ by rounding, as near to the disc's as before (film 02: 23.3 dB both).
+**Not tried on a real Windows.**
+
 ## Checks
 
 - `honmaru-pack --check <disc image> <pack>` reads every kept sector through `PackSource`, whole and in pieces, and compares it with the disc's.

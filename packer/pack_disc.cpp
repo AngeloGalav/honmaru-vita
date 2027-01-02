@@ -16,6 +16,7 @@
 #include "common/files.h"
 #include "disc/disc.h"
 #include "pack/pack.h"
+#include "packer/steps.h"
 
 using namespace honmaru;
 
@@ -57,7 +58,9 @@ std::vector<PackRun> parts(const Disc& disc) {
     return runs;
 }
 
-int write(const Disc& disc, const std::string& to, bool small) {
+} // namespace
+
+std::string honmaru::pack_data(const Disc& disc, const std::string& to, bool small, const Tell& tell) {
     std::vector<PackRun> runs = parts(disc);
     struct Piece {
         u64 at;
@@ -70,10 +73,20 @@ int write(const Disc& disc, const std::string& to, bool small) {
         for (u32 s = 0; s < r.sectors; s += kChunkSectors)
             pieces.push_back({(u64(r.first) + s) * kSector, std::min(kChunkSectors, r.sectors - s) * kSector, {}, {}});
     }
+    std::atomic<size_t> done{0};
+    std::atomic<bool> stop{false}, cut{false};
     all(pieces.size(), [&](size_t i) {
+        if (stop || cut)
+            return;
         Piece& p = pieces[i];
         p.raw.resize(p.bytes);
-        disc.iso().read_at(p.at, p.raw.data(), p.bytes);
+        try {
+            disc.iso().read_at(p.at, p.raw.data(), p.bytes);
+        } catch (const std::exception&) {
+            return void(cut = true);
+        }
+        if (!tell(0.7 * double(++done) / double(pieces.size())))
+            stop = true;
         if (small) {
             p.kept.resize(ZSTD_compressBound(p.bytes));
             p.kept.resize(ZSTD_compress(p.kept.data(), p.kept.size(), p.raw.data(), p.bytes, 19));
@@ -81,9 +94,14 @@ int write(const Disc& disc, const std::string& to, bool small) {
         if (!small || p.kept.size() + p.bytes / 64 >= p.bytes) // not worth the unpacking
             p.kept = p.raw;
     });
+    if (stop)
+        return kStopped;
+    if (cut)
+        return "The disc image cannot be read to its end: it is not complete.";
     std::FILE* f = std::fopen(to.c_str(), "wb");
     if (!f)
-        return std::fprintf(stderr, "cannot write %s\n", to.c_str()), 1;
+        return "Cannot write " + to;
+    bool full = false;
     PackHeader h;
     h.disc_sectors = u32(disc.iso().image_size() / kSector);
     h.runs = u32(runs.size()), h.chunks = u32(pieces.size());
@@ -93,7 +111,7 @@ int write(const Disc& disc, const std::string& to, bool small) {
         const size_t gap = (16 - n % 16) % 16;
         const u32 here = u32(at / 16);
         if (std::fwrite(d, 1, n, f) != n || std::fwrite(none, 1, gap, f) != gap)
-            std::perror("write"), std::exit(1);
+            full = true;
         at += n + gap;
         return here;
     };
@@ -101,6 +119,10 @@ int write(const Disc& disc, const std::string& to, bool small) {
     std::map<Bytes, PackChunk> seen;
     std::vector<PackChunk> chunks;
     for (Piece& p : pieces) {
+        if (full || stop)
+            break;
+        if (!tell(0.7 + 0.3 * double(chunks.size()) / double(pieces.size())))
+            stop = true;
         raw += p.bytes;
         const auto [it, fresh] = seen.try_emplace(std::move(p.raw));
         if (fresh)
@@ -110,6 +132,8 @@ int write(const Disc& disc, const std::string& to, bool small) {
         chunks.push_back(it->second);
         p.kept = {};
     }
+    if (full || stop)
+        return std::fclose(f), full ? "Cannot write " + to + ": is the disk full?" : std::string(kStopped);
     Bytes tables(runs.size() * sizeof(PackRun) + chunks.size() * sizeof(PackChunk));
     std::memcpy(tables.data(), runs.data(), runs.size() * sizeof(PackRun));
     std::memcpy(tables.data() + runs.size() * sizeof(PackRun), chunks.data(), chunks.size() * sizeof(PackChunk));
@@ -119,25 +143,34 @@ int write(const Disc& disc, const std::string& to, bool small) {
     packed.resize(ZSTD_compress(packed.data(), packed.size(), tables.data(), tables.size(), 19));
     h.tables_size = u32(packed.size()), h.tables_at = put(packed.data(), packed.size());
     std::fseek(f, 0, SEEK_SET);
-    if (std::fwrite(&h, sizeof h, 1, f) != 1 || std::fclose(f) != 0)
-        return std::perror("write"), 1;
+    full = std::fwrite(&h, sizeof h, 1, f) != 1 || full;
+    if (std::fclose(f) != 0 || full)
+        return "Cannot write " + to + ": is the disk full?";
     std::printf("%zu parts, %zu chunks: %.1f MB of the disc, %.1f MB of them twice or more, in %.1f MB\n", runs.size(), chunks.size(), raw / 1e6, again / 1e6, at / 1e6);
-    return 0;
+    return {};
 }
 
-int check(const Disc& disc, const std::string& path) {
+std::string honmaru::check_data(const Disc& disc, const std::string& path, const Tell& tell) {
     std::string err;
     auto pack = PackSource::open(FileSource::open(path, err), err);
     if (!pack)
-        return std::fprintf(stderr, "%s\n", err.c_str()), 1;
+        return err;
     const std::vector<PackRun> runs = parts(disc);
     std::atomic<u64> same{0};
     std::atomic<int> bad{0};
+    std::atomic<size_t> done{0};
+    std::atomic<bool> stop{false};
     all(runs.size(), [&](size_t i) {
+        if (stop || !tell(double(done++) / double(runs.size())))
+            return void(stop = true);
         const u64 at = u64(runs[i].first) * kSector;
         const size_t n = size_t(runs[i].sectors) * kSector;
         Bytes a(n), b(n), c(n);
-        disc.iso().read_at(at, a.data(), n);
+        try {
+            disc.iso().read_at(at, a.data(), n);
+        } catch (const std::exception&) {
+            return void(bad++);
+        }
         bool ok = pack->read_at(at, b.data(), n) && a == b;
         for (size_t k = 0; ok && k < n; k += 5000) // and in pieces, across the chunks' edges
             ok = pack->read_at(at + k, c.data() + k, std::min<size_t>(5000, n - k));
@@ -146,15 +179,16 @@ int check(const Disc& disc, const std::string& path) {
         else
             std::fprintf(stderr, "sector %u: %u sectors differ from the disc's\n", runs[i].first, runs[i].sectors), bad++;
     });
+    if (stop)
+        return kStopped;
     Disc again;
     if (!again.open(pack, err))
-        return std::fprintf(stderr, "the data file does not open as a disc: %s\n", err.c_str()), 1;
+        return "The data file does not open as a disc: " + err;
     std::printf("%.1f MB the same as on the disc, %d parts not\n", double(same) / 1e6, int(bad));
-    return bad ? 1 : 0;
+    return bad ? "The data file is not the same as the disc." : "";
 }
 
-} // namespace
-
+#ifndef HONMARU_ONE_PROGRAM
 int main(int argc, char** argv) {
     const bool checking = argc == 4 && std::string(argv[1]) == "--check";
     const bool small = argc == 4 && std::string(argv[1]) == "--small";
@@ -163,5 +197,8 @@ int main(int argc, char** argv) {
     Disc disc;
     if (std::string err; !open_disc(disc, argv[argc - 2], err))
         return std::fprintf(stderr, "%s\n", err.c_str()), 1;
-    return checking ? check(disc, argv[argc - 1]) : write(disc, argv[argc - 1], small);
+    const Tell none = [](double) { return true; };
+    const std::string wrong = checking ? check_data(disc, argv[argc - 1], none) : pack_data(disc, argv[argc - 1], small, none);
+    return wrong.empty() ? 0 : (std::fprintf(stderr, "%s\n", wrong.c_str()), 1);
 }
+#endif
