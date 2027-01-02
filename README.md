@@ -23,7 +23,7 @@ work, such as the fighters' cloth. The game runs without it too, but slower.
 
 - The Mall and Shinjuku still drop a few frames where the camera sees most of the stage at once.
 
-It has been played on one PS Vita. Other models and the PS TV have not been tried; the PS TV has no rear touch pad for L2 and R2.
+It has been played on one PS Vita. Other models and the PS TV have not been tried.
 
 [docs/HANDOFF.md](docs/HANDOFF.md) has every measurement and what was tried, the newest first.
 
@@ -44,8 +44,8 @@ the shaders it compiles, all small.
 To update, replace the `.vpk`; the data is copied again only when a change to it says so. To remove everything, delete the application
 and `ux0:data/honmaru`, **which holds your saves too** (`saves/`).
 
-The PC needs room for the disc's image (2.7 GB), the data, the films while they are converted, and the Docker images (the Vita's
-compiler alone is 2.2 GB).
+The PC needs room for the disc's image (2.7 GB) and the data. On Linux, also for the films while they are converted and for the Docker
+images (the Vita's compiler alone is 2.2 GB).
 
 ## To play
 
@@ -55,9 +55,15 @@ compiler alone is 2.2 GB).
 - `ur0:data/libshacccg.suprx`, Sony's shader compiler, which many homebrew games ask for. The game says so if it is missing.
 - **Recommended**: the CapUnlocker plugin, for good performance (above).
 - Your own image of the disc: PS2, NTSC-U, `SLUS-20328`. No other release works.
-- A Linux PC with Docker and git, to make the game's data from your disc. Nothing else is installed on it.
+- A PC to make the game's data from your disc: Windows 10 or 11 (64-bit) with nothing else, or Linux with Docker and git.
 
 **1. Make the data, on the PC**
+
+*On Windows*: download `honmaru-data.exe` from the [releases](https://github.com/AngeloGalav/honmaru-vita/releases) and open it. Choose
+your disc's image and where to save, and press **Make the data**. The result is a folder named `honmaru`. The program is not signed, so Windows
+may say that it protected your PC: click **More info**, then **Run anyway**.
+
+*On Linux*:
 
 ```sh
 git clone --recursive https://github.com/AngeloGalav/honmaru-vita.git
@@ -65,7 +71,7 @@ cd honmaru-vita
 ./pack.sh "/path/to/your/disc.iso"
 ```
 
-The result is the folder `build/card/honmaru`. The first time, it also builds a Docker image with the tools.
+The result is the folder `build/card/honmaru`. The first time, this also builds a Docker image with the tools.
 
 **2. Copy it to the console.** With VitaShell, over USB or FTP, copy the folder to `ux0:data/`, so that
 `ux0:data/honmaru/tekken4.pak` is there.
@@ -79,6 +85,10 @@ The first start takes longer than the others: the console compiles the shaders o
 
 The buttons are the PS2's. The left stick works as the directions. The Vita has no L2 and R2: they are the **upper half of the rear touch
 pad**, left and right. If you touch it by accident, switch it off in the options: DISPLAY, REAR TOUCH PAD.
+
+**Two players, on a PS TV (experimental)**: connect two controllers, and VS Battle can be chosen in the main menu. L2 and R2 are the
+controllers' own there. Nobody has tried it on a PS TV yet: please tell how it goes in
+[the issue](https://github.com/AngeloGalav/honmaru-vita/issues/1), with the file `ux0:data/honmaru/honmaru.log`.
 
 The game's own options menu has the port's settings too, among them the resolution (544, 448 or 368 lines) and a 30 fps lock that keeps
 the game's speed (off by default).

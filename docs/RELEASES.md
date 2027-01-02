@@ -1,13 +1,17 @@
 # Releases
 
-## 1.0.1 (not out yet)
+## 1.0.1
 
-- **The data can be made on Windows**, without Linux, Docker or git: `honmaru-data.exe`, one program with a window. Choose your disc's image
-  and press the button. Windows may warn of an unknown publisher, as the program is not signed: More info, Run anyway.
-- **Two players on a PS TV (experimental)**: with a second controller connected, VS Battle can be chosen. L1, L2, R1 and R2 are the controller's own.
-  It has not been tried on a PS TV, as the author has none. Please tell how it goes, with `ux0:data/honmaru/honmaru.log`.
+- **The data can now be made on Windows**, without Linux, Docker or git: download `honmaru-data.exe`, choose your disc's image and press the
+  button. The program is not signed, so Windows may say that it protected your PC: More info, then Run anyway. So far it has been
+  tried in Wine only, where it makes the same data as the Linux way.
+- **Two players on a PS TV (experimental)**, asked for in [#1](https://github.com/AngeloGalav/honmaru-vita/issues/1): with two controllers
+  connected, VS Battle can be chosen. L1, L2, R1 and R2 are the controllers' own. It has not been tried on a PS TV. Please
+  tell how it goes in the issue, with the file `ux0:data/honmaru/honmaru.log`.
 
-The data of 1.0.0 stays as it is; only the `.vpk` is new.
+**To update from 1.0.0**, install the new `honmaru.vpk` over the old one. The data and your saves stay as they are.
+
+**New here?** You need your own disc (PS2, NTSC-U, `SLUS-20328`). The [README](../README.md#to-play) has the steps.
 
 ## 1.0.0
 
