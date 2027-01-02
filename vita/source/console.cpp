@@ -431,7 +431,7 @@ void Console::introduce() {
     const u32 t0 = now_us();
     bool free = false; // what is held from before does not count
     for (u32 t = 0; !quit_ && t < kShown; t = now_us() - t0) {
-        const bool pressed = pad_word() != 0;
+        const bool pressed = any_pad() != 0;
         if (free && pressed)
             break;
         free |= !pressed;
@@ -439,7 +439,7 @@ void Console::introduce() {
     }
     // The button that ends it is not one for the game too.
     const u32 t1 = now_us();
-    for (u32 t = 0; !quit_ && (t < kFade || (t < kHeld && pad_word())); t = now_us() - t1)
+    for (u32 t = 0; !quit_ && (t < kFade || (t < kHeld && any_pad())); t = now_us() - t1)
         show(std::min(1.0f, float(t) / kFade));
     show(1);
     say("the port's card: %u ms", unsigned(now_us() - t0) / 1000);
@@ -652,7 +652,8 @@ void Console::run() {
 #ifdef HONMARU_FIGHT_TEST
         helper_.began(), second_.began();
 #endif
-        job.shown = game_->frame(pad_word() | chosen | (script.empty() ? 0 : honmaru::scripted(script, int(fields))), {}, seen);
+        const PadWords pad = pads();
+        job.shown = game_->frame(pad.first | chosen | (script.empty() ? 0 : honmaru::scripted(script, int(fields))), pad.second, seen);
         if (!job.shown.unseen)
             job.drawn.swap(now_), job.game_us = now_us() - t1;
         helper_.field_ends();

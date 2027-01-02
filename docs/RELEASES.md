@@ -1,5 +1,14 @@
 # Releases
 
+## 1.0.1 (not out yet)
+
+- **The data can be made on Windows**, without Linux, Docker or git: `honmaru-data.exe`, one program with a window. Choose your disc's image
+  and press the button. Windows may warn of an unknown publisher, as the program is not signed: More info, Run anyway.
+- **Two players on a PS TV (experimental)**: with a second controller connected, VS Battle can be chosen. L1, L2, R1 and R2 are the controller's own.
+  It has not been tried on a PS TV, as the author has none. Please tell how it goes, with `ux0:data/honmaru/honmaru.log`.
+
+The data of 1.0.0 stays as it is; only the `.vpk` is new.
+
 ## 1.0.0
 
 The first release: Tekken 4 as a native PS Vita game, on [honmaru](https://github.com/AngeloGalav/honmaru), an open-source

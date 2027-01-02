@@ -101,6 +101,7 @@ struct Setup {
     int breaks = -1, breaks_every = 150, broke = -100000;
     bool begun = false;
     std::string pad2;         // the second pad's buttons, when it is there
+    int pad2_gone = 1 << 30;  // and from this frame on it is not
 
     bool option(const std::string& a, const std::string& value) {
         if (a == "--stage") stage = std::atoi(value.c_str());
@@ -110,12 +111,13 @@ struct Setup {
         else if (a == "--at") at = std::atoi(value.c_str());
         else if (a == "--walks") walks = std::atoi(value.c_str()) != 0;
         else if (a == "--pad2") pad2 = value;
+        else if (a == "--pad2-gone") pad2_gone = std::atoi(value.c_str());
         else if (a == "--files") return std::sscanf(value.c_str(), "%d,%d", &files[0], &files[1]) == 2;
         else return false;
         return true;
     }
-    static bool takes(const std::string& a) { return a == "--stage" || a == "--kind" || a == "--place" || a == "--breaks" || a == "--walks" || a == "--at" || a == "--files" || a == "--pad2"; }
-    std::optional<t4r::u32> second(int frame) const { return pad2.empty() ? std::nullopt : std::optional<t4r::u32>(scripted(pad2, frame)); }
+    static bool takes(const std::string& a) { return a == "--stage" || a == "--kind" || a == "--place" || a == "--breaks" || a == "--walks" || a == "--at" || a == "--files" || a == "--pad2" || a == "--pad2-gone"; }
+    std::optional<t4r::u32> second(int frame) const { return pad2.empty() || frame >= pad2_gone ? std::nullopt : std::optional<t4r::u32>(scripted(pad2, frame)); }
 
     // Who walks by itself also chooses by itself: a press a second on the character select, whoever is under the cursor.
     u32 presses(std::span<const u8> ram, int frame) const {
