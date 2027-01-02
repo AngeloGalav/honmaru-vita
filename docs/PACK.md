@@ -32,7 +32,7 @@ of `films.sh`), straight from the disc without files in between. What is finishe
 Verified in Wine (2027-01-02): `tekken4.pak`, `waves.bin`, `backdrop.bin`, `title.bin` and `title2.bin` the same to the byte as `pack.sh`'s. The 27 films: as many pictures,
 as long, evenly paced and with the same properties (`ffprobe`); 20 show the same pictures exactly, the 7 others are those that differ from run to run on Linux as well
 (x264 with four threads under a bit rate's limit), 50 to 62 dB apart. The sound is the same in 23; in 4 the AAC encoder's choices differ by rounding, as near to the disc's as before (film 02: 23.3 dB both).
-**Not tried on a real Windows.**
+On a real Windows it "worked well" (Angelo, 2027-01-02; which version, and the files it made, were not looked at).
 
 ## Checks
 

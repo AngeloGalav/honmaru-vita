@@ -3,8 +3,8 @@
 ## 1.0.1
 
 - **The data can now be made on Windows**, without Linux, Docker or git: download `honmaru-data.exe`, choose your disc's image and press the
-  button. The program is not signed, so Windows may say that it protected your PC: More info, then Run anyway. So far it has been
-  tried in Wine only, where it makes the same data as the Linux way.
+  button. The program is not signed, so Windows may say that it protected your PC: More info, then Run anyway. It makes
+  the same data as the Linux way.
 - **Two players on a PS TV (experimental)**, asked for in [#1](https://github.com/AngeloGalav/honmaru-vita/issues/1): with two controllers
   connected, VS Battle can be chosen. L1, L2, R1 and R2 are the controllers' own. It has not been tried on a PS TV. Please
   tell how it goes in the issue, with the file `ux0:data/honmaru/honmaru.log`.
